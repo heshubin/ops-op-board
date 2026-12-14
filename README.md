@@ -56,7 +56,8 @@ clasp deployments                 # 确认「Ops Board 测试」指向新版本�
 ## git 约定
 
 - 远端：`https://github.com/heshubin/ops-op-board`（私有），主分支 `main`。
-- commit message：中文，格式 `[OP-XXXXX]type: 描述`，type 用 feat / fix / docs / chore 等。一个 commit 只做一件事。发布了新的 Apps Script 版本，就在描述里写上版本号。
+- OP：[OP-41550](https://openproject.yamibuy.net/work_packages/41550)，记录看板项目本身。
+- commit message：中文，格式 `[OP-41550]type: 描述`，type 用 feat / fix / docs / chore 等。一个 commit 只做一件事。发布了新的 Apps Script 版本，就在描述里写上版本号。
 - 流程：每发布一个版本或完成一轮，提交一次；提交后先问主人，再 push。
 - 线上代码以 git 里的 `src/` 为准。有人在 Apps Script 编辑器里直接改了代码，先用 `clasp pull` 拉到一个分支，对比后再合并，不要直接覆盖。
 - 不进仓库：截图、图片、旧备份、凭证（`.gitignore` 已排除）。

@@ -36,7 +36,7 @@
 
 ## git
 - 本目录是 git 仓库，远端是 `heshubin/ops-op-board`（私有），主分支 `main`。
-- commit message 用中文，格式 `[OP-XXXXX]type: 描述`。OP 号由主人提供，没有就问，不准编造。一个 commit 只做一件事。
+- commit message 用中文，格式 `[OP-XXXXX]type: 描述`。看板项目统一用 **OP-41550**（https://openproject.yamibuy.net/work_packages/41550）。如果主人为某项改动另开了 OP，就用新的 OP 号。不准编造 OP 号。一个 commit 只做一件事。
 - 发布成新的 Apps Script 版本后，commit message 里写上版本号，例如 `[OP-XXXXX]feat: 拖动同步发布日期（Apps Script v27）`。
 - commit 之后先问主人要不要 push，主人确认后再 push。
 - 不要提交截图、图片、旧源码备份、`.clasprc.json` 等凭证。提交前检查有没有密钥、token、密码。
