@@ -1,0 +1,181 @@
+# Ops × Tech 项目看板 D1–D23 验证对照表（第一轮）
+
+- 作者：William.He（记录：Kiro）
+- 日期：2026-12-01（中国时间 15:00–15:25）
+- 设计：`2026-11-30-ops-op-board-design.md`。证据来源：`verification/FEAT-003/004/005-findings.md`、`verification/d1-d23-verification.md`（旧对照表，行号和读数细节在里面）、`verification/FEAT-00x/*.png`、本轮新增的 `verification/round1/*.png`。
+- 环境：测试副本 `1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4`（唯一读写对象）；正式表 `1HrfnB-x6LtCPKlCRDkbl4qqhiawRpHg74E4e80r6SDo` 本轮没有读写；Apps Script `1T__5Fh_…8IWFd_SC`；部署「Ops Board 测试」`AKfycbxedk4…kuAiKV-A` 本轮从版本 9 更新到**版本 11**；原部署「PD 看板 应用」没动；邮件只发给 william.he@yamibuy.com。
+- 本文件第一轮写于 15:00–15:25；**第二轮（2026-12-01 15:30–16:00）按 review.json 的 R1、R2、R3 修复，结果在文末「第二轮」一节**。第一轮里和第二轮冲突的描述（第 4 节 round1 与 FEAT-005 行的「正常」、D23 的待观察项）以第二轮为准。
+- 第二轮部署版本 14（版本 12：隐藏背景文字、日历图例、点状标记左移；13：整段在窗口左边的条块文字隐藏；14：条块文字也左移到窗口边缘）。`docs/active/ops-op-board` 不是 git 仓库，没有提交。
+
+## 本轮做了什么
+
+1. 逐条核对 D1–D23：读 3 份 findings、旧对照表和设计文档，把每条决策对应到表格读数、日志行、执行记录或截图。
+2. 把 `verification/` 下全部 42 张看板截图逐张用 read_file 打开看过（清单见第 4 节）。发现 3 个显示问题，已修、已部署、已重新截图并重新打开看过（第 3 节）。
+3. 重新确认两项外部证据：Gmail 里两封汇总邮件都在收件箱（第 2 节 D23）；Apps Script 执行记录里 `dailyJob` 由触发器自动运行过（第 2 节 D2）。
+4. 没有新增测试数据，没有写测试副本的表格。
+
+## 1. 要求逐项覆盖
+
+| 要求 | 对应决策 | 结论 | 主要证据 |
+|---|---|---|---|
+| 看板和表格两个入口的新增双向同步 | D16、D21 | 通过 | 第 2 节 D16、D21 |
+| 写回冲突检测 | §11 | 通过 | FEAT-004-findings 第 3 条；`F4-conflict-01.png` |
+| 管理员、技术、业务三种角色权限 | D9、§9 | 通过 | FEAT-004-findings 第 1、2 条；`F4-role-tech-01.png`、`F4-role-biz-01.png`、`F5-bell-tech-hidden.png` |
+| 多人排期明细 | D7、§6 | 通过 | FEAT-004-findings 第 5 条；`F4-details-01.png`、`F4-drag-01.png` |
+| 工作日历（放假、调休、加班、请假、待定） | D13、§7 | 通过 | FEAT-005-findings 第 1 条；`F5-calendar-01/02.png` |
+| 确认逾期自动顺延和管理员修改 | D12、§3.2 | 通过 | FEAT-005-findings 第 3、4 条；`F5-delay-override-01/02.png` |
+| 负载计算和 20% 预留 | D8、§3.3 | 通过 | FEAT-005-findings 第 2 条；`F5-load-01.png`、`F5-squeeze-01.png` |
+| 固定产能和临时投入 | D14、Q5 | 通过 | `F5-load-01.png` 顶部「固定产能 / 临时投入（James Wu）」；FEAT-005 第 2 条团队汇总 |
+| 邮件频率设置，实际收到邮件 | D23 | 通过，另有一项待观察（第 5 节） | 第 2 节 D23 |
+| 时间轴滚动、缩放、超出范围标记 | D15、§8.1 | 通过（8 周 / 季度表头已修） | FEAT-003-findings 第 3 条；`round1/F3-zoom-8w-04.png`、`F3-zoom-quarter-04.png` |
+| 风险清单「缺人天或缺计划开始」 | §8.3、R23 | 通过 | FEAT-003-findings 第 7 条；`F3-risk-01.png`（13 条）、`F3-risk-02-bottom.png` |
+
+## 2. D1–D23 对照
+
+「读数」指对测试副本表格或辅助表格的读取结果，「日志」指变更日志页的行，「记录」指 Apps Script 执行记录。行号会随排序和归档变化，以当时写的为准。
+
+| # | 决策 | 在测试副本上做了什么 | 证据 | 结论 |
+|---|---|---|---|---|
+| D1 | Sheet 为数据源，Apps Script 网页应用，可写回 | 复用「PD Project Dashboard」项目，部署版本 11 | /dev、/exec 能打开，页头有中国时间说明和访问者角色（`F3-dev-01.png`、`F3-exec-01.png`）；写回见 D9、D16、D21；执行记录里 apiUpdateField、apiSaveSchedule 等写接口都 COMPLETED | 通过 |
+| D2 | 只排 Developing，Priority 从高到低；每天定时、管理员按钮、看板操作后各排一次 | `runSortNow`、看板「手动排序」、看板写入后自动排 | 读数：`OP List!A5:D67` 排序后 D 列 96→50 递减，空 Priority 在后，同优先级按添加日期（旧对照表 D2）。看板按钮提示「排序完成：移入 0 条，移动 0 条」，日志第 81 行（FEAT-004 第 8 条）。**每天定时**：记录显示 `dailyJob` 在 2026-12-01 23:42Z（中国 12/1 07:42，触发器自动运行）COMPLETED，耗时 14 秒（takeover-audit 第 2 节） | 通过 |
+| D3 | 新增区填 Priority 后排序时移入 Developing | 853 写在新增区 Priority 75 | 读数：853 从新增区第 106 行移到 Developing 第 19 行；日志「分区 新增/未排优先级 → Developing」（旧对照表 D3） | 通过 |
+| D4 | 6.已完成 立即归档 | 表格改状态（855）；看板拖到 6.已完成（863） | 读数：`Closed OP!A477` = 855，F 列链接保留，完成日期写入；透视表 William / Tech / Grand Total 各 +1。看板拖动弹确认框，确认后 `Closed OP!A479` = 863，日志第 58–60 行（`F4-kanban-drag-01.png`）。7.已取消 同路径（856），不计入透视表 | 通过 |
+| D5 | 8.已合并 不动 | 858 改成 8.已合并 | 读数：858 仍在 Developing；Closed OP 无 858；日志只有 Status 一行 | 通过 |
+| D6 | 9.Hold 移到 Waiting Pool | 表格改 857（Developing）、854（Adhoc）；看板拖 864 | 读数：三条都在 Waiting Pool 标题下第一行；日志有「分区 → Waiting Pool」；看板提示「已移到 Waiting Pool」 | 通过 |
+| D7 | 人天 = 每人投入之和，可逐人设置 | 860 排期明细 Jun 10 / Luke 5 / Nikki 3，时间轴拖 Nikki 一段 | 读数：`OP List!A24:Q24` Tech Owner `Jun/Luke/Nikki`、人天 18、计划开始 12/1；`排期明细` 3 行；拖动后第 4 行变成 12/15–12/17，日志第 48 行；`F4-details-01.png`、`F4-drag-01.png` | 通过 |
+| D8 | 20% 插单预留；技术工作在 OP List（Function=Tech） | 867（Adhoc，Nikki 3 天）+ 860 + 868 | `debugLoad`：Nikki 12/15 周可用 6、排期 8 = 133%，Adhoc 3 > 预留 1.2，被挤出 868（P10）；`F5-squeeze-01.png`、`F5-load-01.png` | 通过 |
+| D9 | 权限：管理员全部；技术改日期状态负责人；业务只改自己需求的确认截止 | `配置!D2` 临时改成技术、业务，调越权接口 | 技术、业务调管理员动作全部 `FORBIDDEN`，表格和日志无变化；业务改 860（William）确认截止成功、861（Claire）FORBIDDEN；`F4-role-tech-01.png`（只剩新增按钮）、`F4-role-biz-01.png`（只有确认截止可保存）；`F5-bell-tech-hidden.png`（技术看不到铃铛）；已改回管理员 | 通过 |
+| D10 | 确认前不给承诺 ETA | 1/2 状态只画确认截止菱形 | 风险清单「没有 ETA」只含 4.开发中的 OP-40905；状态 2 的 OP-4024 等没有进这一组（`F3-risk-01.png`） | 通过 |
+| D11 | 1/2 虚线、3/4/5 实线、6/7/8 灰 | 修复 vis 自带样式把虚线改回实线 | 计算样式 dashed ×1、solid ×5、grey ×1；`F3-style-sim-01.png`（37122 橙色虚线）、`F3-style-sim-02-zoom.png`。测试副本没有 1/2 状态时间段，虚线是页面内存模拟，没改表格。FEAT-005 后 `F5-load-01.png` 里 874「池内周期内」2.待确认 的虚线条是真实数据 | 通过 |
+| D12 | 确认逾期顺延；开发逾期标红；管理员可改 | 871 确认逾期；872 开发逾期 | 871：`runDailyJobNow` 顺延 2 个工作日，`P25` = 12/12，N 保留，明细同移；再跑不叠加；改 3.待开发 后 `final`，日志「最终顺延 2 个工作日」；管理员改外部依赖、1 天、填原因，`延期标注!A2` 一行，`F5-delay-override-01/02.png`。872 标红「开发逾期 2 个工作日」，O 列未改（`F5-load-01.png`） | 通过 |
+| D13 | 周二到周六；周日周一默认隐藏；日历可标记 | 工作日历页 6 行 | 默认横轴只有二到六；「显示全部日期」后出现日、一（`F3-show-all-dates-01.png`）；放假 12/22–23 斜纹、12/13 调休上班单独一列、12/7 Perry 加班、12/9 Luke 请假、1/1「1?」（`F5-calendar-01/02.png`）；`debugCalendar` 可用天数和手算一致 | 通过 |
+| D14 | William 不计入产能，可添加自己的工作 | 看板新增 860、863、864、870（Project Owner William） | William 不在固定产能里；870 只显示天数不算百分比；团队汇总「固定产能 29.7 / 25 天」不含 William；日志第 31–32、52–57 行 | 通过 |
+| D15 | 时间轴左右滚动，不限 4 周 | Shift+滚轮、拖动、上一周/下一周、季度 | Shift+滚轮窗口 12/1–12/12 → 12/29–1/16；季度 12/1–2/27（`F3-scroll-01.png`、`F3-zoom-quarter-01.png`） | 通过 |
+| D16 | 新增双向同步；读数据改为服务端快照（2026-12-02 主人确认，U2–U4）：表格改动由触发器把快照标记为过时，每分钟的 `snapshotTick` 重建，看板约 1–2 分钟内出现；「刷新」立即从表格重读；写入仍直接写表格 | 看板新增 861；表格里在第 113 行输入 862；体验升级后见 ux-test 新报告 | 861：返回编号 861，日志第 34–36 行，`OP List!A19` 位于 80 与 75 之间，添加日期 12/1（`F4-add-01.png`）。862：表格输入后触发器编号，日志第 49–51 行（来源 = 表格），看板刷新后出现在「待排期」（`F4-sheet-input-01.png`、`F4-sheet-sync-01.png`）。快照做法的证据见 ux-test 新报告 | 通过（快照做法待走查） |
+| D17 | 只显示周期内的工作 | `debugBoardSummary` 对照 OP List | 规则 2 命中 12 条、规则 3 命中 8 条、规则 4 命中 496，与 MCP 读出的 OP List 逐条一致；周期外的 396、121、692、693、802 不显示（FEAT-003-findings 第 1 条） | 通过 |
+| D18 | Adhoc 始终显示、标红、提醒管理员 | 867 用看板放进 Adhoc 区；873 在表格 Adhoc 区输入 | 873 编号后 13:28:02 出现提醒；867 由每日扫描兜底 13:11:11；铃铛 3→2→1（`F5-bell-01/02.png`）；红色 Adhoc 标签排在前（`F3-style-sim-01.png`、`F5-load-01.png` 里 867） | 通过 |
+| D19 | 中国时间；「计划开始」列在确认截止与预计发布之间 | 插列、设时区 | `OP List!K1:P1` = Tech Owner、人天、确认截止时间、计划开始、预计发布时间、更新发布时间；`scriptTimeZone: Asia/Shanghai`；页头「中国时间，周二至周六对应美国周一至周五」 | 通过 |
+| D20 | Waiting Pool 不自动移回；排进周期的提醒管理员 | 874 周期内、875 周期外 | 874 改成 2.待确认后生成提醒，点「移回 Developing」→ 874 回到 Developing；875 无提醒；857 在 9.Hold 时移回被拒（INVALID）（`F5-bell-01.png`；FEAT-004 第 8 条） | 通过 |
+| D21 | A 列编号脚本生成，两个入口同一计数器 | 维护入口（`runNumberingNow`）、表格入口（触发器）、看板入口（`apiAddItem`） | 计数器依次 849→852（维护）→859（表格入口）→860/861（看板）→862（表格），无重复；`debugSnapshot duplicateNumbers: {}`；日志「编号」行三个来源 | 通过 |
+| D22 | 周期 = 本周（周二）起 4 周，滚动 | `debugBoardSummary` | cycle 2026-12-01 至 2026-12-26，页头「周期 12/1–12/26」；例会视图 W1–W4（`F3-meeting-01.png`） | 通过 |
+| D23 | 铃铛 + 汇总邮件，频率可设，默认每周二 09:00 | 设置面板改频率；`runDigestNow(true)`、`digestTick` 各发信；关闭后再试 | **本轮重新查 Gmail**：`subject:"Ops Board 测试" 汇总` 返回 2 封，都带 INBOX 标签：`1a23063258f9b25d`「汇总 2026-12-01 14:55（中国时间）」、`1a23063c1b0d05ac`「汇总 2026-12-01 14:56（中国时间）」，发件人和收件人都是 william.he@yamibuy.com。同一时段第二次 `already-sent`，关闭后 `off`；最终设置每周、周二、9 点（`F5-settings-01.png`）。授权测试邮件 `1a2306133a5071fc` 主人已收到。**每小时触发器自动运行（第二轮补，R2）**：执行记录里 `digestTick` 在 2026-12-01 07:43:31Z（中国 15:43）COMPLETED，耗时 2.6 秒；这一刻前后只有 apiGetBoardData 和 doGet，没有人为调用 digestTick（手动调用只有 06:55–06:56Z 那三次），是 06:55Z 重装的触发器按小时自动执行。该时刻不是设置的周二 9 点，所以只做判断、没发信 | 通过 |
+
+## 3. 本轮发现并修复的显示问题
+
+| # | 问题 | 原因 | 修复 | 重新截图（已打开查看） |
+|---|---|---|---|---|
+| 1 | 8 周、季度视图的日期表头挤在一起，如「六 12二 15」「六 19二 22」（`F3-zoom-8w-01.png`、`F3-zoom-quarter-01.png`） | 每格太窄，放不下「周几 日」 | `js_timeline.html` 加 `narrowAxis()`：可视范围超过 5 周时只写日期数字；`js_admin_calendar.html` 的 `minorLabel` 覆盖也改用它（FEAT-005 用同名函数重新赋值覆盖了基础版，第一次只改基础版没生效，用 `minorLabel.toString()` 查出来） | `round1/F3-zoom-8w-04.png`（表头 1、3、5、7…）、`round1/F3-zoom-quarter-04.png`；4 周仍是「二 1、三 2…」 |
+| 2 | 状态看板出现「未填状态」第 10 列时，该列被页面右边缘截掉一部分（`F4-kanban-drag-01.png`、`F4-role-tech-01.png` 等） | `.kanban` 写死 9 列，第 10 列按内容宽度溢出 | `css_main.html`：`grid-auto-flow: column` + `grid-auto-columns: minmax(150px, 1fr)`，超出时横向滚动 | `round1/F3-kanban-02.png`；页面内读 `.kanban`：10 列，scrollWidth 1572、clientWidth 1537，可横向滚动 |
+| 3 | （记录，未改）时间轴条块文字伸出条块外时，条块边框线穿过文字，例如「OP-40979」 | vis 条块宽度小于文字，文字溢出（`.vis-item-overflow` 设为 visible 是为了让短条块的文字可读） | 不改。改成裁剪会让短条块看不到需求名 | `F3-timeline-by-person-01.png` 等 |
+
+代码改动：`css_main.html`、`js_timeline.html`、`js_admin_calendar.html`（src/ 与线上一致）。部署版本 10（第一次）、11（含日历覆盖修复）；`/exec?v=12` 打开后 console 0 error。
+
+## 4. 截图逐张查看清单（42 张）
+
+每张都用 read_file 打开看过。「正常」= 内容对应、有数据、无空白、布局无遮挡。
+
+| 目录 | 文件 | 结果 |
+|---|---|---|
+| FEAT-003 | F3-timeline-by-person-01 | 正常。泳道、虚线、今天标签完整；个别条块文字被边框线穿过（第 3 节 #3） |
+| | F3-timeline-by-req-01 | 正常。需求名、Project Owner、Tech Owner 完整 |
+| | F3-zoom-2w-01、F3-scroll-01、F3-scroll-edge-01、F3-edge-jump-01、F3-show-all-dates-01、F3-filter-01、F3-dev-01、F3-exec-01、F3-style-sim-01、F3-style-sim-02-zoom | 正常。越界标记「◀ 11/26 起」「12/17 ▶」、筛选后计数 2、周日周一开关都对 |
+| | F3-zoom-8w-01、F3-zoom-quarter-01 | **有问题**（第 3 节 #1），已修，见 round1 |
+| | F3-kanban-01、F3-risk-01、F3-risk-02-bottom、F3-meeting-01、baseline-confirm | 正常。状态看板 9 列；风险清单 19 条，缺人天或缺计划开始 13 条；例会三块 + 未来 4 周 |
+| FEAT-004 | F4-details-01、F4-drag-01、F4-add-01、F4-conflict-01、F4-role-tech-01、F4-role-biz-01、F4-admin-batch-01、F4-sheet-sync-01、F4-sheet-input-01 | 正常（表格截图 F4-sheet-input-01 显示新增区第 113 行 862）。F4-kanban-drag-01、F4-role-tech-01 的「未填状态」列被截断，已修（第 3 节 #2）。F4-sheet-input-01 的 A113 = 862 与对照一致 |
+| | F4-kanban-drag-01 | 确认框文字正确；右侧列被截（已修） |
+| FEAT-005 | F5-load-01、F5-squeeze-01、F5-calendar-01、F5-calendar-02、F5-bell-01、F5-bell-02、F5-bell-tech-hidden、F5-delay-override-01、F5-delay-override-02、F5-settings-01、probe-01 | 内容对（负载分级、明细弹窗、斜纹、上班列、「1?」、铃铛、延期对话框、设置面板），**但 F5-calendar-01/02、F5-bell-01 有叠压（审查 R1）**：加班标签「Perry」压在「负载90%黄」条块文字上，泳道背景的「140%」红字压在 OP-38307 条块文字上，Luke 行有被裁成「工作日」的标签。第二轮已修，以 `round2/` 截图为准 |
+| round1 | F3-zoom-8w-04、F3-zoom-quarter-04、F3-kanban-02 | **第一轮写「正常」不准确（审查 R1）**：8w、季度里放假斜纹标签压在 William 条块文字上，Luke 泳道左缘露出被裁成「日」「工作日」的红色逾期标签。已在第二轮修复，以 `round2/` 截图为准 |
+
+未看的截图：`F1-webapp-hello-01`、`F2-*` 三张（Apps Script 编辑器和触发器页）在旧对照表 P13、T1 里已写明查看，本轮没有重开。早期探测图 `board.png`、`timeline.png`（根目录）是旧版 board.html，不属于当前看板，没看。
+
+## 5. 未结项（需要后续轮次或主人处理）
+
+1. ~~每小时 `digestTick` 的定时运行~~：已在第二轮确认，07:43:31Z 有自动运行记录（见 D23）。
+2. **861 的人天显示为 1/1/1900**：第二轮已清空 `OP List!L16`（MCP clear_values），没有再截图确认卡片；单元格的日期格式还在，下次由看板写入时 `writeCell_` 会设回常规格式。
+3. **测试副本里的测试数据**：861、873（空行）、853、857、858、860、862、864、865–875 等，结束后需要主人确认是否清理。
+4. 主人多建的项目「Ops Board（测试）」`1OEclF-YnSa8Q37UKUolxXDymd2-MTwdI0WmyrlgK5YUxxdfNudC6xkrJ` 仍未使用、未删除。
+5. FEAT-005 按设计验证时，Closed OP 里「脚本归档的已完成项按 Q4 计入负载」当前数据里没有这种行，未单独验证。
+6. P5 接入正式表不在范围。
+
+## 6. 静态检查
+
+本轮改动的 3 个文件行数：`js_timeline.html` 512、`js_admin_calendar.html` 322、`css_main.html` 229，都小于 800。新增函数 `narrowAxis` 9 行，常量 `NARROW_AXIS_MIN_WEEKS`（5）有注释。`js_timeline.html`、`js_admin_calendar.html` 抽出 `<script>` 后 `node --check` 通过（exit 0）。含中文文件只用 fs_write / str_replace 写，没有用 PowerShell 写文件。
+
+## 7. 第二轮：审查 R1、R2、R3 的修复和验证
+
+环境同上；只写测试副本 `1Twq8bEj…` 和它的辅助表格 `1j2wSJ-…`（配置页角色，测完已改回「管理员」）。Chrome CDP localhost:9222 本机没开，截图用的是已登录的 Playwright 浏览器（同一个 Google 账号）。正式表没有读写。
+
+### R1 时间轴叠压和裁切（已修）
+
+| 问题 | 原因 | 修复（新文件 `src/js_admin_viewfix.html`，`index.html` 加一行 include；其他脚本没动） |
+|---|---|---|
+| 放假、加班（Perry）、上班、负载百分比的文字画在泳道背景里，压住条块文字 | 背景条目的 `bg-label` 在条块下层，但条块底色半透明，文字透出来 | CSS 隐藏 `.bg-label`（斜纹、底色、悬停提示保留）。负载百分比本来就在泳道头的小格里；日历例外改写在图例后面：「放假 12/22、12/23」「调休上班 12/13」「加班 12/7 Perry」「请假 12/9 Luke」「待定 1/1」 |
+| Luke 泳道左缘露出被裁成「日」「工作日」的红色标签 | 条块或旗标起点在窗口左边，文字比条块长，内容从条块起点向右排，起点在左侧标签列后面，左半截被裁掉 | `pinPointLabels`：每次重画后，文字起点在窗口左边缘之外的 `.it` 右移到窗口左边缘（先统一读位置再统一写）；`hideEndedBeforeWindow`：整段已结束在窗口左边的条块文字隐藏 |
+
+验证：页内读 `#tl-legend` 文字包含五类日历例外；`.bg-label` 可见数 0；被右移的标记数 2。**重截并逐张打开看过**：
+
+| 截图 | 看到的 |
+|---|---|
+| `round2/R1-8w.png`（8 周） | 无叠压；Chris 泳道里「负载90%黄」条块文字完整，没有「放假」「Perry」；Luke 泳道左缘的「日」消失，「开发逾期 2 个工作日」标签随旗标完整显示在「⚑ 无 OP 号 [TEST] 开发逾期 William · 发布 11/27」后面；图例后面一行是日历例外 |
+| `round2/R1-quarter.png`（季度） | 同上；表头只有月份，没有叠字；Luke 泳道左缘不再有「工作日」残片 |
+| `round2/R1-week-1215-with-holiday.png`（4 周，12/15 起） | 12/22–12/23 斜纹和 12/29 起的列没有文字压条块；Nikki 133% 红底、Adhoc 条块文字完整 |
+| `round2/R1-week-1208-with-workday-col.png`（4 周，12/8 起） | 12/13 周日上班列（橙色底）单独一列，没有「上班」文字压条块；Jun Qu 泳道的「◀ 11/26 起」「◀ 12/2 起」标签完整 |
+
+加班 12/7 Perry 的那一天在上面 4 张的窗口之外（窗口从 12/8 起）。它的显示靠图例「加班 12/7 Perry」，表头和悬停提示没有改。第二轮没有再把窗口滚到 12/7 截图。
+
+仍存在、没有改：条块文字比条块长时边框线穿过文字（第 3 节 #3）；状态看板第 10 列「未填状态」靠横向滚动查看。console：0 个页面错误，只有 vis 对 `horizontalScrollKey` 选项的提示和 csp.withgoogle.com 的 502（Google 页面自己的请求）。
+
+### R2 digestTick 自动运行（已确认）
+
+`get_script_activity processes`（100 条）：`digestTick` 07:43:31Z COMPLETED（2.6 秒）。06:56Z 之后到 07:43Z 之间没有任何手动调用 digestTick，所以是 06:55Z 重装的小时触发器自动执行。该时刻中国时间周二 15:43，不是设置的 9 点，所以没有发信。
+
+### R3 两处截图描述（已更正）
+
+- 冲突：`F4-conflict-01.png` 拍在刷新中途。重做：抽屉打开 861（确认截止 12/5）→ MCP 把 `OP List!M16` 写成 12/4 → 抽屉里改 12/8 点保存 → 提示「此需求已被他人修改，已刷新」，等加载圈消失后截 `round2/R3-conflict.png`：抽屉确认截止 2026/12/04，后面的卡片也是「确认截止 12/4」，说明表格里别人写的值保留、界面已刷新。用确认截止而不是预计发布，因为预计发布有值时看板写的是「更新发布时间」列，不适合演示。M16 已用 MCP 改回 12/5/2026。执行记录里 07:52:13Z 的 `apiUpdateField` 是这次被拒绝的保存。
+- 业务角色页头：`配置!D2` 改成「业务」，刷新，`round2/R3-role-biz-header.png`：页头右侧只有「William He 业务」和刷新，没有新增、排序、批量、日历、设置按钮，没有铃铛；页内读 `hdr-actions` 为空、铃铛隐藏。已改回「管理员」（MCP 写入返回成功；改回后没有再刷新页面确认）。
+- 已更正的文件：`FEAT-004-findings.md` 第 3 条和第 11 条。`FEAT-005.json` 的 status 改为 done、findings 指向本文件。
+
+### 第二轮没做的
+
+- 没有重跑第一轮已经通过的验证（D1–D22 的读数和日志行）；它们的证据在第 2 节原样保留。
+- `L16`（861 人天）清空后没有再截图看卡片。
+- 没有把时间轴窗口滚到 12/7 截图 Perry 加班那天。
+
+## 8. 体验升级（2026-12-02）
+
+主人 2026-12-02 定稿的决定和补充规则，原文见 `workflow-ux/decisions.md` 第 6 节，实现记录见 `workflow-ux/impl-log.md`，走查证据见 ux-test 新报告。
+
+| 编号 | 内容 | 实现位置 |
+|---|---|---|
+| U1 | Closed OP 先只读「完成日期」一列，再只读有完成日期的那一段行；编号计数器和归档仍读整页 | `SheetModel.js` `readClosedArchived_`，`BoardData.js` `computeBoard_` |
+| U2 | 快照 gzip 后分块存在 CacheService，状态存在脚本属性；走脚本锁的写入、`onSourceEdit`、`onSourceChange` 都把快照标记为过时 | `Snapshot.js`、`Guard.js` `withScriptLock_`、`Triggers.js` |
+| U3 | 每分钟 `snapshotTick`：先只读脚本属性和缓存键判断是否过时，没过时直接返回；过时才 `requireAdmin_()` 并重建 | `Snapshot.js` `snapshotTick`、`snapshotIsStale_` |
+| U4 | D16 改为服务端快照；5 分钟自动刷新改为每分钟检查版本号；「刷新」强制从表格重读 | `WebApp.js` `apiBoardVersion`、`js_quiet.html` `checkBoardVersion`；设计文档 D16、§8.5 |
+| U5 | 看板数据不存进浏览器，本地只存视图状态（加上周卡片是否折叠） | `js_state.html` `teamCollapsed` |
+| U6 | 拖动或保存后改的那一条立即更新；负载、汇总、风险数由一次 `apiGetBoardData({fresh: true})` 静默换上，不整页重画，信息栏也不重画 | `js_quiet.html` `refreshQuietly`、`js_drawer_save.html` `patchDrawer` |
+| U7 | 条块里不放延期标签，标签放到小卡片、悬停提示和风险清单；条块保留红色和橙色描边 | `js_admin_load.html` `rangeContent`、`barClasses`，`js_card.html`；设计文档 §8.1 |
+| R24 | `snapshotTick` 是唯一一个不在第一行调用 `requireAdmin_()` 的定时入口；判断过时之前只读两个脚本属性和一个缓存键，不返回数据也不写 | `Snapshot.js` `snapshotTick` |
+| R25 | doGet、`apiGetBoardData`（不带 fresh）、`apiBoardVersion` 用快照里的配置页人员表识别访问者；写接口仍现读配置页、现查权限 | `WebApp.js` `runApi_` 的 resolver 参数、`Snapshot.js` `resolveSnapshotVisitor_` |
+| R26 | 拖动保存成功后的「撤销」把明细写回拖动前的行，走同一个 `apiSaveSchedule` 和版本号检查；按默认推算的需求撤销后明细行保留 | `js_schedule_edit.html` `undoMove` |
+
+## 9. 第三轮体验改进（2026-12-08）
+
+决策原文见 `workflow-ux3/plan.md` 第 2 节，主人答复见同文件 1.3；实现记录见 `workflow-ux3/impl-log.md`。部署「Ops Board 测试」版本 26（26 = 第 2 轮补充 D28；第 1 轮实现 19，自测修正 20、21；第 2 轮修审查意见 22，自测修正 24，23 与推送并行建成、未部署；25 按主人答复 UX4-5 选 a）。证据列指向 `workflow-ux3/test-report.md` 的测试项和截图（由测试步骤填写）；第 1 轮只做了冒烟自测，结果记在 impl-log。
+
+| # | 决定 | 代码位置 | 证据 |
+|---|---|---|---|
+| D24 | 管理员改归档需求的完成日期、Tech Owner、Comment；「重新打开」移回 Developing，编号不变 | `ArchivedWrite.js` `apiSaveArchived`、`apiReopenArchived`、`writeReopenedRow_`；`js_archived.html`；`ConstantsWrite.js` `ACTIONS.EDIT_ARCHIVED`、`REOPEN_ARCHIVED` | test-report T7，截图 ux3-20…25 |
+| D25 | Tech Owner 可写组名，展开成组员平均分配人天 | `PeopleGroups.js` `collectGroups_`、`addGroupEntries_`、`matchGroupName_`；`Config.js` `readConfigPeople_`、`buildPersonLookup_`；`WriteSupport.js` `normalizePersons_(text, lookup, allowGroups)`；`Schedule.js` 泳道展开；`js_local_item.html` `expandGroupNames` | test-report T3，截图 ux3-26…28 |
+| D26 | 「设置 → 人员与权限」「数据源」页 | `PeopleAdmin.js` `apiSavePeople`、`validatePeopleInvariants_`、`writePeopleTable_`；`SettingsPanel.js` `sourceInfo_`；`js_people_admin.html`；第 2 轮：`css_ux3.html` 设置弹窗加宽到 1180 px、人员表各列最小宽度、滚动区 60vh，输入框悬停看全文（UX4-1） | test-report T2，截图 ux3-04…08 |
+| D28 | 排期明细改动后发布日期同步为明细最晚结束日（拖动、信息栏、撤销），Q2 选列，同锁写入，发布日期参与冲突检查（主人 12/8 决定，推翻 §5.1「只提示」） | `ScheduleEtaSync.js` `normalizeReleaseRequest_`、`checkReleaseLocked_`、`syncReleaseFromSchedule_`、`restoreReleaseCells_`、维护入口 `maintenanceSyncRelease`、`debugReleaseMismatch`；`ScheduleWrite.js` `saveScheduleLocked_`、`writeScheduleLocked_`；`DrawerWrite.js` `saveDrawerLocked_`；`js_schedule_edit.html` `onSegmentMove`、`undoMove`、`showScheduleSavedToast`、`refreshReleaseFlag`；`js_local_item.html` `localReleaseSync`、`applyReleaseLocally`；`js_drawer_save.html` `releaseSyncedText`；部署 v26 | test-report 第 2 轮 R2-D28，截图 r2-40…46 |
+| D27 | 日常和例会回顾的显示周数可设置 | `ViewSettings.js` `readViewSettings_`、`apiSaveViewSettings`；`js_timeline.html` `settingsWindow`、`viewDefaultWindow`；`js_meeting.html` 例会回顾按钮；第 2 轮：保存后 `refreshQuietly(true)` 立即重建快照、提示改为「本页点『今天』立即生效；新打开的页面和其他人约 1 分钟后生效」（UX4-2） | test-report T6、T8，截图 ux3-16…19、29、30 |
+| U8 | 弹窗立即打开、打开期间不重复；设置先显示缓存再后台刷新 | `js_api.html` `openFormModal`、`closeFormModal`；`js_settings.html`；`SettingsPanel.js` `buildUx3Base_`（快照里给管理员的 `adminSettings`）、`apiGetSettings` | impl-log 第 1 轮冒烟：单次点击到弹窗出现 1–2 ms，设置、日历、新增需求各连点 5 次都只有 1 个弹窗；test-report T1，截图 ux3-01…03 |
+| U9 | 每周分隔线、表头底色交替；周卡片、负载写「（周二–周六）」；周日表头「→」带悬停提示（第 2 轮主人答复 UX4-5 选 a：只标周日，「→」和日期文字同色） | `js_week_grid.html` `drawWeekGrid`、`restoreAxisLabelMarkup`、`weekNextMarker`（`UX.WEEK_NEXT_WEEKDAY = 0`）；`css_ux3.html` `.wk-next` `color: inherit`；`js_admin_load.html` `weekRangeLabel` | impl-log 冒烟：5 条周线、6 块底色，周卡片「12/8–12/12（周二–周六）」，「→」带 title；test-report T4，截图 ux3-09…11 |
+| U10 | 单击日期表头标记放假、调休上班、待定、加班、请假；帮助弹层 | `js_header_mark.html` `onHeaderClick`、`openCalendarPop`、`quickMark`、`removeMark`；`js_help.html` | impl-log 冒烟：菜单出现、Esc 关闭（未保存）；test-report T5，截图 ux3-12…15；第 2 轮：`js_week_grid.html` `writeAxisLabel`、`axisLabelOverflows`——状态字离下一天文字不足 4 px（`CAL_TAG_MIN_GAP_PX`）时依次改成「16 假」、圆点（UX4-6）；impl-log 第 2 轮本地预览截图 `screens/impl-r2/header-tags-local-preview.png` |
+| U11 | 新增需求未选 Function 只提示不拦截 | `js_add_form.html` `addFormProblem`、`refreshAddFunctionHint`；`ConstantsUiWrite.js` `ADD_FUNCTION_NEEDED` | impl-log 冒烟：提示出现，`addFormProblem` 返回空串；test-report T8，截图 ux3-31、32 |
+| R27 | 组名不能和人名相同、组员只能是技术或管理员、日历和明细不接受组名、写回保留组名 | `PeopleAdmin.js` `validatePeopleGroups_`；`WriteSupport.js` `normalizePersons_` 的 `allowGroups` 只在 Tech Owner 打开；`SheetModel.js` 数据问题跳过组名 | test-report T2、T3 |
+| R28 | 人员表防护：至少一个管理员、不能删自己或降级自己、邮箱域名与前缀唯一、姓名不改、版本号冲突检测 | `PeopleAdmin.js` `normalizePersonRow_`、`validatePeopleInvariants_`、`peopleVersion_`、`peopleConflictError_` | test-report T2，截图 ux3-06、07 |
+| R29 | 改归档行：只认有完成日期的行、同编号多行拒绝、完成日期必填、带旧值冲突检测 | `ArchivedWrite.js` `findArchivedRow_`、`normalizeArchivedChanges_`、`parseArchivedValue_`、`saveArchivedLocked_` | test-report T7，截图 ux3-21、22 |
+| R30 | 重新打开：状态 1–5、OP List 已有同编号拒绝、只删 Closed OP 这一行 A–R 单元格、不动透视表、写完排序 | `ArchivedWrite.js` `reopenArchivedLocked_`、`writeReopenedRow_`（`deleteCells(SpreadsheetApp.Dimension.ROWS)`） | test-report T7：透视表合计 441 → 442 → 441 |
+| R31 | 四个显示范围参数，缺失或越界用默认，第一次保存时追加参数行 | `ViewSettings.js` `viewParam_`、`normalizeViewSettings_`、`writeOrAppendConfigParam_`；第 2 轮：`apiSaveViewSettings` 把配置页还没有的参数行也写上，第一次保存后 4 个参数都在配置页（UX4-8） | test-report T6 |
+| R32 | 打开和「今天」按设置，本次打开期间保留手动范围，范围不再存浏览器 | `js_timeline.html` `ensureTimeline`、`navigate`；`js_state.html` `loadViewState`、`saveViewState` | impl-log 冒烟：重新载入和新标签页打开都是 12/1–1/2（设置 1 / 3），localStorage 里没有 window；test-report T6，截图 ux3-17、18、18b |

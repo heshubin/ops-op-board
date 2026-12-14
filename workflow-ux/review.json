@@ -1,0 +1,98 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "B5",
+      "source": "regression",
+      "severity": "blocker",
+      "file": "src/js_add_form.html",
+      "lines": "150-156, 170-173",
+      "title": "新增表单加了「进 Developing 必须选 Function」的硬拦截，主人没有要求也没有同意",
+      "detail": "addFormProblem: toDeveloping && !form.func 返回 ADD_FUNCTION_NEEDED（ConstantsUiWrite.js 第 69 行），submitAddForm 因此不提交。设计 §8.5、workflow/plan.md 第 15 项里 Function 不是必填，decisions.md 无此规则，服务端 normalizeNewItem_ 也不要求。v16 能加进 Developing 的需求 v17 被拦住。",
+      "action": "去掉拦截，addFormProblem 只查名称必填（可加不挡提交的提醒）；或先用 warning 问主人，同意后写进 decisions.md 再保留。"
+    },
+    {
+      "id": "UX3-1",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "走查报告没按主人的答复改",
+      "detail": "decisions.md 已记录主人确认原生全屏正常、接受偶尔 3.2 秒打开；走查报告第 1 节未达标第 2、4 项，第 3 节冷启动、原生全屏两行，第 11 节第 1 项仍列为未达标或待确认。",
+      "action": "按主人答复改写为「主人实测正常」「主人接受」，第 11 节只留真正没答复的事项。"
+    },
+    {
+      "id": "UX3-2",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "简报点名的截图在 v17 走查里缺两类，TL-10 引错证据",
+      "detail": "单击小卡片、业务角色视图没有 v17 截图，拖动冲突退回沿用 v16。TL-10 引的 v16/14 是旧问题截图，同代码的 r3-impl/14 没被引用。业务角色在信息栏保存确认截止改走 apiSaveDrawer，没有实测；测试副本已导入正式数据，无法补测。",
+      "action": "TL-10 改引 r3-impl/14；WR-06 写明沿用 v16/27、28 且权限代码未改；把这些项和业务角色信息栏保存列进第 11 节，等主人在正式环境首次使用时确认。"
+    },
+    {
+      "id": "UX3-3",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "右边缘条块的文字被「▶」盖住",
+      "detail": "js_timeline.html updateEdges 只在左边伸出时扣 EDGE_ARROW_PX，r3-impl/08、11、14 出现「Adh▶」「无 OI▶」「missin▶」。",
+      "action": "右边伸出时也扣掉箭头宽度再算 barTextFit，信息栏打开时补一张截图。"
+    },
+    {
+      "id": "UX3-4",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "页头按钮随状态文字跳动",
+      "detail": "「更新于 hh:mm」和「正在更新…」宽度不同，整排按钮横移约 9 px（截图 07 → 08）。",
+      "action": "给状态文字固定最小宽度。"
+    },
+    {
+      "id": "UX3-5",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "本地预览条块显示半个字",
+      "detail": "截图 13c 里两天宽的新条块只剩半个「无」加「保存中」，barTextFit 没算「保存中」标签宽度；报告第 8 节描述与截图不符。",
+      "action": "把「保存中」标签宽度计入 barTextFit，放不下时只留标签；更正报告描述。"
+    },
+    {
+      "id": "UX3-6",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "状态看板乐观放置的位置",
+      "detail": "r3-impl/16 里卡片拖进「4.开发中」后排在 Adhoc 前面，列头计数仍是 12，保存完成后才归位。",
+      "action": "本地放置时按 Adhoc、Priority 插到正确位置，并更新列头计数。"
+    },
+    {
+      "id": "UX3-7",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "截图 13 的描述不准",
+      "detail": "报告说截图 13 能看到「确认截止 ● 已改」，实际只看得到「排期明细 ● 已改」。",
+      "action": "补一张能看到字段标记的截图，或改正描述。"
+    },
+    {
+      "id": "UX3-8",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "冲突提示早于画面",
+      "detail": "条块退回时提示就说「已刷新」，新值一两秒后才出现（截图 18 → 18b）。",
+      "action": "提示改成「此需求已被他人修改，正在读取最新数据…」，读完再显示红字。"
+    },
+    {
+      "id": "REG-N1",
+      "source": "regression",
+      "severity": "suggestion",
+      "file": "src/js_local_item.html",
+      "lines": "194, 205",
+      "title": "保存失败后残留临时空泳道",
+      "detail": "非冲突失败时，localLane 临时加进 OB.data.lanes 的空泳道要等下一次后台更新才消失。",
+      "action": "在 restoreItemLocally 里一并移除临时泳道。"
+    },
+    {
+      "id": "REG-N2",
+      "source": "regression",
+      "severity": "suggestion",
+      "title": "测试副本导入正式数据需主人确认",
+      "detail": "走查报告第 9 节说 18:3x 测试副本 OP List 被编排会话导入正式数据，审查没找到主人同意的原文。不属于代码改动。",
+      "action": "请主人确认这一步是否经过同意。"
+    }
+  ],
+  "reviewDoc": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux\\review.md"
+}

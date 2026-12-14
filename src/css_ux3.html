@@ -1,0 +1,74 @@
+<!--
+  第三轮体验改进（ux3）的样式：每周分隔线和表头交替底色（U9）、表头状态字和标记菜单（U10）、使用说明、
+  设置弹窗的页签和人员表（U8、D26）、新增表单 Function 提示（U11）、页头「更新于」固定宽度（UX3-4）。
+  @author William.He
+  @date 2026-12-08
+-->
+<style>
+  /* ===== 每周分隔线（U9）：周一（周一隐藏时是周二）前面一条深色竖线，贯穿表头和泳道 ===== */
+  .wk-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #8f9bb3; pointer-events: none; z-index: 1; }
+  .wk-bands { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .wk-band { position: absolute; top: 0; bottom: 0; background: transparent; pointer-events: none; }
+  .wk-band.alt { background: #eef2f9; }
+  /* 「→」和日期文字同色（继承表头文字颜色，本周时随之变红），字号不变，比原来的浅灰醒目（UX4-5） */
+  .wk-next { margin-left: 2px; font-size: 10px; color: inherit; cursor: help; }
+
+  /* ===== 表头状态字（U10）：假 / 班 / 加 / 请 / ?，保存中带虚线下划线 ===== */
+  /* 状态字缩小（UX4-6）；和下一天「四 17」的间距不够时，js_week_grid 的 writeAxisLabel 依次改成「16 假」、只画圆点 */
+  .cal-tag { display: inline-block; margin: 0 0 0 2px; padding: 0 2px; border-radius: 4px; background: #ffe58f; color: #7a4b00;
+    font-size: 9.5px; font-weight: 800; line-height: 12px; vertical-align: 1px; cursor: help; }
+  .cal-dot { display: inline-block; width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: #e0a100; vertical-align: middle; }
+  .cal-tag.is-saving, .cal-dot.is-saving { opacity: .7; text-decoration: underline dashed; outline: 1px dashed #b07a00; }
+  #timeline .vis-time-axis .vis-text { cursor: default; }
+
+  /* 表头标记菜单、使用说明：贴在点击位置旁的浮层 */
+  .cal-pop, .tl-help { position: fixed; z-index: 55; width: 300px; max-width: calc(100vw - 16px); padding: 10px 12px; font-size: 12.5px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, .22); }
+  .cal-pop h4, .tl-help h4 { margin: 0 0 6px; font-size: 13px; color: var(--navy); display: flex; justify-content: space-between;
+    align-items: center; }
+  .cal-pop .pop-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
+  .cal-pop .pop-lbl { color: var(--sub); font-size: 12px; }
+  .cal-pop .pop-list { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+  .cal-pop select, .cal-pop input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff; }
+  .cal-pop input { width: 100%; box-sizing: border-box; margin: 4px 0; }
+  .tl-help { width: 420px; }
+  .tl-help ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+  .toolbar .info-icon.is-link { cursor: pointer; color: var(--blue); }
+
+  /* ===== 设置弹窗（U8）：页签、状态行、人员表 ===== */
+  .set-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  .set-tab { border: 0; background: transparent; padding: 6px 12px; font-size: 13px; color: var(--sub); cursor: pointer;
+    border-bottom: 2px solid transparent; }
+  .set-tab.on { color: var(--navy); font-weight: 700; border-bottom-color: var(--blue); }
+  .set-status { min-height: 16px; margin-bottom: 6px; font-size: 11.5px; color: var(--sub); }
+  .set-status.is-error { color: var(--red); }
+  .set-pane h3 { margin: 12px 0 6px; font-size: 13px; color: var(--navy); }
+  .set-src { display: grid; grid-template-columns: 220px 1fr; gap: 6px 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .set-src .k { color: var(--sub); }
+  .set-src .v { word-break: break-all; }
+  /* 设置弹窗比其他对话框宽，人员表 8 列不用挤（UX4-1）；窄屏时人员表在滚动区里横向滚动 */
+  .form-box.wide.set-box { width: min(1180px, 96vw); }
+  .people-scroll { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .people-table th, .people-table td { white-space: nowrap; }
+  .people-table [data-key="name"] { min-width: 90px; }
+  .people-table [data-key="fullName"] { min-width: 130px; }
+  .people-table [data-key="email"] { min-width: 230px; }
+  .people-table select[data-key="role"] { min-width: 92px; }
+  .people-table [data-key="daysPerWeek"] { min-width: 58px; }
+  .people-table [data-key="groups"] { min-width: 100px; }
+  .people-table .name-cell { display: flex; align-items: center; gap: 4px; }
+  .people-table input, .people-table select { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 5px;
+    padding: 3px 5px; background: #fff; font-size: 12px; }
+  .people-table input[readonly] { background: var(--soft); color: var(--sub); }
+  .people-table input[type="checkbox"] { width: auto; }
+  .people-table td { padding: 3px 4px; border-bottom: 1px solid #f0f2f7; vertical-align: middle; }
+  .people-table td.c { text-align: center; }
+  .people-table .bad { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .people-table th { position: sticky; top: 0; background: #fff; z-index: 1; }
+
+  /* ===== 新增表单：会放进 Developing 而没选 Function 时的提示（U11，只提示不拦截） ===== */
+  .form-grid label .func-hint { color: #9a6200; font-size: 11.5px; }
+
+  /* ===== 页头和最大化工具栏的「更新于」固定最小宽度，切成「正在更新…」时按钮不横移（UX3-4） ===== */
+  .updated, .updated-inline { display: inline-block; min-width: 6.5em; text-align: right; }
+</style>

@@ -1,0 +1,118 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "N1",
+      "source": "regression",
+      "severity": "needs-change",
+      "title": "开工核对只比对了 1 个线上文件，线上 HEAD 在 v18 之后的两次修改可能被推送覆盖",
+      "detail": "plan 第 4 节第 0 步要求逐字比对 25 个线上文件，有差异就用 warning 问主人。实现只比对了 js_api，其余 24 个没比对就用 merge:true 推送了本地全文。impl-log 说项目修改时间 2026-12-08T09:49Z「和 v18 部署时间吻合」不成立：setup.md 记的 v18 是 2026-12-03T00:10Z，setup 时已看到 Modified=2026-12-08T06:18Z。HEAD 在 12-08 中国时间 14:18 和 17:49 被改过且没建版本，17:49 与 801 排期明细被改的 17:50:21 几乎同时。若是主人或上一轮的编辑器改动，现已丢失，v19–v21 都不包含。",
+      "action": "改正 impl-log 里这句说明。修复步骤先用 warning 问主人：12-08 14:18、17:49 是否在 Apps Script 编辑器里改过代码，17:50 是否改过 801。主人确认没有就关闭；有的话按主人提供的内容补回，再建版本更新「Ops Board 测试」。"
+    },
+    {
+      "id": "N2",
+      "source": "regression",
+      "severity": "needs-change",
+      "title": "对照表第 9 节的证据把 T5、T6 写反了",
+      "detail": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\verification\\decision-traceability.md 第 170、173、179、180 行：test-report 里 T5 是表头标记（U10），T6 是显示范围（D27、R31、R32）。对照表把 D27、R31、R32 写成 T5，把 U10 写成 T6，按对照表找证据会找到别的测试项。",
+      "action": "D27 改为「test-report T6、T8」，U10 改为「T5」，R31、R32 改为「T6」。"
+    },
+    {
+      "id": "UX4-1",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "人员与权限表格角色和邮箱被截断",
+      "detail": "截图 04、04b、05、06、06b、07 里，角色下拉显示「技才」「业纟」「管理」，邮箱只露前十几个字符（如 william.he@yamib），「删除」折成两行，表头折行。25 人只能在约 7 行高的滚动区里翻。原因：设置弹窗约 990 px 宽，css_ux3.html 中 .people-table 的 input/select 宽度 100%，.people-scroll max-height 46vh。角色和邮箱是这一页要核对的核心信息。",
+      "action": "给角色列设最小宽度（放得下「管理员」加箭头），邮箱列加宽或悬停显示全文，宽屏下把设置弹窗放宽、滚动区加高；改完重拍 ux3-04。"
+    },
+    {
+      "id": "UX4-2",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "显示范围保存提示与实际生效时间不符",
+      "detail": "VIEW_SAVED 提示「已保存，下次打开或点『今天』生效」，但测试报告观察 2 记录新开页面要等约 1 分钟（快照重建）才按新值显示。管理员保存后马上开新页验证，会以为没保存上。",
+      "action": "保存后让快照立即重建；或者把提示改成「本页点『今天』立即生效；其他人约 1–2 分钟后打开生效」，与人员保存的写法一致。"
+    },
+    {
+      "id": "UX4-3",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "ux3-27 截图是 ux3-09 的副本，「全组」负载证据不全",
+      "detail": "ux3-27-group-load.png 与 ux3-09-week-lines.png 的 MD5 相同（都是 13:21 拍的，B 改「全组」在 13:15–13:18）。报告写的下拉候选「全组（5 人）」和 Nikki、Perry 的负载在截图里看不到；ux3-28 里也没有报告写的「Perry 10 天 200%」。这与报告「48 张都打开看过、描述按截图内容写」不符。691 展开本身有 ux3-28 / 28a 支持。",
+      "action": "重拍 ux3-27（Tech Owner 下拉候选「全组（5 人）」加上 5 条泳道和泳道头负载），补截或删改 Perry 那句描述，并更正报告开头的说法。"
+    },
+    {
+      "id": "UX4-4",
+      "source": "ux",
+      "severity": "needs-change",
+      "title": "主人问的「把周日、周一加进工作日」没有从表头实测",
+      "detail": "主人原话第 4 项：「如果我增加周天和周一的假期到工作日中，我怎么能灵活地操作」。T5 只测了周三放假和周日 Luke 个人加班，没有测全员「调休上班」，也没有确认取消「显示全部日期」后这一天还显示、带「班」、下一周可用天数加 1。",
+      "action": "补测一次：勾「显示全部日期」→ 周日（或周一）表头点「调休上班」→ 取消勾选 → 截图确认这一天仍然显示且带「班」、下一周卡片 +1 天 → 在菜单里删掉标记并核对工作日历页。"
+    },
+    {
+      "id": "UX4-5",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "周一「→ 计入下一周」的提示对周一不成立",
+      "detail": "勾「显示全部日期」后，周一与后面的周二同属一个表头周和一个统计周（plan 1.1 也写了「周一没有这个问题」），但周一也带「→」，提示「周日、周一的加班 / 调休计入下一周」。「→」只有 10 px、#8f9bb3 浅灰色，不悬停看不出意思。这段文字是主人认可的 A1 原文。",
+      "action": "不要擅自修改，用 warning 问主人：「→」是否只在周日显示，或者把提示改成「计入从周二开始的统计周」，同时考虑把标记做得更明显。"
+    },
+    {
+      "id": "UX4-6",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "表头「假」字和下一天的标签挤在一起",
+      "detail": "默认 5 周宽度下（截图 13、14），「三 16」划线后的「假」紧贴「四 17」，读起来像「三16假四17」。",
+      "action": "缩小状态字或给它留出间距；放不下时只显示颜色点。"
+    },
+    {
+      "id": "UX4-7",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "分组保存的提示说的是「新人员」",
+      "detail": "截图 26：改的是分组，提示仍是「已保存，看板约 1–2 分钟后按新人员显示」（报告观察 3）。",
+      "action": "改成「按新设置显示」，或者按改动内容区分人员和分组。"
+    },
+    {
+      "id": "UX4-8",
+      "source": "ux",
+      "severity": "suggestion",
+      "title": "例会回顾参数没有写进配置页",
+      "detail": "保存显示范围时只追加了改过的「默认显示过去 / 未来周数」两行，管理员在配置页看不到「例会回顾过去 / 未来周数」，与 plan 5.4 第 7 条预期的 4 行不一致（报告观察 4）。功能按默认值 2/3 正常。",
+      "action": "第一次保存时把 4 个参数都追加；或者把 plan、设计文档 §5.2 改成「只写改过的参数」。"
+    },
+    {
+      "id": "UX4-9/S4",
+      "source": "ux+regression",
+      "severity": "suggestion",
+      "title": "测试中来源不明的「手动排序」和首次打开范围异常",
+      "detail": "13:38:43 测试中出现一次 toast「排序完成：移入 0 条，移动 0 条」并记了「手动排序」日志（报告观察 1）。regression 查代码确认只有页头按钮会调用 apiSortNow，应是测试脚本误点，数据没有变化，日志行已删。ux 另指出 impl-log 记录 v19 第一次新开页面范围是 11/21–12/26（起止都是周六），不是设置的 12/1–1/2，之后没有复现。两份审查重复提出，已合并。",
+      "action": "下一轮测试脚本避开页头按钮的坐标或点击前确认目标元素，并确认确认框按钮不会连带触发「手动排序」；首次打开范围的问题复核一次，写进报告。"
+    },
+    {
+      "id": "S1",
+      "source": "regression",
+      "severity": "suggestion",
+      "title": "状态看板拖卡片的新流程（UX3-6）没有实测",
+      "detail": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\src\\js_kanban.html 128–162 行 onCardDropped 改成先改本地状态并重画，失败时退回。代码读下来正确，但 test-report 只测了时间轴拖动。",
+      "action": "下一轮回归拖一次 [TEST] 卡片到另一列，并测一次保存失败退回。"
+    },
+    {
+      "id": "S2",
+      "source": "regression",
+      "severity": "suggestion",
+      "title": "拖动保存耗时只有 1 个样本",
+      "detail": "本轮是 10.3 s，上轮中位约 6.3 s。保存路径代码没改，大概率是网络波动，但 1 个样本不足以说明速度没有退化。",
+      "action": "下一轮测 3–5 次，记最小、中位、最大值。"
+    },
+    {
+      "id": "S3",
+      "source": "regression",
+      "severity": "suggestion",
+      "title": "后台刷新失败时冲突提示也说「已刷新」",
+      "detail": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\src\\js_api.html 47–55 行 refreshQuietly 内部吞掉了错误，返回的 Promise 总是成功，所以 notifyConflict 刷新失败时也会提示「已刷新」。",
+      "action": "按 QUIET.failed 决定提示文字。"
+    }
+  ],
+  "reviewDoc": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux3\\review.md"
+}

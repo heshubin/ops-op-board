@@ -1,0 +1,426 @@
+<!--
+  产能负载和延期标注的前端（§3.3、§3.2、D8、D12、Q5）：
+  - 泳道头显示可视范围内每周的负载百分比（<80% 正常、80%–100% 黄、>100% 红；William 只显示天数），点开看这一周的构成和会被挤后的需求；
+  - 泳道里按周铺黄 / 红底色；时间轴上方是团队汇总（固定产能 / 临时投入）；
+  - 风险清单的「本周负载超过 100% 的人」；
+  - 悬停提示和小卡片上的「开发逾期 X 个工作日」「确认逾期」「已人工调整」（U7：条块里不再放标签，只留红 / 橙描边）；
+  - 周卡片可以折叠（体验升级第 9 项）。
+  同样用重新赋值同名函数的方式接到已有视图，不改原来的文件。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  const baseLaneLabel = laneLabel;
+  const baseOnRangeChanged = onRangeChanged;
+  const baseBarClasses = barClasses;
+  const baseRangeContent = rangeContent;
+  const baseMarkerContent = markerContent;
+  const baseTooltipHtml = tooltipHtml;
+  const baseRiskCard = riskCard;
+
+  /** @return {Array<string>} 可视范围内的每一周（周二日期），按负载数据里有的周 */
+  function visibleLoadWeeks() {
+    const load = OB.data && OB.data.load;
+    if (!load || !TL.timeline) {
+      return [];
+    }
+    const win = TL.timeline.getWindow();
+    const weekDays = OB.ui.VIEW.WORK_WEEK_LAST_OFFSET + 1;
+    return load.weeks.filter(function (weekIso) {
+      const start = isoToDate(weekIso);
+      return addDays(start, weekDays) > win.start && start < win.end;
+    });
+  }
+
+  /** @param {string} laneKey 泳道 key @return {?Object} 这个人的负载 */
+  function laneLoadOf(laneKey) {
+    const people = (OB.data && OB.data.load && OB.data.load.people) || [];
+    return people.find(function (person) { return person.key === laneKey; }) || null;
+  }
+
+  /**
+   * 泳道头：原来的人名、身份标签、需求数，加上可视范围内每周的负载小方块。
+   * @param {Object} group vis 分组
+   * @return {HTMLElement} 标签
+   */
+  laneLabel = function (group) {
+    const node = baseLaneLabel(group);
+    const person = laneLoadOf(group.lane.key);
+    const weeks = person ? visibleLoadWeeks() : [];
+    if (weeks.length) {
+      const box = el('div', 'lane-load');
+      weeks.forEach(function (weekIso) { box.appendChild(loadChip(person, weekIso)); });
+      node.appendChild(box);
+    }
+    return node;
+  };
+
+  /**
+   * 一周的负载小方块：上面是这一周的周二日期，下面是百分比（William 是天数）。
+   * @param {Object} person 这个人的负载
+   * @param {string} weekIso 周二日期
+   * @return {HTMLElement} 小方块
+   */
+  function loadChip(person, weekIso) {
+    const cell = person.weeks[weekIso];
+    const isPercent = person.display === AD.LOAD_DISPLAY.PERCENT;
+    const classes = ['ld', isPercent ? 'ld-' + cell.level : 'ld-days'];
+    if (cell.days <= 0) {
+      classes.push('ld-empty');
+    }
+    if (cell.squeezed.length) {
+      classes.push('has-squeeze');
+    }
+    let text = cell.days + ADT.LOAD_DAYS_UNIT.trim();
+    if (isPercent) {
+      text = cell.pct === null ? OB.T.NONE_TEXT : cell.pct + '%';
+    }
+    const chip = append(el('span', classes.join(' ')), [el('small', '', fmtMd(weekIso)), el('b', '', text)]);
+    chip.title = loadTitle(person, weekIso);
+    chip.onclick = function (event) {
+      event.stopPropagation();
+      openLoadDetail(person, weekIso);
+    };
+    return chip;
+  }
+
+  /**
+   * 统计周的范围文字（U9、主人选 A1）：周二到周六，例如「12/8–12/12（周二–周六）」。统计口径按 R10 不变。
+   * @param {string} weekIso 周二日期
+   * @return {string} 文字
+   */
+  function weekRangeLabel(weekIso) {
+    const last = dateToIso(addDays(isoToDate(weekIso), OB.ui.VIEW.WORK_WEEK_LAST_OFFSET));
+    return fmtMd(weekIso) + OB.T.RANGE_DASH + fmtMd(last) + OB.ui.UX3.TEXT.WEEK_RANGE_SUFFIX;
+  }
+
+  /**
+   * 一周负载的文字说明（悬停提示）。
+   * @param {Object} person 这个人的负载
+   * @param {string} weekIso 周二日期
+   * @return {string} 说明
+   */
+  function loadTitle(person, weekIso) {
+    const cell = person.weeks[weekIso];
+    const parts = [person.label + OB.T.SEPARATOR + weekRangeLabel(weekIso),
+      ADT.LOAD_AVAIL + ' ' + cell.avail + ADT.LOAD_DAYS_UNIT, ADT.LOAD_SCHEDULED + ' ' + cell.days + ADT.LOAD_DAYS_UNIT];
+    if (person.display === AD.LOAD_DISPLAY.PERCENT && cell.pct !== null) {
+      parts.push(cell.pct + '%');
+    } else if (person.display !== AD.LOAD_DISPLAY.PERCENT) {
+      parts.push(ADT.LOAD_NO_PERCENT);
+    }
+    if (cell.adhoc > 0) {
+      parts.push(ADT.LOAD_ADHOC + ' ' + cell.adhoc + ' / ' + ADT.LOAD_RESERVE + ' ' + cell.reserve + ADT.LOAD_DAYS_UNIT);
+    }
+    if (cell.squeezed.length) {
+      parts.push(ADT.LOAD_SQUEEZED + OB.T.COLON + cell.squeezed.map(function (s) { return s.number; }).join(OB.T.LIST_JOINER));
+    }
+    return parts.join(OB.T.SEPARATOR);
+  }
+
+  /**
+   * 泳道里的黄 / 红底色：每个有负载的周铺一块，右上角写百分比（有被挤后的需求加 ⚠）。
+   * @return {Array<Object>} vis 背景条目
+   */
+  function loadBackgroundItems() {
+    const items = [];
+    const weekDays = OB.ui.VIEW.WORK_WEEK_LAST_OFFSET + 1;
+    OB.data.load.people.forEach(function (person) {
+      if (person.display !== AD.LOAD_DISPLAY.PERCENT || !TL.groupSet.get(person.key)) {
+        return;
+      }
+      OB.data.load.weeks.forEach(function (weekIso) {
+        const cell = person.weeks[weekIso];
+        if (cell.level !== AD.LOAD_LEVEL.WARN && cell.level !== AD.LOAD_LEVEL.OVER) {
+          return;
+        }
+        const start = isoToDate(weekIso);
+        items.push({ id: BG_ID.LOAD + person.key + '|' + weekIso, group: person.key, start: start, end: addDays(start, weekDays),
+          type: TL_TYPE.BACKGROUND, className: 'bg-load bg-load-' + cell.level, title: loadTitle(person, weekIso),
+          bgLabel: cell.pct + '%' + (cell.squeezed.length ? ' ⚠' : '') });
+      });
+    });
+    return items;
+  }
+
+  /** 滚动或缩放后，泳道头的周百分比和团队汇总跟着可视范围变 */
+  onRangeChanged = function () {
+    baseOnRangeChanged.apply(null, arguments);
+    refreshLoadViews();
+  };
+
+  /** 可视周变了就更新泳道头（给分组带一个会变的标记，vis 会重画标签），并重画团队汇总 */
+  function refreshLoadViews() {
+    if (!TL.timeline || !OB.data || !OB.data.load) {
+      return;
+    }
+    const stamp = visibleLoadWeeks().join(',');
+    renderTeamStrip();
+    if (stamp === TL.loadStamp) {
+      return;
+    }
+    TL.loadStamp = stamp;
+    if (TL.mode === OB.ui.VIEW.GROUP_MODES.PERSON) {
+      TL.groupSet.update(TL.groupSet.get().map(function (group) { return { id: group.id, loadStamp: stamp }; }));
+    }
+  }
+
+  /**
+   * 负载百分比的颜色类。
+   * @param {?number} pct 百分比
+   * @return {string} 类名
+   */
+  function pctClass(pct) {
+    if (pct !== null && pct > AD.LOAD_OVER_PCT) {
+      return 'over';
+    }
+    return pct !== null && pct >= AD.LOAD_WARN_PCT ? 'warn' : '';
+  }
+
+  /**
+   * 周卡片是否折叠（第 9 项）：最大化时默认折叠、可以临时点开（不记住）；用户点过开关就按他的选择；
+   * 没点过时，窗口矮（例如 1280×720）就自动折叠，把高度留给时间轴。
+   * @return {boolean} 是否折叠
+   */
+  function teamStripCollapsed() {
+    if (document.body.classList.contains('tl-max')) {
+      return !TL.teamOpenInMax;
+    }
+    if (VS.teamChoice) {
+      return VS.teamCollapsed === true;
+    }
+    return VS.teamCollapsed === true || window.innerHeight < OB.ui.VIEW.TEAM_AUTO_COLLAPSE_BELOW_PX;
+  }
+
+  /**
+   * 周卡片的折叠开关。折叠时旁边只写一行：本周固定产能。
+   * @param {boolean} collapsed 当前是否折叠
+   * @return {HTMLElement} 开关和汇总
+   */
+  function teamStripToggle(collapsed) {
+    const T = OB.T;
+    const button = el('button', 'btn btn-small team-toggle', (collapsed ? T.COLLAPSED : T.EXPANDED) + ' ' + T.TEAM_STRIP);
+    button.type = 'button';
+    button.onclick = function () {
+      if (document.body.classList.contains('tl-max')) {
+        TL.teamOpenInMax = !TL.teamOpenInMax;
+      } else {
+        // 按现在看到的状态取反（可能是自动折叠的），并记住这是用户自己的选择
+        VS.teamCollapsed = !collapsed;
+        VS.teamChoice = true;
+        saveViewState();
+      }
+      renderTeamStrip();
+      fitTimelineHeight();
+    };
+    const wrap = append(el('div', 'team-toggle-wrap'), [button]);
+    const team = OB.data.load.team[OB.data.load.currentWeek];
+    if (collapsed && team) {
+      wrap.appendChild(append(el('span', 'team-summary'), [T.TEAM_NOW_FIXED + ' ',
+        el('b', pctClass(team.fixedPct), team.fixedPct === null ? OB.T.NONE_TEXT : team.fixedPct + '%')]));
+    }
+    return wrap;
+  }
+
+  /** 团队汇总（Q5）：可视范围内每一周一张卡片，固定产能（计入产能的人）和临时投入（其他技术角色，不含 William）；可折叠 */
+  function renderTeamStrip() {
+    const box = document.getElementById('tl-team');
+    if (!box) {
+      return;
+    }
+    box.innerHTML = '';
+    const weeks = visibleLoadWeeks();
+    if (!weeks.length) {
+      return;
+    }
+    const collapsed = teamStripCollapsed();
+    box.classList.toggle('is-collapsed', collapsed);
+    box.appendChild(teamStripToggle(collapsed));
+    if (collapsed) {
+      return;
+    }
+    const currentWeek = OB.data.load.currentWeek;
+    weeks.forEach(function (weekIso) {
+      const team = OB.data.load.team[weekIso];
+      // 写明统计范围「12/8–12/12（周二–周六）」，和表头的周一到周日分隔对照时不会误会（U9、A1）
+      const head = append(el('h4'), [el('span', '', weekRangeLabel(weekIso)), weekIso === currentWeek ? el('span', 'pill adhoc', OB.T.THIS_WEEK) : null]);
+      const fixed = append(el('div', 'row'), [el('span', '', ADT.LOAD_FIXED),
+        el('b', pctClass(team.fixedPct), team.fixedDays + ' / ' + team.fixedAvail + ADT.LOAD_DAYS_UNIT +
+          (team.fixedPct === null ? '' : OB.T.PAREN_L + team.fixedPct + '%' + OB.T.PAREN_R))]);
+      const temp = append(el('div', 'row'), [el('span', '', ADT.LOAD_TEMP), el('b', '', team.tempDays + ADT.LOAD_DAYS_UNIT +
+        (team.tempPeople.length ? OB.T.PAREN_L + team.tempPeople.join(OB.T.LIST_JOINER) + OB.T.PAREN_R : ''))]);
+      const cell = append(el('div', 'team-cell' + (weekIso === currentWeek ? ' cur' : '')), [head, fixed, temp]);
+      if (team.adhocDays > 0) {
+        cell.appendChild(append(el('div', 'row'), [el('span', '', ADT.LOAD_ADHOC), el('b', 'over', team.adhocDays + ADT.LOAD_DAYS_UNIT)]));
+      }
+      box.appendChild(cell);
+    });
+  }
+
+  /**
+   * 一周的负载明细：可用天数、排期天数、百分比、Adhoc 和预留、本周构成，以及会被挤后的需求（D8）。
+   * @param {Object} person 这个人的负载
+   * @param {string} weekIso 周二日期
+   */
+  function openLoadDetail(person, weekIso) {
+    const cell = person.weeks[weekIso];
+    // 弹层已开着时不重复打开（U8）
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const mask = modal.mask;
+    const isPercent = person.display === AD.LOAD_DISPLAY.PERCENT;
+    const pctText = isPercent ? (cell.pct === null ? OB.T.NONE_TEXT : cell.pct + '%') : ADT.LOAD_NO_PERCENT;
+    const grid = el('div', 'load-grid');
+    [[ADT.OVERLOAD_WEEK, weekRangeLabel(weekIso)],
+      [ADT.LOAD_AVAIL, cell.avail + ADT.LOAD_DAYS_UNIT], [ADT.LOAD_SCHEDULED, cell.days + ADT.LOAD_DAYS_UNIT],
+      [ADT.LOAD_PCT, pctText], [ADT.LOAD_ADHOC + ' / ' + ADT.LOAD_RESERVE, cell.adhoc + ' / ' + cell.reserve + ADT.LOAD_DAYS_UNIT]]
+      .forEach(function (pair) { append(grid, [el('div', 'k', pair[0]), el('div', 'v', pair[1])]); });
+    const parts = el('ul', 'load-list');
+    cell.parts.forEach(function (part) {
+      parts.appendChild(el('li', part.adhoc ? 'adhoc' : '', (part.adhoc ? ADT.LOAD_ADHOC + ' ' : '') + part.number + ' ' + part.name +
+        OB.T.SEPARATOR + part.days + ADT.LOAD_DAYS_UNIT));
+    });
+    const close = el('button', 'btn', ADT.CLOSE);
+    close.type = 'button';
+    close.onclick = closeFormModal;
+    const box = append(el('div', 'form-box'), [el('h2', '', person.label + OB.T.SEPARATOR + ADT.LOAD_DETAIL_TITLE), grid,
+      el('h3', '', ADT.LOAD_PARTS), cell.parts.length ? parts : el('div', 'hint', OB.T.EMPTY)]);
+    if (cell.squeezed.length) {
+      box.appendChild(squeezeBox(cell.squeezed));
+    }
+    box.appendChild(append(el('div', 'form-actions'), [close]));
+    mask.appendChild(box);
+  }
+
+  /**
+   * 会被挤后的需求清单（Priority 从低到高）。
+   * @param {Array<Object>} squeezed 被挤后的需求
+   * @return {HTMLElement} 红框
+   */
+  function squeezeBox(squeezed) {
+    const list = el('ul', 'load-list');
+    squeezed.forEach(function (s) {
+      list.appendChild(el('li', '', ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' ' + s.number + ' ' + s.name +
+        OB.T.SEPARATOR + s.days + ADT.LOAD_DAYS_UNIT));
+    });
+    return append(el('div', 'squeeze-box'), [el('h4', '', ADT.OVERLOAD_SQUEEZED), list]);
+  }
+
+  /**
+   * 风险清单里「本周负载超过 100% 的人」按人列，不是按需求列。
+   * @param {string} key 风险 key
+   * @param {Array<Object>} risks 按需求筛过的风险项（负载风险没有需求，用不上）
+   * @return {HTMLElement} 卡片
+   */
+  riskCard = function (key, risks) {
+    if (key !== OB.ui.RISK_KEYS.OVERLOAD) {
+      return baseRiskCard(key, risks);
+    }
+    const list = OB.data.risks[key] || [];
+    const text = OB.ui.RISK_TEXT[key];
+    const card = el('section', 'card risk-card');
+    append(card, [append(el('h2'), [el('span', '', text.title), el('span', 'n' + (list.length ? ' alert' : ''), String(list.length))]),
+      el('div', 'hint', text.hint)]);
+    const table = el('table', 'grid');
+    table.appendChild(headerRow([ADT.OVERLOAD_PERSON, ADT.OVERLOAD_WEEK, ADT.OVERLOAD_LOAD, ADT.OVERLOAD_SQUEEZED]));
+    list.forEach(function (risk) {
+      const squeezed = risk.squeezed.length ? risk.squeezed.map(function (s) {
+        return ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' ' + s.number + ' ' + s.name;
+      }).join(OB.T.LIST_JOINER) : ADT.OVERLOAD_NONE_SQUEEZED;
+      append(table, [append(el('tr'), [el('td', 'name', risk.label), el('td', '', ADT.LOAD_WEEK_PREFIX + fmtMd(risk.weekStart)),
+        el('td', 'late', risk.pct + '%' + OB.T.PAREN_L + risk.days + ' / ' + risk.avail + ADT.LOAD_DAYS_UNIT + OB.T.PAREN_R),
+        el('td', '', squeezed)])]);
+    });
+    if (!list.length) {
+      const cell = el('td', 'empty-row', OB.T.EMPTY);
+      cell.colSpan = 4;
+      table.appendChild(append(el('tr'), [cell]));
+    }
+    card.appendChild(table);
+    return card;
+  };
+
+  /**
+   * 条目上的延期标签：开发逾期（红）、确认逾期和已自动顺延（橙）、已人工调整（紫，悬停看原因）。
+   * @param {Object} item 看板条目
+   * @return {Array<HTMLElement>} 标签
+   */
+  function delayPills(item) {
+    const d = item.delay;
+    if (!d) {
+      return [];
+    }
+    const pills = [];
+    if (d.devOverdue > 0) {
+      pills.push(el('span', 'pill late', ADT.DELAY_DEV_OVERDUE + ' ' + d.devOverdue + ADT.DELAY_WORKDAYS));
+    }
+    if (d.confirmOverdue > 0) {
+      pills.push(el('span', 'pill shifted', ADT.DELAY_CONFIRM_OVERDUE + ' ' + d.confirmOverdue + ADT.DELAY_WORKDAYS +
+        (d.applied ? OB.T.PAREN_L + ADT.DELAY_APPLIED + ' ' + d.applied + OB.T.PAREN_R : '')));
+    } else if (d.applied > 0) {
+      pills.push(el('span', 'pill shifted', ADT.DELAY_APPLIED + ' ' + d.applied + ADT.DELAY_WORKDAYS));
+    }
+    if (d.manual) {
+      const pill = el('span', 'pill manual', ADT.DELAY_MANUAL);
+      pill.title = manualDelayText(d);
+      pills.push(pill);
+    }
+    return pills;
+  }
+
+  /** @param {Object} d 延期标注 @return {string} 「归属 · 顺延天数 · 原因 · 修改人」 */
+  function manualDelayText(d) {
+    return [ADT.DELAY_ATTR_LABEL + d.attribution, ADT.DELAY_OVERRIDE_LABEL + (isNil(d.overrideDays) ? ADT.DELAY_AUTO : d.overrideDays),
+      ADT.DELAY_REASON_LABEL + d.reason, ADT.DELAY_BY + OB.T.COLON + d.by].join(OB.T.SEPARATOR);
+  }
+
+  /** 开发逾期的条块标红，确认逾期的加橙色描边 */
+  barClasses = function (item, extra) {
+    let classes = baseBarClasses(item, extra);
+    if (item.delay && item.delay.devOverdue > 0) {
+      classes += ' is-dev-late';
+    }
+    if (item.delay && item.delay.confirmOverdue > 0) {
+      classes += ' is-confirm-late';
+    }
+    return classes;
+  };
+
+  /**
+   * 条块和标记里不再放「开发逾期」「确认逾期」「已人工调整」标签（U7）：条块只保留 is-dev-late 红色、
+   * is-confirm-late 橙色描边，标签放到单击小卡片、悬停提示和风险清单里。
+   */
+  rangeContent = function (item, data) {
+    return baseRangeContent(item, data);
+  };
+
+  /** 旗标、点这类标记同样不加延期标签（U7），延期信息在悬停提示和小卡片里 */
+  markerContent = function (item, data) {
+    return baseMarkerContent(item, data);
+  };
+
+  /** 悬停提示里加一行延期说明 */
+  tooltipHtml = function (item, seg) {
+    const html = baseTooltipHtml(item, seg);
+    const d = item.delay;
+    if (!d) {
+      return html;
+    }
+    const parts = [];
+    if (d.devOverdue > 0) {
+      parts.push(ADT.DELAY_DEV_OVERDUE + ' ' + d.devOverdue + ADT.DELAY_WORKDAYS);
+    }
+    if (d.confirmOverdue > 0) {
+      parts.push(ADT.DELAY_CONFIRM_OVERDUE + ' ' + d.confirmOverdue + ADT.DELAY_WORKDAYS);
+    }
+    if (d.applied > 0) {
+      parts.push(ADT.DELAY_APPLIED + ' ' + d.applied + ADT.DELAY_WORKDAYS);
+    }
+    if (d.manual) {
+      parts.push(ADT.DELAY_MANUAL + OB.T.COLON + manualDelayText(d));
+    }
+    return html + '<br><b>' + esc(parts.join(OB.T.SEPARATOR)) + '</b>';
+  };
+</script>

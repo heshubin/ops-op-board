@@ -1,0 +1,522 @@
+<!--
+  排期明细编辑（§6.2、§6.3）：信息栏里的明细（添加人员、拆分时间段、平均分配，由信息栏底部的「保存」统一保存），
+  以及时间轴上拖动条块（改开始结束、拖到别人泳道换人）。第一次修改时，把默认推算的结果转成明细行（R26）。
+  拖动保存走 apiSaveSchedule，信息栏保存走 apiSaveDrawer（js_drawer_save），都带明细版本号做冲突检查；
+  服务端同步 OP List 的人天、Tech Owner、计划开始，以及发布日期（D28：明细最晚结束日，撤销时一起恢复）。
+  拖动是乐观更新（体验升级第 6 项）：松手后条块停在新位置、标「保存中」，成功提示带「撤销」，失败退回原位。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 编辑中的明细：当前需求编号、明细行、保存时带的版本号、有没有改过 */
+  const SE = { number: '', rows: [], version: '', dirty: false };
+
+  /**
+   * 人员标签 → 配置页的姓名（排期明细里写姓名）。认不出时原样返回，保存时由服务端提示。
+   * @param {string} label 泳道标签（全名）或姓名
+   * @return {string} 姓名
+   */
+  function personValue(label) {
+    const found = OB.data.people.find(function (p) { return p.fullName === label || p.name === label; });
+    return found ? found.name : label;
+  }
+
+  /**
+   * 条目当前的明细行。有明细用明细；没有就把默认推算的时间段转成明细行（第一次修改时转）。
+   * 每行带 segId，拖动时按它找回被拖的那一段。
+   * @param {Object} item 看板条目
+   * @return {Array<Object>} 行：person、start、end、days、note、segId
+   */
+  function rowsFromItem(item) {
+    const K = OB.ui.SEGMENT_KIND;
+    if (item.hasDetails) {
+      return item.details.map(function (detail, i) {
+        const seg = item.segments[i];
+        return { person: personValue(detail.person), start: detail.start, end: detail.end,
+          days: isNil(detail.days) ? '' : detail.days, note: detail.note || '', segId: seg ? seg.id : '' };
+      });
+    }
+    return item.segments.filter(function (seg) { return seg.kind === K.RANGE; }).map(function (seg) {
+      return { person: seg.lane === OB.ui.UNASSIGNED_LANE_KEY ? '' : personValue(seg.laneLabel),
+        start: seg.start, end: seg.end, days: isNil(seg.days) ? '' : seg.days, note: '', segId: seg.id };
+    });
+  }
+
+  /** @param {number} value 数字 @return {number} 保留一位小数 */
+  function round1(value) {
+    return Math.round(value * WR.DAYS_DECIMAL_FACTOR) / WR.DAYS_DECIMAL_FACTOR;
+  }
+
+  /**
+   * 两个日期之间（含首尾）的默认工作日（周二到周六）。工作日历例外在 P4 接入。
+   * @param {string} startIso 开始
+   * @param {string} endIso 结束
+   * @return {Array<string>} 工作日列表
+   */
+  function workdaysBetween(startIso, endIso) {
+    const view = OB.ui.VIEW;
+    const list = [];
+    let day = isoToDate(startIso);
+    const last = isoToDate(endIso);
+    while (day <= last && list.length < view.ZOOM_MAX_DAYS) {
+      const offset = (day.getDay() - view.WEEK_START_WEEKDAY + view.DAYS_PER_WEEK) % view.DAYS_PER_WEEK;
+      if (offset <= view.WORK_WEEK_LAST_OFFSET) {
+        list.push(dateToIso(day));
+      }
+      day = addDays(day, 1);
+    }
+    return list;
+  }
+
+  /** 明细改过了：「排期明细」标题旁标「● 已改」，并让信息栏底部的「保存」可以点 */
+  function markScheduleDirty() {
+    SE.dirty = true;
+    refreshScheduleMark();
+    if (typeof updateDrawerSaveBar === 'function') {
+      updateDrawerSaveBar();
+    }
+  }
+
+  /** 按 SE.dirty 更新「排期明细」标题旁的「● 已改」和明细区的橙色框（和字段的标记一致，第 3 轮 R2-4） */
+  function refreshScheduleMark() {
+    const title = document.querySelector('#drawer .sched-title');
+    const editor = document.querySelector('#drawer [data-section="schedule"]');
+    if (!title || title.classList.contains('saved')) {
+      return;
+    }
+    title.querySelector('.chg').textContent = SE.dirty ? WT.CHANGED : '';
+    if (editor) {
+      editor.classList.toggle('dirty', !!SE.dirty);
+    }
+  }
+
+  /** 明细保存成功：标题旁闪「已保存」、明细区闪绿框，几秒后恢复 */
+  function flashScheduleSaved() {
+    const title = document.querySelector('#drawer .sched-title');
+    const editor = document.querySelector('#drawer [data-section="schedule"]');
+    if (!title) {
+      return;
+    }
+    title.classList.add('saved');
+    title.querySelector('.chg').textContent = WT.SAVED_FIELD;
+    if (editor) {
+      editor.classList.remove('dirty');
+      editor.classList.add('saved');
+    }
+    setTimeout(function () {
+      title.classList.remove('saved');
+      const current = document.querySelector('#drawer [data-section="schedule"]');
+      if (current) {
+        current.classList.remove('saved');
+      }
+      refreshScheduleMark();
+    }, OB.ui.VIEW.SAVED_FLASH_MS);
+  }
+
+  /**
+   * 明细编辑区：每行一张两层的小卡片 + 按钮 + 合计。
+   * @param {Object} item 看板条目
+   * @return {HTMLElement} 编辑区
+   */
+  function renderScheduleEditor(item) {
+    SE.number = item.number;
+    SE.rows = rowsFromItem(item);
+    SE.version = item.detailVersion || '';
+    SE.dirty = false;
+    const box = el('div', 'sched-editor');
+    const rowsBox = el('div');
+    const totalNode = el('span', 'sched-total');
+    const redraw = function () {
+      rowsBox.innerHTML = '';
+      rowsBox.appendChild(scheduleTable(redraw));
+      const sum = SE.rows.reduce(function (acc, row) { return acc + (Number(row.days) || 0); }, 0);
+      totalNode.textContent = WT.SCHEDULE_TOTAL + ' ' + round1(sum) + ' ' + OB.T.DAYS;
+    };
+    if (!item.hasDetails) {
+      box.appendChild(el('div', 'hint', SE.rows.length ? WT.SCHEDULE_DEFAULT_HINT : WT.SCHEDULE_NONE_HINT));
+    }
+    redraw();
+    append(box, [rowsBox, scheduleButtons(item, redraw, totalNode)]);
+    return box;
+  }
+
+  /**
+   * 明细行：信息栏只有约 420 像素宽，每行分两层，不横向滚动。
+   * 第一层：人员、投入天数、拆分、删除；第二层：开始–结束、备注。
+   * @param {function(): void} redraw 重画整个编辑区
+   * @return {HTMLElement} 明细列表
+   */
+  function scheduleTable(redraw) {
+    const list = el('div', 'sched');
+    SE.rows.forEach(function (row, index) {
+      const days = cellInput(row, 'days', 'number', WT.COL_DAYS);
+      const top = append(el('div', 'sched-line'), [personSelect(row), days, el('span', 'muted', OB.T.DAYS), rowActions(index, redraw)]);
+      const bottom = append(el('div', 'sched-line'), [cellInput(row, 'start', 'date', WT.COL_START), el('span', 'muted', OB.T.RANGE_DASH),
+        cellInput(row, 'end', 'date', WT.COL_END), cellInput(row, 'note', 'text', WT.COL_NOTE)]);
+      list.appendChild(append(el('div', 'sched-row'), [top, bottom]));
+    });
+    return list;
+  }
+
+  /** @param {Object} row 明细行 @return {HTMLElement} 人员下拉 */
+  function personSelect(row) {
+    const select = el('select', 'sched-person');
+    select.title = WT.COL_PERSON;
+    select.appendChild(new Option(WT.SCHEDULE_PERSON_PLACEHOLDER, ''));
+    OB.data.people.filter(function (p) { return WR.SCHEDULE_ROLES.indexOf(p.role) >= 0; }).forEach(function (p) {
+      select.appendChild(new Option(p.fullName || p.name, p.name));
+    });
+    // 行里的人不在可选范围（例如配置页以外的人名）时，也保留下来，保存时由服务端提示
+    if (row.person && !Array.prototype.some.call(select.options, function (o) { return o.value === row.person; })) {
+      select.appendChild(new Option(row.person, row.person));
+    }
+    select.value = row.person;
+    select.onchange = function () {
+      row.person = select.value;
+      markScheduleDirty();
+    };
+    return select;
+  }
+
+  /**
+   * 一个输入框。
+   * @param {Object} row 明细行
+   * @param {string} key 行里的字段
+   * @param {string} type input 的类型
+   * @param {string} label 悬停提示和占位文字
+   * @return {HTMLElement} 输入框
+   */
+  function cellInput(row, key, type, label) {
+    const input = el('input', 'sched-' + key);
+    input.type = type;
+    input.title = label;
+    input.placeholder = label;
+    input.value = isNil(row[key]) ? '' : row[key];
+    if (type === 'number') {
+      input.min = '0';
+      input.step = '0.5';
+    }
+    input.oninput = function () {
+      row[key] = input.value;
+      markScheduleDirty();
+    };
+    return input;
+  }
+
+  /**
+   * 每行的拆分、删除按钮。
+   * @param {number} index 行下标
+   * @param {function(): void} redraw 重画
+   * @return {HTMLElement} 按钮组
+   */
+  function rowActions(index, redraw) {
+    const split = el('button', 'btn btn-small', WT.SCHEDULE_SPLIT_ONE);
+    split.type = 'button';
+    split.onclick = function () { splitRow(index, redraw); };
+    const remove = el('button', 'btn btn-small btn-danger', WT.SCHEDULE_DELETE);
+    remove.type = 'button';
+    remove.onclick = function () {
+      SE.rows.splice(index, 1);
+      markScheduleDirty();
+      redraw();
+    };
+    return append(el('span', 'act'), [split, remove]);
+  }
+
+  /**
+   * 拆分时间段：这一行的工作日对半分成前后两段，天数对半分（第一段四舍五入到一位小数，第二段拿剩下的）。
+   * @param {number} index 行下标
+   * @param {function(): void} redraw 重画
+   * @return {void}
+   */
+  function splitRow(index, redraw) {
+    const row = SE.rows[index];
+    const days = row.start && row.end ? workdaysBetween(row.start, row.end) : [];
+    if (days.length < 2) {
+      showToast(WT.SCHEDULE_CANNOT_SPLIT, true);
+      return;
+    }
+    const mid = Math.ceil(days.length / 2) - 1;
+    const total = Number(row.days) || 0;
+    const first = round1(total / 2);
+    const second = { person: row.person, start: days[mid + 1], end: row.end, days: total ? round1(total - first) : '', note: row.note, segId: '' };
+    row.end = days[mid];
+    row.days = total ? first : '';
+    SE.rows.splice(index + 1, 0, second);
+    markScheduleDirty();
+    redraw();
+  }
+
+  /**
+   * 按钮区：添加人员、平均分配、合计。保存由信息栏底部的「保存」统一做（第 8 项）。
+   * @param {Object} item 条目
+   * @param {function(): void} redraw 重画
+   * @param {HTMLElement} totalNode 合计文字节点
+   * @return {HTMLElement} 按钮区
+   */
+  function scheduleButtons(item, redraw, totalNode) {
+    const add = el('button', 'btn btn-small', WT.SCHEDULE_ADD);
+    add.type = 'button';
+    add.onclick = function () {
+      const start = item.planStart || OB.data.cycle.start;
+      SE.rows.push({ person: '', start: start, end: item.effectiveEta && item.effectiveEta >= start ? item.effectiveEta : start,
+        days: '', note: '', segId: '' });
+      markScheduleDirty();
+      redraw();
+    };
+    const average = el('button', 'btn btn-small', WT.SCHEDULE_AVERAGE);
+    average.type = 'button';
+    average.onclick = function () { averageDays(item, redraw); };
+    return append(el('div', 'sched-bar'), [add, average, totalNode]);
+  }
+
+  /**
+   * 平均分配：总天数 = 需求的人天（有数字时），否则是现在各行天数之和，平均分给每一行，最后一行补零头。
+   * @param {Object} item 条目
+   * @param {function(): void} redraw 重画
+   * @return {void}
+   */
+  function averageDays(item, redraw) {
+    if (!SE.rows.length) {
+      showToast(WT.SCHEDULE_AVERAGE_NEED_ROWS, true);
+      return;
+    }
+    const fromItem = Number(item.manDays);
+    const fromRows = SE.rows.reduce(function (acc, row) { return acc + (Number(row.days) || 0); }, 0);
+    const total = fromItem > 0 ? fromItem : fromRows;
+    const each = round1(total / SE.rows.length);
+    SE.rows.forEach(function (row, i) {
+      row.days = i === SE.rows.length - 1 ? round1(total - each * (SE.rows.length - 1)) : each;
+    });
+    markScheduleDirty();
+    redraw();
+  }
+
+  /** @param {Array<Object>} rows 明细行 @return {Array<Object>} 发给服务端的明细（不带 segId） */
+  function schedulePayload(rows) {
+    return rows.map(function (row) {
+      return { person: row.person, start: row.start, end: row.end, days: row.days, note: row.note };
+    });
+  }
+
+  /**
+   * 保存成功后更新本地条目：明细、版本号、人天、Tech Owner、计划开始；段按明细的顺序排（vis id 不变），
+   * 这样下次拖动或编辑时 rowsFromItem 还能对上每一段。负载和汇总由随后的后台读取更新（U6）。
+   * @param {Object} item 条目
+   * @param {Array<Object>} rows 保存的明细行
+   * @param {Object} result apiSaveSchedule 的结果
+   * @return {void}
+   */
+  function applyScheduleResult(item, rows, result) {
+    item.hasDetails = true;
+    item.details = rows.map(function (row) {
+      return { person: row.person, start: row.start, end: row.end, days: row.days === '' ? null : Number(row.days), note: row.note || '' };
+    });
+    item.detailVersion = result.version;
+    item.manDays = isNil(result.manDays) ? item.manDays : String(result.manDays);
+    item.techOwner = isNil(result.techOwner) ? item.techOwner : result.techOwner;
+    item.planStart = isNil(result.planStart) ? item.planStart : result.planStart;
+    const byId = {};
+    item.segments.forEach(function (seg) { byId[seg.id] = seg; });
+    const ordered = rows.map(function (row) { return byId[row.segId]; }).filter(Boolean);
+    const used = new Set(ordered.map(function (seg) { return seg.id; }));
+    item.segments = ordered.concat(item.segments.filter(function (seg) {
+      return !used.has(seg.id) && seg.kind === OB.ui.SEGMENT_KIND.RANGE;
+    }));
+  }
+
+  /**
+   * 时间轴上拖动一段（vis 的 onMove）：松手后条块直接停在新位置，标「保存中」，后台保存（第 6 项）。
+   * 拖到别人泳道就是换人；开始落在隐藏的周日、周一时整段往后挪到下一个工作日，时长不变。
+   * @param {Object} vis vis 条目（拖动后的位置）
+   * @param {function(Object): void} callback vis 回调：传条目 = 接受新位置，传 null = 退回
+   * @return {void}
+   */
+  function onSegmentMove(vis, callback) {
+    const item = OB.itemsById[vis.itemId];
+    const original = TL.itemSet.get(vis.id);
+    const rows = item && vis.seg && item.number ? rowsFromItem(item) : [];
+    const row = rows.find(function (r) { return r.segId === vis.seg.id; });
+    if (!row || !original) {
+      callback(null);
+      return;
+    }
+    let start = vis.start;
+    let end = vis.end;
+    for (let i = 0; i < OB.ui.VIEW.DAYS_PER_WEEK && OB.ui.VIEW.HIDDEN_WEEKDAYS.indexOf(start.getDay()) >= 0; i++) {
+      start = addDays(start, 1);
+      end = addDays(end, 1);
+    }
+    const lane = vis.group !== vis.seg.lane ? OB.data.lanes.find(function (l) { return l.key === vis.group; }) : null;
+    const moved = { start: dateToIso(start), end: dateToIso(addDays(end, -1)), person: lane ? personValue(lane.label) : row.person };
+    TL.suppressClickUntil = Date.now() + OB.ui.VIEW.DRAG_CLICK_SUPPRESS_MS;
+    if (moved.start === row.start && moved.end === row.end && moved.person === row.person) {
+      callback(null);
+      return;
+    }
+    // prevRelease：拖动前的发布日期，保存时作为冲突检查的原值，撤销时原样写回（D28）
+    const ctx = { visId: vis.id, original: original, prevRows: rowsFromItem(item), prevSegments: cloneSegments(item),
+      prevRelease: releaseOf(item), restore: null, undo: false };
+    row.start = moved.start;
+    row.end = moved.end;
+    row.person = moved.person;
+    vis.start = start;
+    vis.end = end;
+    vis.className = savingClass(original.className, true);
+    callback(vis);
+    moveSegmentLocally(item, vis, lane);
+    // 发布日期跟着明细最晚结束日在本地一起更新，旗标马上移过去（D28）
+    applyReleaseLocally(item, localReleaseSync(item, rows));
+    refreshReleaseFlag(item);
+    saveScheduleQuiet(item, rows, ctx);
+  }
+
+  /**
+   * 按需求视图里这条需求的发布日旗标换到条目当前的有效发布日期（只更新这一个 vis 条目，不整体重画）。
+   * @param {Object} item 条目
+   * @return {void}
+   */
+  function refreshReleaseFlag(item) {
+    const id = TL_ID.FLAG + item.id;
+    const current = TL.itemSet && TL.itemSet.get(id);
+    if (current && item.effectiveEta) {
+      TL.itemSet.update(markerVisItem(item, TL_MARK.FLAG, item.effectiveEta, { id: id, group: current.group }));
+    }
+  }
+
+  /** @param {Object} item 条目 @return {Array<Object>} 段的副本（失败或撤销时恢复用） */
+  function cloneSegments(item) {
+    return item.segments.map(function (seg) { return Object.assign({}, seg); });
+  }
+
+  /**
+   * @param {string} className 原来的类名
+   * @param {boolean} on 是否保存中
+   * @return {string} 加上或去掉 is-saving 的类名
+   */
+  function savingClass(className, on) {
+    const base = String(className || '').split(' ').filter(function (c) { return c && c !== 'is-saving'; }).join(' ');
+    return on ? base + ' is-saving' : base;
+  }
+
+  /**
+   * 本地更新被拖的那一段：日期、泳道，以及越界标记用的范围。
+   * @param {Object} item 条目
+   * @param {Object} vis 拖动后的 vis 条目
+   * @param {?Object} lane 换到的泳道，没换人时为 null
+   * @return {void}
+   */
+  function moveSegmentLocally(item, vis, lane) {
+    const seg = item.segments.find(function (s) { return s.id === vis.seg.id; });
+    if (seg) {
+      seg.start = dateToIso(vis.start);
+      seg.end = dateToIso(addDays(vis.end, -1));
+      if (lane) {
+        seg.lane = lane.key;
+        seg.laneLabel = lane.label;
+      }
+    }
+    TL.edgeInfo[vis.id] = { start: vis.start, end: vis.end, startIso: dateToIso(vis.start), endIso: dateToIso(addDays(vis.end, -1)) };
+  }
+
+  /** @param {string} visId vis 条目 id @param {boolean} on 加上或去掉「保存中」 */
+  function setSegmentSaving(visId, on) {
+    const current = TL.itemSet && TL.itemSet.get(visId);
+    if (current) {
+      TL.itemSet.update({ id: visId, className: savingClass(current.className, on) });
+    }
+  }
+
+  /**
+   * 拖动后的后台保存。成功：去掉「保存中」，提示带「撤销」，再后台更新负载和汇总；
+   * 失败：条块退回原位，提示原因（冲突的提示和刷新由 callServer 处理）。
+   * @param {Object} item 条目
+   * @param {Array<Object>} rows 新的明细行
+   * @param {Object} ctx visId、original（拖动前的 vis 条目）、prevRows、prevSegments、undo
+   * @return {void}
+   */
+  function saveScheduleQuiet(item, rows, ctx) {
+    if (rows.some(function (row) { return !row.person; })) {
+      revertMove(item, ctx);
+      showToast(WT.SCHEDULE_NEED_PERSON, true);
+      return;
+    }
+    beginQuietSave();
+    // 明细、发布日期、日志在同一次调用里写（D28）：带拖动前的有效发布日期做冲突检查，撤销时带要写回的 N、O
+    const release = { expected: ctx.prevRelease.effectiveEta, restore: ctx.restore };
+    callServer('apiSaveSchedule', item.number, schedulePayload(rows), item.detailVersion || '', release).then(function (result) {
+      applyScheduleResult(item, rows, result);
+      applyReleaseLocally(item, result.release);
+      refreshReleaseFlag(item);
+      setSegmentSaving(ctx.visId, false);
+      endQuietSave();
+      showScheduleSavedToast(item, ctx, result);
+      refreshQuietly(true);
+    }).catch(function (err) {
+      endQuietSave();
+      revertMove(item, ctx);
+      writeFailed(err);
+      flushPendingData();
+    });
+  }
+
+  /**
+   * 拖动或撤销保存成功后的提示。发布日期同步了写「已保存，发布日期同步为 12/14」，没变时照旧「排期已保存」（D28）；
+   * 拖动的提示带「撤销」，撤销后的提示不带。
+   * @param {Object} item 条目
+   * @param {Object} ctx saveScheduleQuiet 的 ctx
+   * @param {Object} result apiSaveSchedule 的结果
+   * @return {void}
+   */
+  function showScheduleSavedToast(item, ctx, result) {
+    const U3 = OB.ui.UX3.TEXT;
+    const release = result.release;
+    const changed = !!(release && release.changed && release.effectiveEta);
+    if (ctx.undo) {
+      showToast(changed ? U3.RELEASE_RESTORED + fmtMd(release.effectiveEta) : WT.UNDONE);
+      return;
+    }
+    const head = changed ? U3.RELEASE_SYNCED + fmtMd(release.effectiveEta) : WT.DRAG_SAVED;
+    const text = head + (result.warning ? WT.DETAIL_AFTER_PREFIX + result.warning : '');
+    showToast(text, !!result.warning, { label: WT.UNDO, onClick: function () { undoMove(item, ctx); } });
+  }
+
+  /**
+   * 失败时退回：vis 条目恢复成拖动前的样子，本地段和发布日期恢复。
+   * @param {Object} item 条目
+   * @param {Object} ctx saveScheduleQuiet 的 ctx
+   * @return {void}
+   */
+  function revertMove(item, ctx) {
+    item.segments = ctx.prevSegments;
+    applyReleaseLocally(item, ctx.prevRelease);
+    refreshReleaseFlag(item);
+    if (TL.itemSet && TL.itemSet.get(ctx.visId)) {
+      TL.itemSet.update(Object.assign({}, ctx.original, { className: savingClass(ctx.original.className, false) }));
+    }
+    if (ctx.original.end) {
+      TL.edgeInfo[ctx.visId] = { start: ctx.original.start, end: ctx.original.end,
+        startIso: dateToIso(ctx.original.start), endIso: dateToIso(addDays(ctx.original.end, -1)) };
+    }
+  }
+
+  /**
+   * 撤销（R26）：把这一需求的明细写回拖动前的行，走同样的乐观流程和版本号检查；撤销后不再带撤销按钮。
+   * 发布日期一起撤销（D28）：N、O 写回拖动前的原值（O 原来为空就清空），冲突检查用拖动保存后的有效发布日期。
+   * @param {Object} item 条目
+   * @param {Object} ctx 拖动时的 ctx
+   * @return {void}
+   */
+  function undoMove(item, ctx) {
+    const current = TL.itemSet && TL.itemSet.get(ctx.visId);
+    const undoCtx = { visId: ctx.visId, original: current || ctx.original, prevRows: rowsFromItem(item),
+      prevSegments: cloneSegments(item), prevRelease: releaseOf(item), restore: ctx.prevRelease, undo: true };
+    item.segments = ctx.prevSegments.map(function (seg) { return Object.assign({}, seg); });
+    applyReleaseLocally(item, ctx.prevRelease);
+    refreshReleaseFlag(item);
+    if (current) {
+      TL.itemSet.update(Object.assign({}, ctx.original, { className: savingClass(ctx.original.className, true) }));
+    }
+    saveScheduleQuiet(item, ctx.prevRows, undoCtx);
+  }
+</script>

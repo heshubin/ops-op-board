@@ -1,0 +1,294 @@
+<!--
+  「设置 → 人员与权限」页（第三轮 D26、R28、R27，只有管理员）：
+  每行姓名（已有人员只读）、全名、邮箱、角色、计入产能、默认每周天数、分组、删除；底部「＋ 添加人员」「保存」。
+  前端先按 R28 检查并标红出错的格子（服务端再检查一次）：至少一个管理员；不能删除自己、不能把自己改成非管理员、
+  不能改自己邮箱 @ 前的部分；邮箱只接受 @yamibuy.com、@yami.com；组名不能和人名相同，组员必须是技术或管理员。
+  保存带打开时的人员表版本号，配置页已被他人改过时换成最新内容并提示。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  /**
+   * 画「人员与权限」页。
+   * @param {Object} ctx 设置弹窗上下文（js_settings.html）
+   * @param {HTMLElement} pane 页
+   * @return {void}
+   */
+  function renderPeopleTab(ctx, pane) {
+    const s = ctx.settings;
+    const selfLocal = emailLocal(OB.visitor.email);
+    const state = {
+      ctx: ctx,
+      pane: pane,
+      version: s.peopleVersion || '',
+      rows: (s.people || []).map(function (p) {
+        return Object.assign({}, p, { origName: p.name, origLocal: emailLocal(p.email), self: emailLocal(p.email) === selfLocal });
+      }),
+      tableBox: el('div', 'scroll people-scroll'),
+      error: el('div', 'form-error'),
+      save: null
+    };
+    const add = el('button', 'btn', UXT.ADD_PERSON);
+    add.type = 'button';
+    add.onclick = function () { addPersonRow(state); };
+    state.save = el('button', 'btn btn-primary', UXT.SAVE);
+    state.save.type = 'button';
+    state.save.onclick = function () { submitPeople(state); };
+    append(pane, [el('p', 'dlg-hint', UXT.PEOPLE_HINT), groupsSummary(s.groups || []), state.tableBox, state.error,
+      append(el('div', 'form-actions'), [add, state.save])]);
+    renderPeopleTable(state);
+  }
+
+  /** @param {string} email 邮箱 @return {string} @ 前的部分（小写） */
+  function emailLocal(email) {
+    const text = String(email || '').trim().toLowerCase();
+    const at = text.lastIndexOf('@');
+    return at > 0 ? text.slice(0, at) : text;
+  }
+
+  /** @param {Array<Object>} groups 分组 @return {HTMLElement} 现有分组和人数 */
+  function groupsSummary(groups) {
+    const text = groups.length ? groups.map(function (g) {
+      return g.name + OB.T.PAREN_L + g.members.join(OB.T.LIST_JOINER) + OB.T.PAREN_R;
+    }).join(OB.T.SEPARATOR) : UXT.GROUPS_NONE;
+    return el('div', 'field-note', UXT.GROUPS_NOW + text);
+  }
+
+  /** @param {Object} state 页状态：按 state.rows 重画表格，再检查一遍 */
+  function renderPeopleTable(state) {
+    const table = el('table', 'cal-table people-table');
+    const head = el('tr');
+    [UXT.COL_NAME, UXT.COL_FULL, UXT.COL_EMAIL, UXT.COL_ROLE, UXT.COL_CAP, UXT.COL_DAYS, UXT.COL_GROUPS, '']
+      .forEach(function (title) { head.appendChild(el('th', '', title)); });
+    table.appendChild(head);
+    state.rows.forEach(function (row, index) { table.appendChild(peopleRowNode(state, row, index)); });
+    state.tableBox.innerHTML = '';
+    state.tableBox.appendChild(table);
+    refreshPeopleCheck(state);
+  }
+
+  /**
+   * 一行人员：输入框直接改 row 上的字段，每次改完重新检查。
+   * @param {Object} state 页状态
+   * @param {Object} row 人员行
+   * @param {number} index 行号（从 0 开始）
+   * @return {HTMLElement} tr
+   */
+  function peopleRowNode(state, row, index) {
+    const tr = el('tr');
+    tr.dataset.index = String(index);
+    const text = function (key, max) {
+      const input = el('input');
+      input.value = isNil(row[key]) ? '' : String(row[key]);
+      input.maxLength = max;
+      input.dataset.key = key;
+      // 悬停看全文：邮箱、全名较长时格子里放不下（UX4-1）
+      input.title = input.value;
+      input.oninput = function () {
+        row[key] = input.value;
+        input.title = input.value;
+        refreshPeopleCheck(state);
+      };
+      return input;
+    };
+    const L = UX.PEOPLE_LIMITS;
+    const name = text('name', L.NAME_LENGTH);
+    // 已有人员的姓名不能改：排期明细和日历按姓名存（R28）
+    name.readOnly = !!row.origName;
+    const role = optionSelect(UX.PEOPLE_ROLES.map(function (r) { return [r, r]; }), row.role);
+    role.dataset.key = 'role';
+    role.onchange = function () {
+      row.role = role.value;
+      refreshPeopleCheck(state);
+    };
+    const cap = el('input');
+    cap.type = 'checkbox';
+    cap.checked = !!row.inCapacity;
+    cap.onchange = function () { row.inCapacity = cap.checked; };
+    const days = text('daysPerWeek', L.NAME_LENGTH);
+    days.type = 'number';
+    days.min = String(L.DAYS_MIN);
+    days.max = String(L.DAYS_MAX);
+    const del = el('button', 'btn btn-small btn-danger', UXT.DELETE);
+    del.type = 'button';
+    del.onclick = function () { removePersonRow(state, index); };
+    const nameCell = append(el('td'), [append(el('div', 'name-cell'), [name, row.self ? el('span', 'hint', UXT.SELF_TAG) : null,
+      row.origName ? null : el('span', 'pill adhoc', UXT.NEW_TAG)])]);
+    append(tr, [nameCell, append(el('td'), [text('fullName', L.NAME_LENGTH)]), append(el('td'), [text('email', WR.LIMITS.TEXT_LENGTH)]),
+      append(el('td'), [role]), append(el('td', 'c'), [cap]), append(el('td'), [days]),
+      append(el('td'), [text('groups', WR.LIMITS.TEXT_LENGTH)]), append(el('td'), [del])]);
+    return tr;
+  }
+
+  /** @param {Object} state 页状态：在最后加一行空白人员，光标放到姓名 */
+  function addPersonRow(state) {
+    state.rows.push({ origName: '', origLocal: '', self: false, name: '', fullName: '', email: '', role: OB.ui.ROLES.BIZ,
+      inCapacity: false, daysPerWeek: UX.NEW_PERSON_DAYS, groups: '', note: '' });
+    state.ctx.dirty[UX.TAB_KEYS.PEOPLE] = true;
+    renderPeopleTable(state);
+    const inputs = state.tableBox.querySelectorAll('tr:last-child input[data-key="name"]');
+    if (inputs.length) {
+      inputs[0].focus();
+    }
+  }
+
+  /**
+   * 删除一行。自己那一行不能删（R28），直接标红提示。
+   * @param {Object} state 页状态
+   * @param {number} index 行号
+   * @return {void}
+   */
+  function removePersonRow(state, index) {
+    if (state.rows[index] && state.rows[index].self) {
+      showPeopleProblem(state, { message: UX.PEOPLE_MESSAGES.SELF_REMOVED, index: index, key: 'name' });
+      return;
+    }
+    state.rows.splice(index, 1);
+    state.ctx.dirty[UX.TAB_KEYS.PEOPLE] = true;
+    renderPeopleTable(state);
+  }
+
+  /**
+   * 前端版 R28 / R27 检查，返回第一个问题。
+   * @param {Array<Object>} rows 人员行
+   * @return {?{message: string, index: number, key: string}} 问题，没有时为 null
+   */
+  function checkPeopleRows(rows) {
+    const M = UX.PEOPLE_MESSAGES;
+    const pattern = new RegExp(UX.EMAIL_PATTERN);
+    const names = {};
+    const locals = {};
+    const personKeys = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const name = String(r.name || '').trim();
+      const email = String(r.email || '').trim().toLowerCase();
+      const local = emailLocal(email);
+      const domain = email.slice(email.lastIndexOf('@') + 1);
+      const days = Number(r.daysPerWeek);
+      const problem = !name ? { message: M.NAME_REQUIRED, key: 'name' } :
+        names[name.toLowerCase()] ? { message: M.NAME_DUPLICATE + name, key: 'name' } :
+        !pattern.test(email) || UX.EMAIL_DOMAINS.indexOf(domain) < 0 ? { message: M.EMAIL_INVALID + email, key: 'email' } :
+        locals[local] ? { message: M.EMAIL_DUPLICATE + email, key: 'email' } :
+        String(r.daysPerWeek).trim() === '' || !isFinite(days) || days < UX.PEOPLE_LIMITS.DAYS_MIN || days > UX.PEOPLE_LIMITS.DAYS_MAX ?
+          { message: M.DAYS_INVALID + name, key: 'daysPerWeek' } :
+        r.self && r.role !== OB.ui.ROLES.ADMIN ? { message: M.SELF_DEMOTED, key: 'role' } :
+        r.self && local !== r.origLocal ? { message: M.SELF_EMAIL, key: 'email' } : null;
+      if (problem) {
+        return Object.assign(problem, { index: i });
+      }
+      names[name.toLowerCase()] = true;
+      locals[local] = true;
+      // 和服务端 buildPersonLookup_ 同一套键：姓名、全名、邮箱前缀、全名第一个词、邮箱前缀点号前的部分
+      [name, r.fullName, local, String(r.fullName || '').split(new RegExp(UX.PERSON_WORD_PATTERN))[0], local.split(UX.EMAIL_LOCAL_SEPARATOR)[0]]
+        .forEach(function (k) {
+        const key = String(k || '').trim().toLowerCase();
+        if (key) {
+          personKeys[key] = true;
+        }
+      });
+    }
+    if (!rows.some(function (r) { return r.role === OB.ui.ROLES.ADMIN; })) {
+      return { message: M.NEED_ADMIN, index: -1, key: 'role' };
+    }
+    return checkPeopleGroups(rows, personKeys);
+  }
+
+  /**
+   * 分组检查（R27）：组名不能是人名，填了分组的人必须是技术或管理员。
+   * @param {Array<Object>} rows 人员行
+   * @param {Object<string, boolean>} personKeys 所有人的姓名、全名、邮箱前缀等（小写）
+   * @return {?{message: string, index: number, key: string}} 问题
+   */
+  function checkPeopleGroups(rows, personKeys) {
+    const M = UX.PEOPLE_MESSAGES;
+    for (let i = 0; i < rows.length; i++) {
+      const groups = String(rows[i].groups || '').split(UX.GROUP_SEPARATOR).map(function (g) { return g.trim(); }).filter(Boolean);
+      const taken = groups.find(function (g) { return personKeys[g.toLowerCase()]; });
+      if (taken) {
+        return { message: M.GROUP_IS_PERSON + taken, index: i, key: 'groups' };
+      }
+      if (groups.length && UX.GROUP_MEMBER_ROLES.indexOf(rows[i].role) < 0) {
+        return { message: M.GROUP_ROLE + rows[i].name, index: i, key: 'groups' };
+      }
+    }
+    return null;
+  }
+
+  /** @param {Object} state 页状态：重新检查，有问题就标红、「保存」不可点 */
+  function refreshPeopleCheck(state) {
+    showPeopleProblem(state, checkPeopleRows(state.rows));
+  }
+
+  /**
+   * 显示一个问题：错误文字、出错的格子标红；没有问题时清掉。
+   * @param {Object} state 页状态
+   * @param {?{message: string, index: number, key: string}} problem 问题
+   * @return {void}
+   */
+  function showPeopleProblem(state, problem) {
+    state.tableBox.querySelectorAll('.bad').forEach(function (node) { node.classList.remove('bad'); });
+    state.error.textContent = problem ? problem.message : '';
+    state.save.disabled = !!problem;
+    if (!problem || problem.index < 0) {
+      return;
+    }
+    const cell = state.tableBox.querySelector('tr[data-index="' + problem.index + '"] [data-key="' + problem.key + '"]');
+    if (cell) {
+      cell.classList.add('bad');
+    }
+  }
+
+  /**
+   * 保存整张人员表。成功后换成服务端返回的最新表；配置页已被他人改过时换成最新内容并提示。
+   * @param {Object} state 页状态
+   * @return {void}
+   */
+  function submitPeople(state) {
+    const problem = checkPeopleRows(state.rows);
+    if (problem) {
+      showPeopleProblem(state, problem);
+      return;
+    }
+    const rows = state.rows.map(function (r) {
+      return { origName: r.origName, name: String(r.name).trim(), fullName: r.fullName, email: r.email, role: r.role,
+        inCapacity: !!r.inCapacity, daysPerWeek: r.daysPerWeek, groups: r.groups };
+    });
+    const ctx = state.ctx;
+    const key = UX.TAB_KEYS.PEOPLE;
+    state.save.disabled = true;
+    state.save.textContent = UXT.SAVING;
+    callServer('apiSavePeople', { rows: rows, version: state.version }).then(function (result) {
+      afterPeopleSaved(ctx, result);
+      renderSettingsPane(ctx, key);
+      showToast(result.changed ? UXT.PEOPLE_SAVED : UXT.PEOPLE_NO_CHANGE);
+      if (result.changed) {
+        refreshQuietly(true);
+      }
+    }).catch(function (err) {
+      const latest = err && err.latest && err.latest.scope === UX.CONFIG_CONFLICT_SCOPE ? err.latest : null;
+      if (latest) {
+        afterPeopleSaved(ctx, latest);
+        renderSettingsPane(ctx, key);
+        ctx.panes[key].querySelector('.form-error').textContent = err.message;
+        return;
+      }
+      state.save.disabled = false;
+      state.save.textContent = UXT.SAVE;
+      state.error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+    });
+  }
+
+  /**
+   * 把服务端返回的人员表、版本号、分组并进设置和看板数据（分组给 Tech Owner 候选用）。
+   * @param {Object} ctx 设置弹窗上下文
+   * @param {{people: Array<Object>, peopleVersion: string, groups: Array<Object>}} result 返回内容
+   * @return {void}
+   */
+  function afterPeopleSaved(ctx, result) {
+    mergeSettings(ctx, { people: result.people, peopleVersion: result.peopleVersion, groups: result.groups });
+    if (OB.data) {
+      OB.data.groups = result.groups;
+    }
+  }
+</script>

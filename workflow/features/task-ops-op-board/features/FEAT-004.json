@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "P3 写回：服务端权限矩阵（§9）和冲突检查（§11）、看板写入后排序（D2）、拖动改状态（含归档确认和移到 Hold）、改日期（Q2 选列）、排期明细编辑和同步 OP List（§6、§5.1）、确认截止、新增工作双向同步（D16、D21）、管理员按钮（手动排序、批量处理终态、移回 Developing）、三种角色和域名验证。对应 plan.md 任务 13–16、D1、D2、D4、D6、D7、D9、D14、D16、D20、D21。依赖 FEAT-002 的写表函数和 FEAT-003 的看板。",
+  "status": "done",
+  "steps": [
+    "先读 FEAT-001 到 FEAT-003 的 findings。",
+    "任务 13：Permissions.js 完成权限矩阵：技术组和管理员可改状态、计划开始、ETA、排期明细、负责人；确认截止技术组和管理员都可改，业务只能改 Project Owner 匹配自己（R8）的需求；延期标注、工作日历、配置只有管理员；手动排序、保存基线、批量处理终态、移回 Developing 只有管理员；域内不在配置页的访问者只读（R7）。WriteApi.js：apiUpdateField(编号, 字段, 旧值, 新值, 原因)：先查权限，按编号定位（重复就拒绝 R6），当前值≠旧值就返回冲突错误码和最新数据，前端提示「此需求已被他人修改，已刷新」并刷新；改发布日期按 Q2（N 空写 N，N 有值写 O）；写入后跑一次排序；记日志来源 = 看板。所有 api* 第一行查权限（R22）。",
+    "任务 14：ScheduleWrite.js：apiSaveSchedule(编号, 明细行, 明细版本)：整组替换该编号明细，版本不一致按冲突处理；同步 OP List 人天 = 天数之和、Tech Owner = 人员按天数降序用 / 连接（同名写全名）、计划开始 = 最早开始，三格加批注「由看板维护（排期明细）」；明细结束晚于有效 ETA 时返回提示。js_dialogs.html：需求详情抽屉，「添加人员」「拆分时间段」「平均分配」，第一次修改把默认推算转成明细行。js_timeline.html：按人泳道 editable，拖动改开始结束、拖到别人泳道换人、点击改投入天数，保存走 apiSaveSchedule。William 可给任何需求加自己的明细。",
+    "任务 15：WriteApi.js 的 apiAddItem：表单字段 Function、Project Name、Priority、Project Owner、OP No.、Status、Tech Owner、人天、确认截止、计划开始、预计发布、放入区（Adhoc / Developing / 新增区，默认有数字 Priority 进 Developing、否则新增区）；编号用 Numbering 同一计数器；添加日期 = 中国时间当天；进 Developing 立即排序；记日志。js_dialogs.html 加新增表单（管理员和技术组可见）。",
+    "任务 16：js_kanban.html 用 SortableJS 拖卡片（技术组和管理员）：拖进 6.已完成 / 7.已取消 先弹确认再归档；拖进 9.Hold 移到 Waiting Pool；其他状态直接写。详情里改确认截止。管理员按钮：手动排序（apiSortNow）、批量处理终态（先 dryRun 预览清单，确认后执行）、Waiting Pool 行「移回 Developing」。",
+    "推送前静态检查；推送后在 /dev 上逐项验证（plan.md 任务 14–16 的验证全部做）：[TEST] 多人排期测试 按 §6.2 设三人 10/5/3 天，读 OP List 人天 18、Tech Owner、计划开始、批注，排期明细页 3 行；拖动一段后明细和日志变化；看板新增 [TEST] 看板入口新增（Priority 77）位置和编号正确；Playwright 在表格新增区加 [TEST] 表格入口同步（确认截止在周期内），看板刷新后出现；拖卡片到 6.已完成 和 9.Hold；冲突：看板打开后用 MCP 改预计发布时间，再在看板改同一格，提示冲突且表格值没被覆盖。",
+    "三种角色：用 MCP 把辅助表格配置页 William 的角色临时改成「技术」、再改成「业务」，各刷新截图 F4-role-tech-01、F4-role-biz-01；在页面用 google.script.run 直接调越权写接口和一个维护函数，返回无权限；业务改 Project Owner = William 的 [TEST] 行确认截止成功，改别人的失败；最后用 MCP 改回「管理员」并确认铃铛等管理员功能恢复。域名：运行 debugIdentity 四个邮箱（plan.md 任务 16），对照表写「主人确认 @yami.com 账号可识别」，不联系 Perry、不发链接。",
+    "管理员按钮实际执行：批量处理终态 → 845、846、847、848 进 Closed OP，499 进 Waiting Pool；手动排序；移回 Developing 一条 [TEST] Waiting Pool 行。每项读表格和变更日志（来源 = 看板）。",
+    "截图并逐张 read_file 查看：F4-details-01、F4-drag-01、F4-add-01、F4-sheet-sync-01、F4-kanban-drag-01、F4-conflict-01、F4-role-tech-01、F4-role-biz-01、F4-admin-batch-01。建版本更新 /exec 部署。证据写进对照表：D1、D2（看板后排序）、D4、D6、D7、D9、D14、D16、D20、D21、写回冲突、三种角色、多人排期明细、新增双向同步、批量处理终态、域名限制、R22。plan.md 任务 13–16 勾选。findings 记下 api 清单和权限错误码。"
+  ],
+  "acceptance_criteria": [
+    "越权调用（业务改状态、技术改日历 / 配置 / 延期标注、非管理员调维护函数和批量按钮）全部返回无权限，表格不变",
+    "业务只能改自己需求的确认截止时间；技术能改状态、日期、负责人、排期明细",
+    "冲突场景提示「此需求已被他人修改，已刷新」，表格里别人写的值保留",
+    "改发布日期：N 为空写 N，N 有值写 O、N 不变",
+    "[TEST] 多人排期测试：OP List 人天 = 18、Tech Owner 按天数降序、计划开始 = 最早开始、三格有「由看板维护」批注；排期明细页 3 行；拖动后明细更新并有日志",
+    "看板新增的需求写进 OP List 正确分区，编号 = 计数器 + 1，添加日期当天，Developing 位置按 Priority；表格新增的需求刷新后出现在看板",
+    "拖进 6.已完成 / 7.已取消 有确认、确认后归档；拖进 9.Hold 移到 Waiting Pool",
+    "批量处理终态实际执行后 845、846、847、848 在 Closed OP，499 在 Waiting Pool；移回 Developing 后该行在 Developing 且排序正确",
+    "debugIdentity：perry.wang@yami.com、perry.wang@yamibuy.com → Perry Wang / 技术；perry.wang@gmail.com → 无权限；配置页没有的 @yamibuy.com → 只读",
+    "每个写操作都有变更日志，来源 = 看板",
+    "9 张截图已逐张查看；静态检查通过"
+  ],
+  "verification": [
+    "PowerShell 静态检查（context.json build_command 三条）全部通过",
+    "Playwright 在 /dev 上按步骤操作并截图，browser_console_messages 无报错",
+    "google-sheets 读 OP List、Closed OP、辅助表格排期明细和变更日志，改前改后比对",
+    "运行 debugIdentity 四个邮箱，结果写进对照表"
+  ],
+  "blocked_reason": null,
+  "findings": "详见 verification/FEAT-004-findings.md。部署「Ops Board 测试」= 版本 7。新接口 apiUpdateField、apiSaveSchedule、apiAddItem、apiMoveBack、apiSortNow、apiBatchTerminal、apiCheckAction；错误码 FORBIDDEN / CONFLICT / INVALID。批量处理终态已实际执行（845–848 归档、499 进 Waiting Pool）。配置页 William 已改回管理员。"
+}

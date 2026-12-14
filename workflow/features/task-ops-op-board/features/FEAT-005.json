@@ -1,0 +1,35 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "P4：工作日历管理（放假、调休上班、加班、请假、待定）、每人可用天数和负载（80% / 100% 颜色、20% 插单预留、Adhoc 挤占、被挤出需求、固定产能和临时投入）、确认逾期自动顺延与开发逾期标红、管理员修改延期标注、铃铛提醒（Adhoc 新增实时 + 每日兜底、Waiting Pool 排进周期）、汇总邮件与频率设置（每小时触发器，只发 William）。对应 plan.md 任务 17–21、D8、D12、D13、D14、D18、D20、D23，Q4、Q5、R11–R13、R15、R18。依赖 FEAT-001 到 FEAT-004。",
+  "status": "done",
+  "steps": [
+    "先读 FEAT-001 到 FEAT-004 的 findings。",
+    "任务 17：WorkCalendar.js 加工作日历页读写（apiSaveCalendar 只有管理员；类型 放假 / 调休上班 / 加班 / 请假 / 待定；人员空 = 全员；支持一段日期批量）；每人可用天数 = 当周工作日 + 加班 − 放假 − 请假，待定按默认。js_admin.html 加日历对话框，入口：时间轴日期表头右键和「日历」按钮。js_timeline.html：放假日灰色斜纹；有调休上班或加班的周日、周一从逐周 hiddenDates 里去掉，单独显示一列并换底色；待定日表头显示「?」。预置 2027-01-01 待定「等 HR 通知」。验证：加一段放假、一个调休上班的周日、某人加班的周一、某人请假一天、一个待定日，读工作日历页；debugLoad 显示可用天数变化；截图 F5-calendar-01、F5-calendar-02。",
+    "任务 18：写 Load.js：每人每周负载 = 当周排期天数（明细或默认推算，按工作日平均分布；Q3 只画旗标或点的不计；Q4 脚本归档的已完成项照算，已合并、已取消、Hold 不算）÷ 可用天数；<80% 正常、80%–100% 黄、>100% 红；Adhoc 天数先算进预留（可用天数 × 配置比例），预留用完且总量超过可用天数时按 Priority 从低到高列出会被挤后的已排需求；Q5：计入产能 = N 的技术角色有排期才显示泳道并按本人可用天数显示百分比，William 只显示天数；团队汇总「固定产能」（计入产能 = Y）和「临时投入」（其他技术角色实际投入，不含 William）。泳道头显示可视范围每周百分比；风险清单接「本周负载超过 100% 的人」。Maintenance.js 加 debugLoad。验证：用 [TEST] 需求造出 90% 黄、120% 红、Adhoc 超预留挤出一条低优先级、James 有一段排期，debugLoad 数字和手算一致写进对照表；截图 F5-load-01、F5-squeeze-01。",
+    "任务 19：写 Delay.js，dailyJob 里调用：状态 1/2 且确认截止已过 → 应顺延 X 工作日（R12），按差额（R13，已顺延天数存 PropertiesService 脚本属性）把有效 ETA 顺延写 O 列，排期明细同步顺延，记日志来源 = 定时任务；状态变成 3 后停止并记最终顺延天数；状态 3/4/5 过有效 ETA → 开发逾期 X 工作日标红，不改日期。管理员对话框（js_admin.html）改归属（业务侧 / 技术侧 / 外部依赖 / 不算延期）和顺延天数，原因必填，写延期标注页和日志，O 列按差额重算；看板显示「已人工调整」，悬停看原因。Maintenance.js 加 runDailyJobNow。验证按 plan.md 任务 19：[TEST] 确认逾期 两次运行不叠加、改成 3 后停止、管理员覆盖后重算；[TEST] 开发逾期 标红 O 不变；截图 F5-delay-override-01。",
+    "任务 20：写 Reminders.js：提醒页存储，去重按条件签名（R18）；onSourceEdit 发现 Adhoc 区新编号实时生成；dailyJob 和脚本属性里上次的 Adhoc 编号集合对比兜底；Waiting Pool 里状态不是 9.Hold 且计划日期和周期重叠 → 提醒并提供「移回 Developing」；没排进周期的不提醒；apiListReminders、apiResolveReminder 只有管理员。js_admin.html：右上角铃铛和数量（只管理员可见）、提醒列表、已处理。验证按 plan.md 任务 20（Playwright 在 Adhoc 输入一条、MCP 加一条再 runDailyJobNow、Waiting Pool 周期内和周期外各一条），截图 F5-bell-01。",
+    "任务 21：写 Mail.js 和 digestTick（Triggers.js，先 requireAdmin_()）：读配置页 邮件频率（关闭 / 每天 / 每周）、发送星期、发送时间（中国时间整点）；同一时段只发一次（脚本属性记最后发送时段）；内容：未处理提醒、确认逾期、开发逾期、未来一周发布、本周负载超 100% 的人、看板 /exec 链接；没内容只写「本期无待处理事项」；收件人 = 配置页管理员再经白名单过滤，只能是 william.he@yamibuy.com。js_admin.html 设置面板（apiSaveSettings 只有管理员，写参数块并记日志）。installTriggers 加每小时 digestTick（先删同名再建），重新运行 installTriggers。如果新增了 oauthScopes 需要重新授权，用 warning 暂停请主人点「允许」。",
+    "任务 21-邮件验证：开始任务 21 时先在设置面板把频率设成每天、发送时间 = 当前中国时间的下一个整点，然后继续做其他检查；整点后 70 分钟内用 google_workspace search_gmail_messages 查到邮件，记主题、时间、message id；查不到就在配置的整点内手动运行 digestTick 补证并注明；get_script_activity 显示 digestTick 每小时运行；设成关闭后下一个整点不发；最后改回每周、周二、9 点。截图 F5-settings-01。",
+    "推送前静态检查；所有截图逐张 read_file 查看；建版本更新 /exec 部署。证据写进对照表：D8、D12、D13、D14、D18、D20、D23、工作日历五种类型、确认逾期顺延和管理员修改、负载和 20% 预留、邮件频率和实际收到、Adhoc 识别和提醒、不计入产能人员的泳道。plan.md 任务 17–21 勾选。findings 记下触发器清单、邮件 message id、脚本属性键名。"
+  ],
+  "acceptance_criteria": [
+    "工作日历页有放假、调休上班、加班、请假、待定各至少一条；时间轴上放假灰色斜纹、调休 / 加班的周日周一单独一列换底色、待定表头「?」；可用天数按公式增减",
+    "debugLoad 的每人每周负载和手算一致；黄（80%–100%）、红（>100%）显示正确；Adhoc 先占 20% 预留，超出后列出被挤出的需求；James 有排期时显示泳道和百分比并计入「临时投入」；William 只显示天数",
+    "[TEST] 确认逾期：O 列 = 原 ETA 顺延 X 工作日，明细同步，重复运行不叠加，状态改 3 后不再变化且日志有最终天数；管理员修改后 O 列重算，延期标注页有记录，看板显示「已人工调整」",
+    "[TEST] 开发逾期 标红「开发逾期 X 个工作日」，O 列不变",
+    "Adhoc 新增：浏览器输入实时出现提醒；MCP 加入的由 runDailyJobNow 兜底出现；Waiting Pool 周期内的改了状态出现提醒并可一键移回，周期外的不提醒；已处理后数量减少；只有管理员看得到铃铛",
+    "收到至少一封汇总邮件（search_gmail_messages 有主题、时间、message id），收件人只有 william.he@yamibuy.com；关闭后不发；最终设置恢复为每周、周二、9 点",
+    "listTriggers 有 onSourceEdit、dailyJob、digestTick 三个触发器，都只关联测试副本或时间",
+    "截图 F5-calendar-01、F5-calendar-02、F5-load-01、F5-squeeze-01、F5-delay-override-01、F5-bell-01、F5-settings-01 都已查看；静态检查通过"
+  ],
+  "verification": [
+    "PowerShell 静态检查（context.json build_command 三条）全部通过",
+    "运行 debugLoad、runDailyJobNow、listTriggers，返回值写进对照表",
+    "google-sheets 读 OP List O 列、辅助表格工作日历 / 延期标注 / 提醒 / 变更日志 / 配置参数块",
+    "google_workspace search_gmail_messages 查到汇总邮件；get_script_activity processes 看到 digestTick、dailyJob 执行记录",
+    "Playwright 截图并逐张 read_file 查看"
+  ],
+  "blocked_reason": null,
+  "findings": "见 verification/FEAT-005-findings.md 和 verification/decision-traceability.md（第二轮）"
+}

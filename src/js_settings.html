@@ -1,0 +1,308 @@
+<!--
+  「设置」弹窗（第三轮 U8、D26、D27，只有管理员）：汇总邮件、显示范围、人员与权限（js_people_admin.html）、数据源四页。
+  点击后立即弹出：先用缓存画出来（上次 apiGetSettings 的结果，或快照里给管理员的 adminSettings，取读取时间较新的），
+  顶部显示「正在读取最新设置…」，后台再调 apiGetSettings；回来时弹窗还是这一次（序号相同）才换内容：
+  没改过的页换成新值，改过的页保留输入并提示「表格里的设置有更新」。弹窗开着时再点「设置」不会再弹一个（openFormModal）。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  // UX、UXT（第三轮的界面常量和文字）在 js_week_grid.html 里定义
+
+  /** 设置弹窗的全局状态：上次读到的设置、上次停留的页签 */
+  const SETTINGS = { cache: null, tab: UX.TAB_KEYS.MAIL };
+
+  /** @return {Array<{key: string, label: string, render: function(Object, HTMLElement): void}>} 页签 */
+  function settingsTabs() {
+    const K = UX.TAB_KEYS;
+    return [
+      { key: K.MAIL, label: UXT.TAB_MAIL, render: renderMailTab },
+      { key: K.VIEW, label: UXT.TAB_VIEW, render: renderViewTab },
+      { key: K.PEOPLE, label: UXT.TAB_PEOPLE, render: renderPeopleTab },
+      { key: K.SOURCE, label: UXT.TAB_SOURCE, render: renderSourceTab }
+    ];
+  }
+
+  /** @return {?Object} 缓存的设置：上次读到的和快照里带来的，取读取时间较新的；都没有时为 null */
+  function cachedSettings() {
+    const snap = OB.data && OB.data.adminSettings;
+    const last = SETTINGS.cache;
+    if (!snap || !last) {
+      return snap || last || null;
+    }
+    return snap.readAt > last.readAt ? snap : last;
+  }
+
+  /** @param {string} readAt yyyy-MM-dd HH:mm:ss @return {string} 时:分 */
+  function settingsTime(readAt) {
+    return String(readAt || '').slice(DATETIME_HM.FROM, DATETIME_HM.TO);
+  }
+
+  /** 打开设置弹窗：立即用缓存画出来，后台再读最新设置 */
+  function openSettingsDialog() {
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const ctx = { token: modal.token, settings: cachedSettings(), panes: {}, dirty: {}, tabButtons: {},
+      body: el('div', 'set-body'), status: el('div', 'set-status') };
+    const bar = el('div', 'set-tabs');
+    settingsTabs().forEach(function (def) {
+      const button = el('button', 'set-tab', def.label);
+      button.type = 'button';
+      button.onclick = function () { showSettingsTab(ctx, def.key); };
+      ctx.tabButtons[def.key] = button;
+      bar.appendChild(button);
+    });
+    const close = el('button', 'btn', UXT.CLOSE);
+    close.type = 'button';
+    close.onclick = closeFormModal;
+    modal.mask.appendChild(append(el('div', 'form-box wide set-box'), [el('h2', '', UXT.SETTINGS_TITLE), bar, ctx.status, ctx.body,
+      append(el('div', 'form-actions'), [close])]));
+    showSettingsTab(ctx, SETTINGS.tab);
+    setSettingsStatus(ctx, ctx.settings ? UXT.LOADING_FRESH : UXT.LOADING_FIRST, false);
+    callServer('apiGetSettings').then(function (fresh) {
+      SETTINGS.cache = fresh;
+      if (formModalOpen(ctx.token)) {
+        applyFreshSettings(ctx, fresh);
+      }
+    }).catch(function (err) {
+      if (!formModalOpen(ctx.token)) {
+        return;
+      }
+      const text = ctx.settings ? UXT.FRESH_FAILED_PREFIX + settingsTime(ctx.settings.readAt) + UXT.FRESH_FAILED_SUFFIX :
+        OB.T.LOAD_FAILED + (err && err.message ? err.message : '');
+      setSettingsStatus(ctx, text, true);
+    });
+  }
+
+  /**
+   * 弹窗顶部的状态行。
+   * @param {Object} ctx 弹窗上下文
+   * @param {string} text 文字
+   * @param {boolean} isError 是否错误
+   * @return {void}
+   */
+  function setSettingsStatus(ctx, text, isError) {
+    ctx.status.textContent = text;
+    ctx.status.classList.toggle('is-error', !!isError);
+  }
+
+  /**
+   * 切换页签。每页第一次显示时才画，之后切换只显示隐藏，输入不丢。
+   * @param {Object} ctx 弹窗上下文
+   * @param {string} key 页签
+   * @return {void}
+   */
+  function showSettingsTab(ctx, key) {
+    SETTINGS.tab = key;
+    Object.keys(ctx.tabButtons).forEach(function (k) { ctx.tabButtons[k].classList.toggle('on', k === key); });
+    if (!ctx.panes[key]) {
+      const pane = el('div', 'set-pane');
+      const markDirty = function () { ctx.dirty[key] = true; };
+      pane.addEventListener('input', markDirty);
+      pane.addEventListener('change', markDirty);
+      ctx.panes[key] = pane;
+      ctx.body.appendChild(pane);
+      renderSettingsPane(ctx, key);
+    }
+    Object.keys(ctx.panes).forEach(function (k) { ctx.panes[k].hidden = k !== key; });
+  }
+
+  /**
+   * 按 ctx.settings 重画一页（清掉「改过」标记）。还没有任何设置时显示「正在读取设置…」。
+   * @param {Object} ctx 弹窗上下文
+   * @param {string} key 页签
+   * @return {void}
+   */
+  function renderSettingsPane(ctx, key) {
+    const pane = ctx.panes[key];
+    pane.innerHTML = '';
+    ctx.dirty[key] = false;
+    if (!ctx.settings) {
+      pane.appendChild(el('div', 'hint', UXT.LOADING_FIRST));
+      return;
+    }
+    settingsTabs().find(function (def) { return def.key === key; }).render(ctx, pane);
+  }
+
+  /**
+   * 最新设置回来了：没改过的页换成新值，改过的页保留输入并在顶部提示。
+   * @param {Object} ctx 弹窗上下文
+   * @param {Object} fresh apiGetSettings 的结果
+   * @return {void}
+   */
+  function applyFreshSettings(ctx, fresh) {
+    ctx.settings = fresh;
+    setSettingsStatus(ctx, UXT.READ_AT + settingsTime(fresh.readAt), false);
+    Object.keys(ctx.panes).forEach(function (key) {
+      if (!ctx.dirty[key]) {
+        renderSettingsPane(ctx, key);
+        return;
+      }
+      const pane = ctx.panes[key];
+      if (!pane.querySelector('.set-fresh')) {
+        pane.insertBefore(el('div', 'notice set-fresh', UXT.FRESH_CHANGED), pane.firstChild);
+      }
+    });
+  }
+
+  /**
+   * 保存成功后把返回的部分并进当前设置和缓存。
+   * @param {Object} ctx 弹窗上下文
+   * @param {Object} part 返回的部分设置
+   * @return {void}
+   */
+  function mergeSettings(ctx, part) {
+    ctx.settings = Object.assign({}, ctx.settings, part);
+    SETTINGS.cache = ctx.settings;
+    if (OB.data && OB.data.adminSettings) {
+      OB.data.adminSettings = Object.assign({}, OB.data.adminSettings, part);
+    }
+  }
+
+  /**
+   * 「汇总邮件」页：邮件频率、发送星期、发送时间，保存后立即生效（D23，原设置面板的内容）。
+   * @param {Object} ctx 弹窗上下文
+   * @param {HTMLElement} pane 页
+   * @return {void}
+   */
+  function renderMailTab(ctx, pane) {
+    const s = ctx.settings;
+    const frequency = optionSelect(AD.MAIL_FREQUENCIES.map(function (n) { return [n, n]; }), s.frequency);
+    const weekday = optionSelect(AD.MAIL_WEEKDAYS.map(function (n) { return [n, n]; }), s.weekday);
+    const hours = [];
+    for (let h = AD.MAIL_HOUR_RANGE.MIN; h <= AD.MAIL_HOUR_RANGE.MAX; h++) {
+      hours.push([String(h), h + ADT.SETTINGS_HOUR_SUFFIX]);
+    }
+    const hour = optionSelect(hours, String(s.hour));
+    const syncWeekday = function () { weekday.disabled = frequency.value !== AD.MAIL_FREQUENCY_WEEKLY; };
+    frequency.addEventListener('change', syncWeekday);
+    syncWeekday();
+    const error = el('div', 'form-error');
+    const save = settingsSaveButton(function () {
+      return callServer('apiSaveSettings', { frequency: frequency.value, weekday: weekday.value, hour: Number(hour.value) })
+        .then(function (result) {
+          mergeSettings(ctx, result);
+          ctx.dirty[UX.TAB_KEYS.MAIL] = false;
+          showToast(ADT.SETTINGS_SAVED);
+        });
+    }, error);
+    const grid = el('div', 'form-grid three');
+    append(grid, [labelled(ADT.SETTINGS_FREQUENCY, frequency), labelled(ADT.SETTINGS_WEEKDAY, weekday), labelled(ADT.SETTINGS_HOUR, hour),
+      el('div', 'full field-note', ADT.SETTINGS_RECIPIENTS + OB.T.COLON + (s.recipients || []).join(OB.T.LIST_JOINER) + OB.T.SEPARATOR +
+        ADT.SETTINGS_LAST + OB.T.COLON + (s.lastPeriod || ADT.SETTINGS_NONE)),
+      el('div', 'full field-note', ADT.SETTINGS_TEST_NOTE)]);
+    append(pane, [el('p', 'dlg-hint', ADT.SETTINGS_HINT), grid, error, append(el('div', 'form-actions'), [save])]);
+  }
+
+  /**
+   * 「显示范围」页（D27、R31）：日常的过去 / 未来周数，例会回顾的过去 / 未来周数，全员共用。
+   * @param {Object} ctx 弹窗上下文
+   * @param {HTMLElement} pane 页
+   * @return {void}
+   */
+  function renderViewTab(ctx, pane) {
+    const view = ctx.settings.view || UX.VIEW_DEFAULTS;
+    const R = UX.VIEW_RANGE;
+    const inputs = {
+      past: weekSelect(R.PAST_MIN, R.PAST_MAX, view.past),
+      future: weekSelect(R.FUTURE_MIN, R.FUTURE_MAX, view.future),
+      meetingPast: weekSelect(R.PAST_MIN, R.PAST_MAX, view.meetingPast),
+      meetingFuture: weekSelect(R.FUTURE_MIN, R.FUTURE_MAX, view.meetingFuture)
+    };
+    const error = el('div', 'form-error');
+    const save = settingsSaveButton(function () {
+      const input = {};
+      Object.keys(inputs).forEach(function (key) { input[key] = Number(inputs[key].value); });
+      return callServer('apiSaveViewSettings', input).then(function (result) {
+        mergeSettings(ctx, { view: result.view });
+        if (OB.data) {
+          OB.data.viewDefaults = result.view;
+        }
+        ctx.dirty[UX.TAB_KEYS.VIEW] = false;
+        showToast(UXT.VIEW_SAVED);
+        if (typeof renderMeetingHead === 'function' && OB.data) {
+          renderMeetingHead();
+        }
+        // 现读表格重建快照，新打开的页面不用等每分钟的定时任务（UX4-2）；不调 setWindow，本页范围不变（R32）
+        refreshQuietly(true);
+      });
+    }, error);
+    const daily = append(el('div', 'form-grid'), [labelled(UXT.VIEW_PAST, inputs.past), labelled(UXT.VIEW_FUTURE, inputs.future)]);
+    const meeting = append(el('div', 'form-grid'), [labelled(UXT.VIEW_PAST, inputs.meetingPast),
+      labelled(UXT.VIEW_FUTURE, inputs.meetingFuture)]);
+    append(pane, [el('p', 'dlg-hint', UXT.VIEW_HINT), el('h3', '', UXT.VIEW_DAILY), daily, el('h3', '', UXT.VIEW_MEETING), meeting,
+      error, append(el('div', 'form-actions'), [save])]);
+  }
+
+  /**
+   * 「数据源」页（D26）：只显示当前连接的测试副本和辅助表格，没有任何切换控件。
+   * @param {Object} ctx 弹窗上下文
+   * @param {HTMLElement} pane 页
+   * @return {void}
+   */
+  function renderSourceTab(ctx, pane) {
+    const src = ctx.settings.source || {};
+    const row = function (label, name, url) {
+      const link = el('a', '', name || url);
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      return append(el('div', 'set-src'), [el('div', 'k', label), append(el('div', 'v'), [link])]);
+    };
+    append(pane, [el('p', 'dlg-hint', UXT.SOURCE_HINT), row(UXT.SOURCE_DATA, src.sourceName, src.sourceUrl),
+      row(UXT.SOURCE_AUX, src.auxName, src.auxUrl), el('div', 'notice', src.note || '')]);
+  }
+
+  /**
+   * 「保存」按钮：点了先清错误、禁用按钮，work 失败时把原因写进 error。
+   * @param {function(): Promise<*>} work 保存
+   * @param {HTMLElement} error 错误提示位置
+   * @return {HTMLButtonElement} 按钮
+   */
+  function settingsSaveButton(work, error) {
+    const button = el('button', 'btn btn-primary', UXT.SAVE);
+    button.type = 'button';
+    button.onclick = function () {
+      error.textContent = '';
+      button.disabled = true;
+      button.textContent = UXT.SAVING;
+      work().catch(function (err) {
+        error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+      }).then(function () {
+        button.disabled = false;
+        button.textContent = UXT.SAVE;
+      });
+    };
+    return button;
+  }
+
+  /**
+   * 下拉框。
+   * @param {Array<Array<string>>} options [值, 文字]
+   * @param {string} value 当前值
+   * @return {HTMLSelectElement} 下拉框
+   */
+  function optionSelect(options, value) {
+    const select = el('select');
+    options.forEach(function (pair) { select.appendChild(new Option(pair[1], pair[0])); });
+    select.value = value;
+    return select;
+  }
+
+  /**
+   * 周数下拉框。
+   * @param {number} min 最小
+   * @param {number} max 最大
+   * @param {number} value 当前值
+   * @return {HTMLSelectElement} 下拉框
+   */
+  function weekSelect(min, max, value) {
+    const options = [];
+    for (let w = min; w <= max; w++) {
+      options.push([String(w), w + UXT.WEEKS_SUFFIX]);
+    }
+    return optionSelect(options, String(value));
+  }
+</script>

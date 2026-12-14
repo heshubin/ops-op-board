@@ -1,0 +1,134 @@
+<!--
+  启动：读视图状态 → 用页面带来的快照数据直接画页头、标签页、筛选条、当前视图（没有快照时先画骨架）→ 后台更新；
+  刷新按钮立即从表格重读，开着时每分钟问一次版本号（U4：D16 改为服务端快照）。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 标签页 key */
+  const TAB = OB.ui.VIEW.TAB;
+
+  /** 视图 → 渲染函数 */
+  const VIEW_RENDERERS = {};
+  VIEW_RENDERERS[TAB.TIMELINE] = renderTimeline;
+  VIEW_RENDERERS[TAB.KANBAN] = renderKanban;
+  VIEW_RENDERERS[TAB.RISK] = renderRisk;
+  VIEW_RENDERERS[TAB.MEETING] = renderMeeting;
+
+  /** 标签页 → 文字 */
+  const TAB_LABELS = {};
+  TAB_LABELS[TAB.TIMELINE] = OB.T.TAB_TIMELINE;
+  TAB_LABELS[TAB.KANBAN] = OB.T.TAB_KANBAN;
+  TAB_LABELS[TAB.RISK] = OB.T.TAB_RISK;
+  TAB_LABELS[TAB.MEETING] = OB.T.TAB_MEETING;
+
+  /** 页头：标题、中国时间说明、今天、周期、访问者姓名和角色、更新时间、刷新按钮（D19） */
+  function renderHeader() {
+    const T = OB.T;
+    document.getElementById('hdr-title').textContent = OB.ui.BOARD_NAME;
+    document.getElementById('hdr-env').textContent = OB.ui.ENV_BADGE;
+    document.getElementById('hdr-subtitle').textContent = OB.boot.subtitle;
+    const visitor = document.getElementById('hdr-visitor');
+    visitor.innerHTML = '';
+    append(visitor, [OB.visitor.name, el('small', '', OB.visitor.role)]);
+    const refresh = document.getElementById('btn-refresh');
+    refresh.textContent = T.REFRESH;
+    refresh.title = T.AUTO_REFRESH;
+    renderHeaderActions();
+    document.getElementById('hdr-updated').textContent = updatedLabel();
+    if (!OB.data) {
+      return;
+    }
+    document.getElementById('hdr-today').textContent = T.TODAY + ' ' + fmtMdw(OB.data.today);
+    document.getElementById('hdr-cycle').textContent = T.CYCLE + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end);
+  }
+
+  /** 标签页：时间轴（显示的需求数）、状态看板、风险清单（风险项数，红色）、例会 */
+  function renderTabs() {
+    const nav = document.getElementById('tabs');
+    nav.innerHTML = '';
+    OB.ui.VIEW.TABS.forEach(function (tab) {
+      const button = el('button', 'tab' + (tab === VS.tab ? ' on' : ''), TAB_LABELS[tab]);
+      button.type = 'button';
+      button.onclick = function () { switchTab(tab); };
+      const count = tabCount(tab);
+      if (count !== null) {
+        button.appendChild(el('span', 'count' + (tab === TAB.RISK && count ? ' alert' : ''), String(count)));
+      }
+      nav.appendChild(button);
+    });
+  }
+
+  /** @param {string} tab 标签页 @return {?number} 标签上的数字 */
+  function tabCount(tab) {
+    if (!OB.data) {
+      return null;
+    }
+    if (tab === TAB.TIMELINE || tab === TAB.KANBAN) {
+      return filteredItems().length;
+    }
+    return tab === TAB.RISK ? riskCount() : null;
+  }
+
+  /** @param {string} tab 切换标签页并记住 */
+  function switchTab(tab) {
+    // 最大化只用于时间轴：切到其他标签页时先退出
+    if (tab !== TAB.TIMELINE && typeof exitMaximize === 'function') {
+      exitMaximize();
+    }
+    VS.tab = tab;
+    saveViewState();
+    renderTabs();
+    renderActiveView();
+  }
+
+  /** 只显示当前标签页；例会视图不用筛选条 */
+  function renderActiveView() {
+    OB.ui.VIEW.TABS.forEach(function (tab) {
+      document.getElementById('view-' + tab).hidden = tab !== VS.tab;
+    });
+    document.getElementById('filterbar').hidden = VS.tab === TAB.MEETING;
+    if (OB.data) {
+      VIEW_RENDERERS[VS.tab]();
+    }
+  }
+
+  /** 筛选改变：存视图、重画筛选条、标签页数字和当前视图 */
+  function onFiltersChanged() {
+    saveViewState();
+    renderFilterBar(onFiltersChanged);
+    renderTabs();
+    renderActiveView();
+  }
+
+  /**
+   * 重新从表格读数据。保留这个名字给原来的调用方（新增、日历、延期、状态看板、例会等），
+   * 现在一律在后台静默更新，不弹遮罩、不整体重画信息栏（U6）。
+   * @return {Promise<void>} 完成
+   */
+  function reloadBoard() {
+    return refreshQuietly(true);
+  }
+
+  /** 启动：页面带了快照就直接画；快照过时、没有快照、或管理员上次勾了「显示全部」时，再在后台现读 */
+  function startBoard() {
+    loadViewState();
+    renderHeader();
+    renderTabs();
+    const refresh = document.getElementById('btn-refresh');
+    refresh.onclick = function () { refreshQuietly(true); };
+    if (OB.boot.data) {
+      applyBoardData(OB.boot.data);
+      if (OB.boot.stale || VS.showAll) {
+        refreshQuietly(true);
+      }
+    } else {
+      renderActiveView();
+      showSkeleton(true);
+      refreshQuietly(true);
+    }
+    startVersionCheck();
+  }
+
+  startBoard();
+</script>

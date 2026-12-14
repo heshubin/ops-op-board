@@ -1,0 +1,326 @@
+<!--
+  信息栏的保存和静默更新（体验升级第 8 项）：
+  - saveDrawer：整张表单一次保存。状态改成 6/7 先确认；明细和改过的字段一起交给 apiSaveDrawer（一次服务端调用，第 3 轮 R2-1）；
+    点保存时时间轴先按新内容画出来并标「保存中」（js_local_item），失败退回；成功后只在改过的地方闪「已保存」，不调用 renderDrawer；
+  - patchDrawer：后台数据更新后只替换只读信息和标题，没改过的输入框换成新值；改过的字段和明细保留用户的输入和
+    打开时的原值、版本号，保存时照常做冲突检查，表格里已经变了时红字提示。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** @param {boolean} on 是否正在保存：保存期间按钮不可点 */
+  function setDrawerBusy(on) {
+    DR.busy = on;
+    updateDrawerSaveBar();
+  }
+
+  /** @return {Array<Object>} 改过的字段 */
+  function dirtyFieldDefs() {
+    return DR.defs.filter(fieldDirty);
+  }
+
+  /**
+   * 「保存」：确认归档 → 时间轴先按新内容画出来（标「保存中」）→ 一次 apiSaveDrawer 存明细和字段 →
+   * 成功后换成服务端的结果、只在改过的地方闪「已保存」→ 后台更新负载和汇总；失败时时间轴退回保存前的样子。
+   */
+  function saveDrawer() {
+    const item = OB.itemsById[DR.id];
+    if (!item || DR.busy || !drawerDirty()) {
+      return;
+    }
+    const status = dirtyFieldDefs().find(function (def) { return def.key === WR.FIELD_KEYS.STATUS; });
+    const archives = status && statusArchives(status.input.value);
+    const proceed = archives ? confirmModal(WT.ARCHIVE_CONFIRM_PREFIX + status.input.value + WT.ARCHIVE_CONFIRM_SUFFIX) :
+      Promise.resolve(true);
+    proceed.then(function (ok) {
+      if (!ok) {
+        return null;
+      }
+      const request = drawerSaveRequest(item);
+      if (request.error) {
+        writeFailed(request.error);
+        return null;
+      }
+      setDrawerBusy(true);
+      beginQuietSave();
+      const number = DR.number;
+      const before = previewItemLocally(item, request);
+      return callServer('apiSaveDrawer', item.number, request.schedule, request.changes, '').then(function (result) {
+        endQuietSave();
+        applyDrawerResult(item, request, result);
+        afterDrawerSaved(number, result);
+      }).catch(function (err) {
+        endQuietSave();
+        restoreItemLocally(item, before);
+        // 冲突：callServer 已提示并开始后台现读，那次更新到达时按 rebase 处理（见 patchDrawerField）
+        if (err && err.code === OB.ui.ERROR_CODES.CONFLICT && DR.number === number) {
+          DR.rebase = true;
+        }
+        writeFailed(err);
+        flushPendingData();
+      }).then(function () {
+        setDrawerBusy(false);
+      });
+    });
+  }
+
+  /**
+   * 整理这次要保存的内容。明细带打开信息栏时（或上次保存后）的版本号，不用后台更新换上的新条目的版本号，
+   * 别人改过明细时服务端才会报冲突；字段的旧值用打开时（或上次保存后）的值，服务端逐个做冲突检查。
+   * @param {Object} item 条目
+   * @return {{schedule: ?Object, rows: Array<Object>, defs: Array<Object>, changes: Array<Object>, error: ?Object}} 请求内容
+   */
+  function drawerSaveRequest(item) {
+    const scheduleDirty = !!SE.dirty && SE.number === item.number;
+    const rows = scheduleDirty ? SE.rows.map(function (row) { return Object.assign({}, row); }) : [];
+    if (rows.some(function (row) { return !row.person; })) {
+      return { error: { code: OB.ui.ERROR_CODES.INVALID, message: WT.SCHEDULE_NEED_PERSON } };
+    }
+    const defs = dirtyFieldDefs();
+    // 发布日期同步的冲突检查带信息栏里的发布日期原值（D28）；没有这个字段时用条目上的有效发布日期
+    const etaDef = DR.defs.find(function (def) { return def.key === WR.FIELD_KEYS.ETA; });
+    const release = { expected: etaDef ? (etaDef.value || '') : (item.effectiveEta || '') };
+    return {
+      schedule: scheduleDirty ? { rows: schedulePayload(rows), version: SE.version || '', release: release } : null,
+      rows: rows,
+      defs: defs,
+      changes: defs.map(function (def) { return { fieldKey: def.key, oldValue: def.value || '', newValue: def.input.value }; }),
+      error: null
+    };
+  }
+
+  /**
+   * 保存成功：服务端返回的明细结果和字段值写回本地条目和信息栏（只在改过的地方闪「已保存」，不重画信息栏），
+   * 时间轴按最终结果重画这一条。明细同步了计划开始、Tech Owner，没改过的这两个输入框也换成新值。
+   * @param {Object} item 条目
+   * @param {Object} request drawerSaveRequest 的结果
+   * @param {Object} result apiSaveDrawer 的结果
+   * @return {void}
+   */
+  function applyDrawerResult(item, request, result) {
+    if (result.schedule) {
+      applyScheduleLocally(item, request.rows, result.schedule);
+      SE.version = result.schedule.version;
+      SE.dirty = false;
+      const releaseSynced = !!(result.schedule.release && result.schedule.release.changed);
+      DR.defs.forEach(function (def) {
+        const synced = def.key === WR.FIELD_KEYS.PLAN_START || def.key === WR.FIELD_KEYS.TECH_OWNER ||
+          (releaseSynced && def.key === WR.FIELD_KEYS.ETA);
+        if (!synced || request.defs.indexOf(def) >= 0) {
+          return;
+        }
+        def.value = drawerFieldValue(item, def.key);
+        if (def.input) {
+          def.input.value = def.value;
+        }
+        refreshFieldMark(def);
+      });
+      flashScheduleSaved();
+    }
+    request.defs.forEach(function (def) {
+      const saved = (result.results || []).find(function (r) { return r.field === def.key; });
+      def.value = saved && !isNil(saved.value) ? String(saved.value) : def.input.value;
+      def.input.value = def.value;
+      def.remote = null;
+      def.rebased = false;
+      applyFieldToItem(item, def.key, def.value);
+      flashSaved(def.row, def);
+    });
+    finishItemLocally(item);
+  }
+
+  /**
+   * 把保存后的值写回本地条目，小卡片和下次打开信息栏时看到的就是新值。
+   * @param {Object} item 条目
+   * @param {string} key 字段
+   * @param {string} value 新值
+   * @return {void}
+   */
+  function applyFieldToItem(item, key, value) {
+    const keys = WR.FIELD_KEYS;
+    const map = {};
+    map[keys.STATUS] = 'status';
+    map[keys.CONFIRM_DUE] = 'confirmDue';
+    map[keys.PLAN_START] = 'planStart';
+    map[keys.ETA] = 'effectiveEta';
+    map[keys.TECH_OWNER] = 'techOwner';
+    if (map[key]) {
+      item[map[key]] = value;
+    }
+  }
+
+  /**
+   * 在一行（或排期明细区）上闪「已保存」，几秒后恢复。
+   * @param {?HTMLElement} node 行或区块
+   * @param {?Object} def 字段定义（字段行才有）
+   * @return {void}
+   */
+  function flashSaved(node, def) {
+    if (!node) {
+      return;
+    }
+    node.classList.remove('dirty');
+    node.classList.add('saved');
+    if (def) {
+      def.mark.textContent = WT.SAVED_FIELD;
+    }
+    setTimeout(function () {
+      node.classList.remove('saved');
+      if (def) {
+        refreshFieldMark(def);
+      }
+    }, OB.ui.VIEW.SAVED_FLASH_MS);
+  }
+
+  /**
+   * 保存完成：归档或移到 Waiting Pool 时提示并关闭信息栏；其他情况提示已保存。最后后台更新负载、汇总、风险（U6）。
+   * @param {string} number 保存的需求编号
+   * @param {?Object} result apiSaveDrawer 的结果
+   * @return {void}
+   */
+  function afterDrawerSaved(number, result) {
+    const warning = result && result.schedule && result.schedule.warning;
+    const synced = result && result.schedule ? releaseSyncedText(result.schedule.release) : '';
+    if (result && (result.archived || result.movedToPool)) {
+      showToast(result.archived ? WT.ARCHIVED : WT.MOVED_POOL);
+      if (DR.number === number) {
+        closeDrawer();
+      }
+    } else {
+      // 明细结束晚于发布日期时，提示跟在「已保存」后面（原来先后两次保存时这条提示会被「已保存」盖掉）
+      // 发布日期跟着明细同步了（D28）时写「已保存，发布日期同步为 12/14」，日期没变时不提
+      showToast((synced || WT.SAVED) + (warning ? WT.DETAIL_AFTER_PREFIX + warning : ''), !!warning);
+    }
+    updateDrawerSaveBar();
+    refreshQuietly(true);
+  }
+
+  /**
+   * 发布日期同步后的提示文字（D28）。
+   * @param {?{changed: boolean, effectiveEta: string}} release 服务端返回的同步结果
+   * @return {string} 「已保存，发布日期同步为 12/14」，没有同步时为空串
+   */
+  function releaseSyncedText(release) {
+    return release && release.changed && release.effectiveEta ?
+      OB.ui.UX3.TEXT.RELEASE_SYNCED + fmtMd(release.effectiveEta) : '';
+  }
+
+  /**
+   * 后台数据更新后修补信息栏（不整体重画）：标题和只读信息换成新的，字段见 patchDrawerField，排期明细见 patchDrawerSchedule。
+   * 找不到这条需求（已归档、已移走）就关闭。
+   * @return {void}
+   */
+  function patchDrawer() {
+    if (!DR.id || DR.busy) {
+      return;
+    }
+    const item = OB.data.items.find(function (it) { return it.number === DR.number && it.closed === DR.closed; });
+    const drawer = document.getElementById('drawer');
+    if (!item) {
+      closeDrawer();
+      return;
+    }
+    const rebase = DR.rebase;
+    DR.rebase = false;
+    DR.id = item.id;
+    const head = drawer.querySelector('.drawer-head');
+    if (head) {
+      drawer.replaceChild(drawerHead(item), head);
+    }
+    replaceSection(drawer, 'info', function () { return drawerInfo(item); });
+    DR.defs.forEach(function (def) { patchDrawerField(def, drawerFieldValue(item, def.key), rebase); });
+    patchDrawerSchedule(drawer, item, rebase);
+    updateDrawerSaveBar();
+  }
+
+  /**
+   * 后台更新后修补一个字段。冲突检测（WR-03）靠「原值」def.value：保存时把它当 oldValue 交给服务端比对。
+   * - 没改过：原值和输入框都换成表格里的新值；
+   * - 改过、表格里也变了：原值保持打开时的值，保存时服务端比对不上就报冲突，不会静默覆盖别人的改动；
+   *   字段下面红字写出表格里的新值；
+   * - 保存报了冲突之后（rebase）：用户已经看到冲突提示和表格里的值，原值换成表格里的值，再点保存就是知情覆盖。
+   * @param {Object} def 字段定义
+   * @param {string} latest 表格里的最新值
+   * @param {boolean} rebase 是否刚报过冲突
+   * @return {void}
+   */
+  function patchDrawerField(def, latest, rebase) {
+    if (!fieldDirty(def)) {
+      def.value = latest;
+      if (def.input) {
+        def.input.value = latest;
+      }
+      def.remote = null;
+      def.rebased = false;
+    } else if (latest !== (def.value || '')) {
+      def.remote = latest;
+      def.rebased = rebase;
+      if (rebase) {
+        def.value = latest;
+      }
+    }
+    if (def.row) {
+      refreshFieldMark(def);
+    }
+  }
+
+  /**
+   * 后台更新后修补排期明细。没改过时换成新的明细。改过时保留用户的编辑，保存仍带打开时的版本号（SE.version），
+   * 别人改过明细就报冲突；表格里的明细已经变了时在明细上方提示。报过冲突之后（rebase）换成表格里的最新明细并提示重新修改，
+   * 因为明细没法逐行对照，不能让用户在看不到别人改了什么的情况下覆盖。
+   * @param {HTMLElement} drawer 信息栏
+   * @param {Object} item 最新的条目
+   * @param {boolean} rebase 是否刚报过冲突
+   * @return {void}
+   */
+  function patchDrawerSchedule(drawer, item, rebase) {
+    if (!drawer.querySelector('[data-section="schedule"]')) {
+      return;
+    }
+    const remoteChanged = SE.dirty && (item.detailVersion || '') !== SE.version;
+    if (!SE.dirty || (rebase && remoteChanged)) {
+      replaceSection(drawer, 'schedule', function () { return renderScheduleEditor(item); });
+      setScheduleRemoteNote(drawer, rebase && remoteChanged ? WT.SCHEDULE_REMOTE_REPLACED : '');
+      refreshScheduleMark();
+      return;
+    }
+    setScheduleRemoteNote(drawer, remoteChanged ? WT.SCHEDULE_REMOTE_PENDING : '');
+  }
+
+  /**
+   * 排期明细上方的红字提示。
+   * @param {HTMLElement} drawer 信息栏
+   * @param {string} text 提示文字，空串表示去掉
+   * @return {void}
+   */
+  function setScheduleRemoteNote(drawer, text) {
+    const section = drawer.querySelector('[data-section="schedule"]');
+    let note = section && section.querySelector('.sched-remote');
+    if (!section || (!note && !text)) {
+      return;
+    }
+    if (!note) {
+      note = el('div', 'sched-remote');
+      section.insertBefore(note, section.firstChild);
+    }
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
+  /**
+   * 换掉信息栏里 data-section 为 name 的区块。
+   * @param {HTMLElement} drawer 信息栏
+   * @param {string} name 区块名
+   * @param {function(): HTMLElement} build 生成新区块
+   * @return {void}
+   */
+  function replaceSection(drawer, name, build) {
+    const old = drawer.querySelector('[data-section="' + name + '"]');
+    if (!old) {
+      return;
+    }
+    const next = build();
+    next.dataset.section = name;
+    old.parentNode.replaceChild(next, old);
+  }
+</script>

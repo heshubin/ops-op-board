@@ -1,0 +1,177 @@
+<!--
+  静默更新（体验升级 U4、U5、U6）：页面带着快照数据先画出来，后台再更新。
+  - applyBoardData：换上新数据并重画，不整体重画信息栏（信息栏只做 patchDrawer）；拖动或保存进行中时先存起来；
+  - refreshQuietly：后台读数据，页头显示「正在更新…」，失败只在页头提示，不弹遮罩；
+  - 每分钟问一次快照版本号，变了才后台更新；页面在后台标签页时不问；
+  - 没有快照（冷启动）时在时间轴位置画灰色占位骨架。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 静默更新的状态：请求序号、正在保存的个数、暂存的数据、快照从什么时候开始过时、是否正在更新 */
+  const QUIET = { seq: 0, saving: 0, pending: null, staleSince: 0, updating: false, failed: false };
+
+  /**
+   * 换上新数据并重画页头、标签页、筛选条、当前视图。正在拖动或有保存没回来时先存起来，等结束后再换。
+   * @param {Object} data 看板数据
+   * @return {void}
+   */
+  function applyBoardData(data) {
+    if (TL.dragging || QUIET.saving > 0) {
+      QUIET.pending = data;
+      return;
+    }
+    QUIET.pending = null;
+    OB.data = data;
+    OB.visitor = data.visitor;
+    OB.itemsById = {};
+    data.items.forEach(function (item) { OB.itemsById[item.id] = item; });
+    showSkeleton(false);
+    renderHeader();
+    renderTabs();
+    renderFilterBar(onFiltersChanged);
+    renderActiveView();
+    // 信息栏不整体重画：只更新没改过的字段和只读信息（第 8 项）
+    if (typeof patchDrawer === 'function') {
+      patchDrawer();
+    }
+  }
+
+  /** 拖动或保存结束后，把期间暂存的数据换上 */
+  function flushPendingData() {
+    if (QUIET.pending && !TL.dragging && QUIET.saving === 0) {
+      applyBoardData(QUIET.pending);
+    }
+  }
+
+  /** 开始保存一条需求：作废还在路上的刷新（它带的是改之前的数据），保存期间不换数据 */
+  function beginQuietSave() {
+    QUIET.seq += 1;
+    QUIET.saving += 1;
+    QUIET.pending = null;
+    setUpdating(false);
+  }
+
+  /** 一次保存结束（成功或失败） */
+  function endQuietSave() {
+    QUIET.saving = Math.max(QUIET.saving - 1, 0);
+  }
+
+  /**
+   * 后台读数据。fresh 为 true 时服务端现读表格（刷新按钮、保存后、快照过时），否则读快照。
+   * @param {boolean} fresh 是否现读表格
+   * @return {Promise<void>} 完成
+   */
+  function refreshQuietly(fresh) {
+    const seq = ++QUIET.seq;
+    setUpdating(true);
+    return callServer('apiGetBoardData', { showAll: VS.showAll, fresh: !!fresh }).then(function (data) {
+      if (seq !== QUIET.seq) {
+        return;
+      }
+      QUIET.failed = false;
+      QUIET.staleSince = 0;
+      setUpdating(false);
+      applyBoardData(data);
+    }).catch(function (err) {
+      if (seq !== QUIET.seq) {
+        return;
+      }
+      QUIET.failed = true;
+      setUpdating(false);
+      // 还没有任何数据时（冷启动失败）才弹提示，否则只在页头提示，页面照常可用
+      if (!OB.data) {
+        showToast(OB.T.LOAD_FAILED + (err && err.message ? err.message : ''), true);
+      }
+    });
+  }
+
+  /** @return {string} 页头和最大化工具栏里的「更新于 hh:mm」，更新中或失败时跟着状态 */
+  function updatedLabel() {
+    if (QUIET.updating) {
+      return OB.T.UPDATING;
+    }
+    const time = OB.data ? OB.T.UPDATED_AT + ' ' + OB.data.generatedAt.slice(DATETIME_HM.FROM, DATETIME_HM.TO) : '';
+    return QUIET.failed ? time + OB.T.SEPARATOR + OB.T.UPDATE_FAILED : time;
+  }
+
+  /** generatedAt（yyyy-MM-dd HH:mm:ss）里时分所在的位置 */
+  const DATETIME_HM = { FROM: 11, TO: 16 };
+
+  /** @param {boolean} on 是否正在更新：页头文字和刷新按钮转圈，不挡操作 */
+  function setUpdating(on) {
+    QUIET.updating = on;
+    document.querySelectorAll('.js-updated').forEach(function (node) { node.textContent = updatedLabel(); });
+    document.querySelectorAll('.js-refresh').forEach(function (node) { node.classList.toggle('is-spinning', on); });
+  }
+
+  /**
+   * 每分钟问一次版本号。版本变了就读快照换上；快照过时超过 1 分钟还没重建，就强制现读。
+   * 页面在后台标签页、正在更新时跳过；管理员「显示全部」时数据本来就是现读的，只看过时。
+   * @return {void}
+   */
+  function checkBoardVersion() {
+    if (document.hidden || QUIET.updating || !OB.data) {
+      return;
+    }
+    callServer('apiBoardVersion').then(function (info) {
+      if (!VS.showAll && info.version && info.version !== OB.data.version) {
+        refreshQuietly(false);
+        return;
+      }
+      if (!info.stale) {
+        QUIET.staleSince = 0;
+        return;
+      }
+      const now = Date.now();
+      QUIET.staleSince = QUIET.staleSince || now;
+      if (now - QUIET.staleSince >= OB.ui.VIEW.STALE_REFRESH_AFTER_MS) {
+        refreshQuietly(true);
+      }
+    }).catch(function (err) {
+      // 版本检查失败不打扰用户，下一分钟再问
+      console.warn('版本检查失败', err);
+    });
+  }
+
+  /** 启动每分钟的版本检查 */
+  function startVersionCheck() {
+    setInterval(checkBoardVersion, OB.ui.VIEW.VERSION_CHECK_MS);
+  }
+
+  /**
+   * 骨架加载：没有数据时在周卡片和时间轴的位置画灰色占位块，代替遮罩。
+   * @param {boolean} on 是否显示
+   * @return {void}
+   */
+  function showSkeleton(on) {
+    const box = document.getElementById('tl-skeleton');
+    if (!box) {
+      return;
+    }
+    box.hidden = !on;
+    document.getElementById('view-timeline').classList.toggle('is-skeleton', on);
+    if (!on || box.childNodes.length) {
+      return;
+    }
+    const view = OB.ui.VIEW;
+    const strip = el('div', 'sk-strip');
+    for (let i = 0; i < view.SKELETON_BARS + 1; i++) {
+      strip.appendChild(el('div', 'sk-block sk-cell'));
+    }
+    box.appendChild(strip);
+    for (let lane = 0; lane < view.SKELETON_LANES; lane++) {
+      const row = append(el('div', 'sk-row'), [el('div', 'sk-block sk-label')]);
+      const track = el('div', 'sk-track');
+      for (let bar = 0; bar < view.SKELETON_BARS; bar++) {
+        const block = el('div', 'sk-block sk-bar');
+        // 每条泳道的灰块错开一点，看起来像条块，不像表格
+        block.style.marginLeft = ((lane + bar) % view.SKELETON_BARS) * view.SKELETON_LANES + '%';
+        track.appendChild(block);
+      }
+      row.appendChild(track);
+      box.appendChild(row);
+    }
+    box.appendChild(el('div', 'sk-note', OB.T.LOADING));
+  }
+</script>

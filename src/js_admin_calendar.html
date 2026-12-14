@@ -1,0 +1,325 @@
+<!--
+  工作日历（§7、D13）的前端：
+  - 时间轴上：放假日灰色斜纹；调休上班 / 加班的周日、周一从逐周 hiddenDates 里去掉，单独显示一列并换底色；待定日表头显示「?」；
+  - 管理员：页头「日历」按钮和日期表头右键，都打开日历对话框（类型、人员、一段日期、备注，下面是已有例外，可以删除）。
+  这个文件用「重新赋值同名函数」的方式接到 js_timeline.html、js_timeline_items.html 的函数上，不改那两个文件。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /** FEAT-005 的界面常量和文字 */
+  const AD = OB.ui.ADMIN;
+  const ADT = AD.TEXT;
+
+  /** 本次渲染用的日历状态：全员休息的日期、单独显示的上班日、待定日（日期 → 备注等） */
+  const CAL = { off: {}, extra: {}, pending: {}, menuBound: false };
+
+  /** 日历类型 → 标签样式 */
+  const CAL_TAG_CLASS = {};
+  CAL_TAG_CLASS[AD.CALENDAR_TYPES.HOLIDAY] = 't-off';
+  CAL_TAG_CLASS[AD.CALENDAR_TYPES.MAKEUP_WORK] = 't-on';
+  CAL_TAG_CLASS[AD.CALENDAR_TYPES.OVERTIME] = 't-on';
+  CAL_TAG_CLASS[AD.CALENDAR_TYPES.LEAVE] = 't-leave';
+  CAL_TAG_CLASS[AD.CALENDAR_TYPES.PENDING] = 't-pending';
+
+  /** 背景条目（斜纹、上班列、负载底色）的 id 前缀，重画时先清掉旧的 */
+  const BG_ID = { OFF: 'bg:off:', EXTRA: 'bg:extra:', LOAD: 'bg:load:' };
+
+  const baseMinorLabel = minorLabel;
+  const baseItemTemplate = itemTemplate;
+  const baseRenderTimeline = renderTimeline;
+
+  /** 从服务端的日历数据重建本次渲染要用的状态 */
+  function rebuildCalendarState() {
+    const cal = (OB.data && OB.data.calendar) || { offDays: [], extraDays: [], pendingDays: [], entries: [] };
+    CAL.off = {};
+    CAL.extra = {};
+    CAL.pending = {};
+    const noteOf = {};
+    cal.entries.forEach(function (entry) { noteOf[entry.date + '|' + entry.type] = entry.note; });
+    cal.offDays.forEach(function (iso) { CAL.off[iso] = { note: noteOf[iso + '|' + AD.CALENDAR_TYPES.HOLIDAY] || '' }; });
+    cal.extraDays.forEach(function (extra) { CAL.extra[extra.date] = extra; });
+    cal.pendingDays.forEach(function (pending) { CAL.pending[pending.date] = pending; });
+  }
+
+  /**
+   * 把一天加进隐藏列表，和前一段相邻时合并成一段。
+   * @param {Array<{start: Date, end: Date}>} list 隐藏的时间段
+   * @param {Date} day 要隐藏的一天
+   */
+  function pushHiddenDay(list, day) {
+    const end = addDays(day, 1);
+    const last = list[list.length - 1];
+    if (last && last.end.getTime() === day.getTime()) {
+      last.end = end;
+    } else {
+      list.push({ start: day, end: end });
+    }
+  }
+
+  /**
+   * 隐藏周日、周一，但有调休上班或加班的那一天不隐藏（单独显示一列）。按窗口前后各若干周逐周生成，不用 repeat。
+   * 「显示全部日期」打开时不隐藏。
+   * @param {{start: Date, end: Date}} win 窗口
+   * @return {Array<{start: Date, end: Date}>} 隐藏的时间段
+   */
+  hiddenDatesFor = function (win) {
+    const view = OB.ui.VIEW;
+    const buffer = view.HIDDEN_BUFFER_WEEKS * view.DAYS_PER_WEEK;
+    const from = addDays(win.start, -buffer);
+    const to = addDays(win.end, buffer);
+    TL.hiddenRange = { start: from, end: to };
+    if (VS.showAllDates) {
+      return [];
+    }
+    const firstHidden = view.HIDDEN_WEEKDAYS[0];
+    const list = [];
+    const firstWeek = addDays(from, -((from.getDay() - firstHidden + view.DAYS_PER_WEEK) % view.DAYS_PER_WEEK));
+    for (let weekDay = firstWeek; weekDay < to; weekDay = addDays(weekDay, view.DAYS_PER_WEEK)) {
+      view.HIDDEN_WEEKDAYS.forEach(function (weekday, offset) {
+        const day = addDays(weekDay, offset);
+        if (!CAL.extra[dateToIso(day)]) {
+          pushHiddenDay(list, day);
+        }
+      });
+    }
+    return list;
+  };
+
+  /**
+   * 日期表头：本周加粗标红；放假日划线变灰；调休上班 / 加班的日子换底色；待定日后面加「?」。
+   * @param {*} date vis 传来的日期（moment）
+   * @param {string} scale 刻度
+   * @return {string} 文字
+   */
+  minorLabel = function (date, scale) {
+    if (scale !== TL_SCALE.DAY && scale !== TL_SCALE.WEEKDAY) {
+      return baseMinorLabel(date, scale);
+    }
+    const d = new Date(date.valueOf());
+    const iso = dateToIso(d);
+    // 范围超过 5 周（8 周、季度）时每格太窄，只写日期数字，避免「六 19二 22」挤在一起
+    let text = narrowAxis() ? String(d.getDate()) : OB.ui.WEEKDAYS[d.getDay()] + ' ' + d.getDate();
+    if (CAL.off[iso]) {
+      text = '<span class="cal-off" title="' + esc(ADT.CAL_OFF_TIP) + '">' + text + '</span>';
+    } else if (CAL.extra[iso]) {
+      text = '<span class="cal-extra">' + text + '</span>';
+    }
+    if (CAL.pending[iso]) {
+      text += '<span class="cal-q" title="' + esc(ADT.CAL_PENDING_TIP + (CAL.pending[iso].note ? '：' + CAL.pending[iso].note : '')) +
+        '">' + AD.CALENDAR_PENDING_MARK + '</span>';
+    }
+    return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+  };
+
+  /**
+   * 背景条目的文字（斜纹上的「放假」、上班列的「上班」、泳道里的百分比）；其他条目走原来的模板。
+   * @param {Object} data vis 条目
+   * @return {(HTMLElement|string)} 内容
+   */
+  itemTemplate = function (data) {
+    if (data && data.bgLabel) {
+      return el('span', 'bg-label', data.bgLabel);
+    }
+    return baseItemTemplate(data);
+  };
+
+  /**
+   * 日历的背景条目：放假日斜纹、调休上班 / 加班列换底色。不带分组，横跨所有泳道。
+   * @return {Array<Object>} vis 条目
+   */
+  function calendarBackgroundItems() {
+    const items = [];
+    Object.keys(CAL.off).forEach(function (iso) {
+      const note = CAL.off[iso].note;
+      items.push({ id: BG_ID.OFF + iso, start: isoToDate(iso), end: addDays(isoToDate(iso), 1), type: TL_TYPE.BACKGROUND,
+        className: 'bg-off', bgLabel: ADT.CAL_OFF_TIP, title: ADT.CAL_OFF_TIP + (note ? '：' + note : '') });
+    });
+    Object.keys(CAL.extra).forEach(function (iso) {
+      const extra = CAL.extra[iso];
+      const label = extra.all ? ADT.CAL_WORK : extra.persons.join(OB.T.LIST_JOINER);
+      items.push({ id: BG_ID.EXTRA + iso, start: isoToDate(iso), end: addDays(isoToDate(iso), 1), type: TL_TYPE.BACKGROUND,
+        className: 'bg-extra', bgLabel: label, title: ADT.CAL_EXTRA_TIP + (extra.all ? ADT.CAL_ALL : extra.persons.join(OB.T.LIST_JOINER)) +
+          (extra.note ? '（' + extra.note + '）' : '') });
+    });
+    return items;
+  }
+
+  /**
+   * 渲染时间轴前先重建日历状态（隐藏列表和表头要用），渲染后补上日历和负载的背景。
+   * @return {void}
+   */
+  renderTimeline = function () {
+    rebuildCalendarState();
+    baseRenderTimeline();
+    decorateTimeline();
+  };
+
+  /** 在基础渲染的结果上加日历背景、泳道负载底色，刷新隐藏日期和团队汇总 */
+  function decorateTimeline() {
+    if (!TL.timeline || !OB.data) {
+      return;
+    }
+    const backgrounds = calendarBackgroundItems();
+    if (TL.mode === OB.ui.VIEW.GROUP_MODES.PERSON) {
+      loadBackgroundItems().forEach(function (item) { backgrounds.push(item); });
+    }
+    TL.itemSet.add(backgrounds);
+    TL.timeline.setOptions({ hiddenDates: hiddenDatesFor(TL.timeline.getWindow()) });
+    bindCalendarMenu();
+    TL.loadStamp = '';
+    refreshLoadViews();
+  }
+
+  /** 日期表头右键（管理员）：打开日历对话框，开始日期 = 点的那一天 */
+  function bindCalendarMenu() {
+    if (CAL.menuBound) {
+      return;
+    }
+    CAL.menuBound = true;
+    document.getElementById('timeline').addEventListener('contextmenu', function (event) {
+      if (!can(WR.ACTIONS.EDIT_CALENDAR) || !event.target.closest || !event.target.closest('.vis-time-axis')) {
+        return;
+      }
+      event.preventDefault();
+      const props = TL.timeline.getEventProperties(event);
+      openCalendarDialog(props && props.time ? dateToIso(new Date(props.time.valueOf())) : '');
+    });
+  }
+
+  /**
+   * 打开日历对话框。
+   * @param {string=} startIso 开始日期的初始值
+   */
+  function openCalendarDialog(startIso) {
+    // 弹层已开着时不重复打开（U8）
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const mask = modal.mask;
+    const inputs = calendarFormInputs(startIso || OB.data.today);
+    const error = el('div', 'form-error');
+    const list = el('div', 'cal-list');
+    const close = el('button', 'btn', ADT.CLOSE);
+    close.type = 'button';
+    close.onclick = closeFormModal;
+    const add = el('button', 'btn btn-primary', ADT.CAL_ADD);
+    add.type = 'button';
+    add.onclick = function () { submitCalendarAdd(inputs, error, add, list); };
+    const grid = el('div', 'form-grid three');
+    append(grid, [labelled(ADT.CAL_TYPE, inputs.type), labelled(ADT.CAL_PERSON, inputs.person), labelled(ADT.CAL_START, inputs.start),
+      labelled(ADT.CAL_END, inputs.end), labelled(ADT.CAL_NOTE, inputs.note, 'full')]);
+    const box = append(el('div', 'form-box wide'), [el('h2', '', ADT.CAL_TITLE), el('p', 'dlg-hint', ADT.CAL_HINT + ' ' + ADT.CAL_RIGHT_CLICK),
+      grid, error, append(el('div', 'form-actions'), [close, add]), list]);
+    mask.appendChild(box);
+    renderCalendarList(list);
+  }
+
+  /**
+   * 日历表单的输入框。
+   * @param {string} startIso 开始日期的初始值
+   * @return {Object<string, HTMLElement>} type、person、start、end、note
+   */
+  function calendarFormInputs(startIso) {
+    const type = el('select');
+    AD.CALENDAR_TYPE_LIST.forEach(function (name) { type.appendChild(new Option(name, name)); });
+    const person = el('select');
+    person.appendChild(new Option(ADT.CAL_ALL, ''));
+    OB.data.people.filter(function (p) { return p.role === OB.ui.ROLES.TECH || p.role === OB.ui.ROLES.ADMIN; })
+      .forEach(function (p) { person.appendChild(new Option(p.fullName || p.name, p.name)); });
+    const start = el('input');
+    start.type = 'date';
+    start.value = startIso;
+    const end = el('input');
+    end.type = 'date';
+    const note = el('input');
+    note.placeholder = ADT.CAL_NOTE_PLACEHOLDER;
+    note.maxLength = WR.LIMITS.TEXT_LENGTH;
+    return { type: type, person: person, start: start, end: end, note: note };
+  }
+
+  /**
+   * 带标签的表单项。
+   * @param {string} text 标签
+   * @param {HTMLElement} input 输入框
+   * @param {string=} cls 附加类名
+   * @return {HTMLElement} label
+   */
+  function labelled(text, input, cls) {
+    return append(el('label', cls || ''), [text, input]);
+  }
+
+  /**
+   * 添加一段日历例外，成功后刷新看板和对话框里的列表。
+   * @param {Object<string, HTMLElement>} inputs 输入框
+   * @param {HTMLElement} error 错误提示位置
+   * @param {HTMLButtonElement} button 添加按钮
+   * @param {HTMLElement} list 已有例外的容器
+   */
+  function submitCalendarAdd(inputs, error, button, list) {
+    error.textContent = '';
+    if (!inputs.start.value) {
+      error.textContent = ADT.CAL_START_REQUIRED;
+      return;
+    }
+    button.disabled = true;
+    const request = { mode: AD.CALENDAR_OPS.ADD, type: inputs.type.value, person: inputs.person.value, start: inputs.start.value,
+      end: inputs.end.value, note: inputs.note.value };
+    callServer('apiSaveCalendar', request).then(function (result) {
+      showToast(ADT.CAL_ADDED + result.added + ADT.CAL_DAYS + (result.skipped ? ADT.CAL_SKIPPED + result.skipped + ADT.CAL_DAYS : ''));
+      return reloadBoard(true);
+    }).then(function () {
+      button.disabled = false;
+      renderCalendarList(list);
+    }).catch(function (err) {
+      button.disabled = false;
+      error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+    });
+  }
+
+  /**
+   * 已有的日历例外：按日期排序，每行一个删除按钮。
+   * @param {HTMLElement} box 容器
+   */
+  function renderCalendarList(box) {
+    box.innerHTML = '';
+    const entries = ((OB.data.calendar && OB.data.calendar.entries) || []).slice()
+      .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    const table = el('table', 'cal-table');
+    const head = el('tr');
+    [ADT.CAL_DATE, ADT.CAL_TYPE, ADT.CAL_PERSON, ADT.CAL_NOTE, ''].forEach(function (title) { head.appendChild(el('th', '', title)); });
+    table.appendChild(head);
+    entries.forEach(function (entry) {
+      const del = el('button', 'btn btn-small btn-danger', ADT.CAL_DELETE);
+      del.type = 'button';
+      del.onclick = function () { removeCalendarEntry(entry, box, del); };
+      const person = entry.person ? entry.person + (entry.unknown ? ' (' + ADT.CAL_UNKNOWN_PERSON + ')' : '') : ADT.CAL_ALL;
+      append(table, [append(el('tr'), [el('td', '', fmtMdw(entry.date)), append(el('td'), [el('span', 'tag ' + CAL_TAG_CLASS[entry.type], entry.type)]),
+        el('td', '', person), el('td', '', entry.note), append(el('td'), [del])])]);
+    });
+    append(box, [el('h3', '', ADT.CAL_LIST + OB.T.PAREN_L + entries.length + OB.T.PAREN_R)]);
+    if (!entries.length) {
+      box.appendChild(el('div', 'hint', ADT.CAL_EMPTY));
+      return;
+    }
+    box.appendChild(append(el('div', 'scroll'), [table]));
+  }
+
+  /**
+   * 删除一条日历例外。
+   * @param {Object} entry 例外：date、type、person
+   * @param {HTMLElement} box 列表容器
+   * @param {HTMLButtonElement} button 删除按钮
+   */
+  function removeCalendarEntry(entry, box, button) {
+    button.disabled = true;
+    callServer('apiSaveCalendar', { mode: AD.CALENDAR_OPS.REMOVE, date: entry.date, type: entry.type, person: entry.person }).then(function () {
+      showToast(ADT.CAL_REMOVED);
+      return reloadBoard(true);
+    }).then(function () { renderCalendarList(box); }).catch(function (err) {
+      button.disabled = false;
+      writeFailed(err);
+    });
+  }
+</script>

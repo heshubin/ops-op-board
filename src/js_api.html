@@ -1,0 +1,220 @@
+<!--
+  前端公共部分：启动数据、google.script.run 的 Promise 封装（统一处理 {ok:false} 和冲突）、DOM 小工具、提示和确认框。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /** 全局命名空间：启动数据、界面常量、当前看板数据 */
+  const OB = (function () {
+    const boot = JSON.parse(document.getElementById('boot-json').textContent);
+    return { boot: boot, ui: boot.ui, T: boot.ui.TEXT, visitor: boot.visitor, data: null, itemsById: {} };
+  })();
+
+  /**
+   * 调用服务端 api*，返回 Promise：{ok:true} 时给 data；{ok:false} 时 reject 成 {code, message}。
+   * 冲突（FEAT-004 的写接口）提示「此需求已被他人修改，已刷新」并重新读取数据。
+   * @param {string} fnName 服务端函数名
+   * @param {...*} args 参数
+   * @return {Promise<*>} 结果
+   */
+  function callServer(fnName) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.ok) {
+            resolve(res.data);
+            return;
+          }
+          const error = (res && res.error) || { code: OB.ui.ERROR_CODES.INTERNAL, message: OB.T.LOAD_FAILED };
+          // 配置页（人员表）的冲突由设置弹窗自己提示并换成最新内容，不显示「此需求已被他人修改」
+          const configConflict = error.latest && error.latest.scope === OB.ui.UX3.CONFIG_CONFLICT_SCOPE;
+          if (error.code === OB.ui.ERROR_CODES.CONFLICT && !configConflict) {
+            notifyConflict();
+          }
+          reject(error);
+        })
+        .withFailureHandler(function (err) {
+          reject({ code: OB.ui.ERROR_CODES.INTERNAL, message: String(err && err.message ? err.message : err) });
+        })[fnName].apply(null, args);
+    });
+  }
+
+  /**
+   * 写入冲突（UX3-8）：先提示「正在读取最新数据…」，后台现读完成后再提示「已刷新」，提示和实际状态一致。
+   * @return {void}
+   */
+  function notifyConflict() {
+    if (typeof refreshQuietly !== 'function') {
+      showToast(OB.T.CONFLICT, true);
+      return;
+    }
+    showToast(OB.ui.UX3.TEXT.CONFLICT_LOADING, true);
+    // 后台现读最新数据，不挡操作（U6）
+    // refreshQuietly 不会 reject，读取失败记在 QUIET.failed 上，按它决定提示文字（S3）
+    refreshQuietly(true).then(function () {
+      showToast(QUIET.failed ? OB.ui.UX3.TEXT.CONFLICT_REFRESH_FAILED : OB.T.CONFLICT, true);
+    });
+  }
+
+  /** 表单弹层（#form-modal）的打开序号：每次打开、关闭加 1，后台回来的结果用它判断弹层还是不是那一次 */
+  const FORM_MODAL = { token: 0 };
+
+  /**
+   * 打开表单弹层（U8）：已经开着就返回 null（防止连点出现多个窗口）；否则清空、立即显示，返回弹层和这次的序号。
+   * 设置、日历、修改延期、新增需求、负载明细、重新打开都走这里。
+   * @return {?{mask: HTMLElement, token: number}} 弹层和序号
+   */
+  function openFormModal() {
+    const mask = document.getElementById('form-modal');
+    if (!mask.hidden) {
+      return null;
+    }
+    FORM_MODAL.token += 1;
+    mask.innerHTML = '';
+    mask.hidden = false;
+    return { mask: mask, token: FORM_MODAL.token };
+  }
+
+  /** 关闭表单弹层并清空内容 */
+  function closeFormModal() {
+    const mask = document.getElementById('form-modal');
+    FORM_MODAL.token += 1;
+    mask.hidden = true;
+    mask.innerHTML = '';
+  }
+
+  /** @param {number} token openFormModal 给的序号 @return {boolean} 弹层是否还开着、还是那一次打开的 */
+  function formModalOpen(token) {
+    return !document.getElementById('form-modal').hidden && FORM_MODAL.token === token;
+  }
+
+  /**
+   * 建一个元素。
+   * @param {string} tag 标签
+   * @param {string=} className 类名
+   * @param {string=} text 文字（用 textContent，不解析 HTML）
+   * @return {HTMLElement} 元素
+   */
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    return node;
+  }
+
+  /**
+   * 把子节点依次加到父节点，忽略空值；字符串按文字加。
+   * @param {HTMLElement} parent 父节点
+   * @param {Array<*>} children 子节点
+   * @return {HTMLElement} 父节点
+   */
+  function append(parent, children) {
+    children.forEach(function (child) {
+      if (child === null || child === undefined || child === false) {
+        return;
+      }
+      parent.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    });
+    return parent;
+  }
+
+  /**
+   * HTML 转义（vis-timeline 的 tooltip 只接受字符串）。
+   * @param {*} value 原始值
+   * @return {string} 转义后的文字
+   */
+  function esc(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /**
+   * OP 号：有链接的做成链接（只认 http/https，服务端已过滤），没有 OP 号时显示「无 OP 号」。
+   * @param {Object} item 看板条目
+   * @return {HTMLElement} 元素
+   */
+  function opNode(item) {
+    if (!item.opNumbers.length) {
+      return el('span', 'pill warn', OB.T.NO_OP);
+    }
+    const text = item.opNumbers.join(OB.T.LIST_JOINER);
+    if (!item.opLinks.length) {
+      return el('span', 'op', text);
+    }
+    const link = el('a', 'op', text);
+    link.href = item.opLinks[0];
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  }
+
+  /** 提示条的计时器 */
+  let toastTimer = null;
+
+  /**
+   * 右下角提示，几秒后消失。带 action 时多一个按钮（例如拖动后的「撤销」），显示得久一些。
+   * @param {string} text 文字
+   * @param {boolean=} isError 是否错误
+   * @param {{label: string, onClick: function(): void}=} action 提示里的按钮
+   * @return {void}
+   */
+  function showToast(text, isError, action) {
+    const box = document.getElementById('toast');
+    box.innerHTML = '';
+    box.appendChild(el('span', 'toast-text', text));
+    if (action) {
+      const button = el('button', 'toast-act', action.label);
+      button.type = 'button';
+      button.onclick = function () {
+        box.hidden = true;
+        action.onClick();
+      };
+      box.appendChild(button);
+    }
+    box.className = 'toast' + (isError ? ' error' : '');
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.hidden = true; }, action ? OB.ui.VIEW.UNDO_TOAST_MS : OB.ui.VIEW.TOAST_MS);
+  }
+
+  /**
+   * 自定义确认框（不用浏览器的 alert / confirm）。
+   * @param {string} text 提示文字
+   * @return {Promise<boolean>} 点「确定」为 true
+   */
+  function confirmModal(text) {
+    const mask = document.getElementById('modal');
+    const ok = document.getElementById('modal-ok');
+    const cancel = document.getElementById('modal-cancel');
+    document.getElementById('modal-text').textContent = text;
+    ok.textContent = OB.T.CONFIRM_OK;
+    cancel.textContent = OB.T.CONFIRM_CANCEL;
+    mask.hidden = false;
+    return new Promise(function (resolve) {
+      const close = function (answer) {
+        mask.hidden = true;
+        ok.onclick = null;
+        cancel.onclick = null;
+        resolve(answer);
+      };
+      ok.onclick = function () { close(true); };
+      cancel.onclick = function () { close(false); };
+    });
+  }
+
+  /**
+   * 显示或隐藏加载遮罩。
+   * @param {boolean} on 是否显示
+   * @return {void}
+   */
+  function setLoading(on) {
+    document.getElementById('loading-text').textContent = OB.T.LOADING;
+    document.getElementById('loading').hidden = !on;
+  }
+</script>

@@ -1,0 +1,100 @@
+<!--
+  写回相关样式：页头操作按钮、需求详情抽屉、排期明细编辑表、新增表单、状态看板拖动。
+  @author William.He
+  @date 2026-12-01
+-->
+<style>
+  .hdr-actions { display: inline-flex; gap: 8px; }
+  .modal-text { white-space: pre-line; }
+
+  /* 需求详情信息栏：约 420 像素宽，打开时时间轴让出右边的位置，不再被盖住（体验升级第 8 项） */
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 96vw); background: #fff; z-index: 45;
+    box-shadow: -8px 0 28px rgba(15, 23, 42, .18); display: flex; flex-direction: column; }
+  body.drawer-open main { margin-right: min(420px, 96vw); }
+  /* 信息栏开着时提示条移到信息栏左边，不压住底部的「保存」（第 3 轮 R2-7） */
+  body.drawer-open .toast { right: calc(min(420px, 96vw) + 24px); }
+  .drawer-foot .hint.is-busy { color: var(--blue); font-weight: 600; }
+  /* 排期明细标题旁的「● 已改」/「已保存」，明细区改过时橙色框（第 3 轮 R2-4） */
+  .drawer h3.sched-title .chg { margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--amber); }
+  .drawer h3.sched-title.saved .chg { color: var(--green); }
+  .sched-editor.dirty { box-shadow: 0 0 0 2px rgba(224, 138, 0, .35); border-radius: 8px; }
+  .drawer-foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--line); background: #fff; }
+  .drawer-foot .hint { flex: 1; }
+  .drawer-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(90deg, #f3f6fc, #fff); }
+  .drawer-head .ttl { flex: 1; min-width: 0; }
+  .drawer-head .ttl .nm { font-size: 15px; font-weight: 700; line-height: 1.4; word-break: break-word; margin-top: 3px; }
+  .drawer-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 28px; }
+  .drawer h3 { margin: 18px 0 8px; font-size: 13px; color: var(--navy); }
+  .drawer h3:first-child { margin-top: 0; }
+  .info-grid { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; font-size: 12.5px; }
+  .info-grid .k { color: var(--sub); }
+  .info-grid .v { word-break: break-word; }
+  .notice { margin: 8px 0; padding: 7px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 12px; }
+
+  /* 字段编辑行 */
+  .frow { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 6px 10px; padding: 7px 0;
+    border-bottom: 1px dashed var(--line); }
+  .frow .lb { color: var(--sub); font-size: 12.5px; }
+  .frow .lb .chg { display: block; font-size: 11px; font-weight: 700; color: var(--amber); }
+  .frow input, .frow select { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: #fff; }
+  .frow input:disabled, .frow select:disabled { background: var(--soft); color: var(--sub); }
+  .frow .hint { grid-column: 2 / 3; }
+  /* 信息栏开着时别人改了同一字段或明细：红字写出表格里的新值 */
+  .frow .remote-hint, .sched-remote { color: var(--red); font-weight: 600; }
+  .sched-remote { margin-bottom: 6px; font-size: 12px; }
+  /* 改过的字段标橙色，保存后闪绿色「已保存」 */
+  .frow.dirty input, .frow.dirty select { border-color: var(--amber); background: #fffaf0; }
+  .frow.saved .lb .chg { color: var(--green); }
+  .frow.saved input, .frow.saved select { border-color: var(--green); background: #f1faf4; transition: background .3s; }
+  .sched-editor.saved { box-shadow: 0 0 0 2px rgba(47, 158, 91, .35); border-radius: 8px; }
+
+  /* 排期明细：每行一张两层的小卡片，420 像素宽里不横向滚动 */
+  .sched { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+  .sched-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--soft); }
+  .sched-line { display: flex; align-items: center; gap: 6px; }
+  .sched-line input, .sched-line select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; background: #fff; min-width: 0; }
+  .sched-line .sched-person { flex: 1 1 auto; }
+  .sched-line .sched-days { flex: 0 0 64px; width: 64px; }
+  .sched-line .sched-start, .sched-line .sched-end { flex: 0 0 128px; width: 128px; }
+  .sched-line .sched-note { flex: 1 1 auto; }
+  .sched-line .act { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+
+  /* 单击条块弹出的小卡片（第 7 项） */
+  .item-card { position: fixed; z-index: 47; width: 320px; max-width: calc(100vw - 16px); padding: 10px 12px; font-size: 12.5px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, .22); }
+  .item-card .card-row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .item-card .card-name { margin: 6px 0; font-size: 14px; font-weight: 700; line-height: 1.4; word-break: break-word; }
+  .item-card .card-grid { display: grid; grid-template-columns: 92px 1fr; gap: 2px 8px; }
+  .item-card .card-grid .k { color: var(--sub); }
+  .item-card .card-seg { margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: var(--soft); }
+  .item-card .card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .item-card .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .sched-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .sched-total { margin-left: auto; color: var(--sub); }
+  .btn-small { padding: 1px 8px; font-size: 12px; }
+  .btn-danger { color: var(--red); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* 新增表单 */
+  .form-box { background: #fff; border-radius: 12px; padding: 18px 22px; width: min(640px, 94vw); max-height: 92vh; overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .25); }
+  .form-box h2 { margin: 0 0 12px; font-size: 16px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .form-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--sub); }
+  .form-grid label.wide { grid-column: 1 / 3; }
+  .form-grid input, .form-grid select { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--ink); }
+  .form-error { margin-top: 10px; color: var(--red); font-size: 12px; min-height: 16px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+  /* 状态看板拖动 */
+  .klist { min-height: 56px; }
+  .kcard { cursor: pointer; }
+  .kcard.draggable { cursor: grab; }
+  .kcard.drag-ghost { opacity: .45; background: #eaf1ff; }
+  .kcard.is-saving { opacity: .72; outline: 2px dashed var(--blue); outline-offset: 1px; }
+  .kcard .saving-tag { display: none; }
+  .kcard.is-saving .saving-tag { display: inline-block; }
+  .kcol.drop-ok { outline: 2px dashed var(--blue); outline-offset: -2px; }
+</style>

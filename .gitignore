@@ -1,0 +1,20 @@
+# 图片与截图：只留在本机（旧截图在 d:\code\kiroWP\docs\active\ops-op-board\ 归档）
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+screenshots/
+**/screens/
+**/retest-screenshots/
+
+# 旧源码备份（已被 git 历史取代）
+src-v*-backup/
+
+# 本机凭证与工具产物
+.clasprc.json
+.env
+*.log
+.playwright-mcp/
+node_modules/
+tmp/

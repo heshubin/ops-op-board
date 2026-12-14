@@ -1,0 +1,7 @@
+{
+  "task_id": "task-ops-op-board",
+  "task_description": "按设计文档 d:/code/kiroWP/docs/active/ops-op-board/2026-11-30-ops-op-board-design.md 的 §13 P0–P4，在测试副本 1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4 上实现「Ops × Tech 项目看板」：一个 Google Apps Script 独立项目（看板网页应用 + 表格自动化），并为 D1–D23 逐条留下验证证据。实现计划与已确认的决定见 d:/code/kiroWP/docs/active/ops-op-board/workflow/plan.md。P5（接入正式表）不在范围内。",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

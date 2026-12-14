@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Ops x Tech Delivery Board</title>
+<style>
+  :root{--bg:#f5f7fb;--card:#fff;--ink:#1f2a44;--sub:#6b7a99;--line:#e3e8f2;--red:#e5484d;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 28px;background:linear-gradient(90deg,#1f3b73,#3a6fd8);color:#fff}
+  header h1{margin:0;font-size:22px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.85}
+  header a{color:#cfe0ff}
+  main{padding:18px 28px}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-top:4px solid #3a6fd8}
+  .kpi b{display:block;font-size:26px}
+  .kpi span{font-size:12px;color:var(--sub)}
+  .kpi.warn{border-top-color:var(--red)} .kpi.warn b{color:var(--red)}
+  .kpi.amber{border-top-color:#f5a524} .kpi.amber b{color:#c47f00}
+  .kpi.green{border-top-color:#30a46c} .kpi.green b{color:#218358}
+  section{background:var(--card);border-radius:12px;padding:16px 18px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  section h2{margin:0 0 4px;font-size:17px}
+  section .hint{font-size:12px;color:var(--sub);margin-bottom:12px}
+  /* timeline */
+  .tl{position:relative}
+  .tl-head,.tl-row{display:flex;border-bottom:1px solid var(--line)}
+  .tl-head .info,.tl-row .info{width:var(--infoW);flex:none;display:flex;border-right:1px solid var(--line)}
+  .info > div{padding:6px 8px;font-size:12.5px}
+  .info .c-name{flex:1;font-weight:600;line-height:1.35}
+  .info .c-name small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+  .info .c-po{width:90px;flex:none}
+  .info .c-to{width:120px;flex:none;word-break:break-word}
+  .tl-head .info > div{color:var(--sub);font-weight:600;font-size:12px;background:#f3f6fc;display:flex;align-items:center}
+  .weeks{flex:1;display:flex}
+  .wk{flex:1;text-align:center;font-size:12px;padding:6px 0;color:var(--sub);border-left:1px dashed var(--line)}
+  .wk.cur{background:#fff1f1;color:var(--red);font-weight:600}
+  .tl-row:nth-child(even){background:#fafbfe}
+  .tl-group{padding:5px 10px;font-size:12px;font-weight:700;color:#1f3b73;background:#e9effb;border-bottom:1px solid var(--line)}
+  .track{flex:1;position:relative;min-height:34px;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:25% 100%}
+  .bar{position:absolute;top:50%;transform:translateY(-50%);height:20px;border-radius:10px;font-size:11.5px;color:#fff;line-height:20px;padding:0 8px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.18);cursor:default;font-weight:600}
+  .bar.est{opacity:.8;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.2) 0 6px,transparent 6px 12px)}
+  .rl{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;font-weight:700;white-space:nowrap;padding:0 5px}
+  .rl.before{transform:translate(-100%,-50%)}
+  .tl{--infoW:480px}
+  .today{position:absolute;top:0;bottom:0;border-left:2px dashed var(--red);pointer-events:none;z-index:5}
+  .today-lbl{position:absolute;bottom:-20px;transform:translateX(-50%);font-size:11px;color:var(--red);font-weight:600;white-space:nowrap}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:28px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+  /* tables */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f3f6fc;color:var(--sub);font-weight:600}
+  td.late{color:var(--red);font-weight:600}
+  .tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;color:#fff;white-space:nowrap}
+  /* kanban */
+  .kanban{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+  .col{background:#f3f6fc;border-radius:10px;padding:8px;min-height:120px}
+  .col h3{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between}
+  .card{background:#fff;border-radius:8px;padding:7px 8px;margin-bottom:7px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,.07);border-left:4px solid #ccc}
+  .card .t{font-weight:600;margin-bottom:3px}
+  .card .m{color:var(--sub);font-size:11px}
+  .card .r{font-size:11px;margin-top:3px}
+  .card .r.none{color:var(--red)}
+  .filter{font-size:12px;margin-bottom:10px}
+  .filter select{font-size:12px;padding:2px 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ops × Tech Delivery Board</h1>
+  <p>Source: <a href="https://docs.google.com/spreadsheets/d/1HrfnB-x6LtCPKlCRDkbl4qqhiawRpHg74E4e80r6SDo/edit" target="_blank">Ops Project List · OP List</a> (rows 5–19) · Snapshot <span id="snap"></span></p>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Release Timeline by Tech Owner (next 4 weeks)</h2>
+    <div class="hint">只展示预计发布时间在未来 4 周内（11/16–12/13）的需求。Bar = 确认截止时间 → 预计发布时间；没有确认截止时间的，按人天（或默认 1 周）往前推算开始时间，用斜纹表示。4 周以外、或还没有预计发布时间的不上图。</div>
+    <div class="tl" id="tl"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="two">
+    <section>
+      <h2>Overdue: planned release passed, not done</h2>
+      <div class="hint">预计发布时间早于今天，状态不是已完成 / 已合并，需要重新给日期。</div>
+      <table id="overdue"></table>
+    </section>
+    <section>
+      <h2>No release date yet (active items)</h2>
+      <div class="hint">状态在 需求中 ~ 测试中，但还没有预计发布时间，按优先级排序。</div>
+      <table id="nodate"></table>
+    </section>
+  </div>
+
+  <section>
+    <h2>Kanban by Status</h2>
+    <div class="filter">Project Owner:
+      <select id="fOwner"><option value="">All</option></select>
+      &nbsp; Tech Owner:
+      <select id="fTech"><option value="">All</option></select>
+    </div>
+    <div class="kanban" id="kanban"></div>
+  </section>
+</main>
+
+<script>
+// 快照日期（生成看板当天）
+const TODAY = new Date(2026, 10, 18);
+// 时间轴窗口：本周一起 4 周
+const WIN_START = new Date(2026, 10, 16);
+const WEEKS = 4;
+const DAY = 86400000;
+const WIN_END = new Date(WIN_START.getTime() + WEEKS * 7 * DAY);
+
+// [no, function, project, priority, projectOwner, op, status, added, bsaExpect, techOwner, manDays, confirmDeadline, plannedRelease, comment]
+const D = [
+["691","Picking","Zone Picking Phase 2 - Sorting Improvement","100","Sophie","OP-40026","5.测试中","8/12/2026","9/30/2026","William/Chris/Jun/Nikki/Luke","","","11/19/2026","核心功能设计开发已启动，UI 设计进行中"],
+["688","Setting","Central Label Print优化","96","Sophie","OP-36441","4.开发中","6/4/2026","9/15/2026","James","","","11/27/2026",""],
+["838","3PL","LA 3PL 拣货路线调整","95","Eaven","OP-40518","6.已完成","11/7/2026","11/11/2026","Chris","4","","",""],
+["801","ICQA","Problem Inventory界面优化","92","Claire","OP-38307","2.待确认","8/14/2026","9/15/2026","Jun","10","11/21/2026","12/5/2026","资源紧张待排，19号后"],
+["687","ICQA","putwall 与盘点","90","Claire","OP-37122","2.待确认","7/3/2026","9/15/2026","Nikki","9","11/21/2026","12/4/2026","资源紧张待排，19号后，496与687合并"],
+["838","Tech","core 升级与 IAM / Secrets Manager 改造","90","William","OP-40573","4.开发中","11/10/2026","12/31/2026","Perry","10","","11/21/2026",""],
+["841","Tech","EasyPost DHL eCommerce 国际 DDP 打单字段接入","88","William","OP-40785","4.开发中","11/18/2026","11/25/2026","Perry","6","","11/25/2026",""],
+["496","ICQA","Putwall Sorting 添加 report damage/missing/extra","86","Ziyi","OP-28929","8.已合并","8/19/2025","10/30/2026","Jun","8","12/5/2026","12/17/2026","496与687合并"],
+["670","ICQA","冷冻商品常温保质期管理需求","84","Ziyi","OP-36679","1.需求中","6/16/2026","9/15/2026","Nikki","","11/21/2026","","需求进行中，670与686合并"],
+["657","PW Sorting","Kaizen - Putwall Last Item","82","Eaven","OP-35386","2.待确认","4/28/2026","9/15/2026","William","","11/23/2026","","资源紧张待排，19号后"],
+["696","Trans","Easypost backup 风险控制","80","Jeff","OP-35389","6.已完成","8/1/2026","8/29/2026","Luke","5","11/10/2026","11/28/2026","已完成"],
+["839","Dashboard","NJ仓 WaitCancel 详情漏单","80","Luke","OP-40595","6.已完成","11/11/2026","","Luke","1","11/11/2026","11/16/2026",""],
+["445","ICQA","库内下架生成BPM工单优化需求","74","Ziyi","OP-26890","3.待开发","6/16/2025","9/30/2026","Nikki","6","","","无BPM工单的下架会造成更多D tote残留数据"],
+["686","ICQA","商品的高风险属性","72","Claire","OP-36677","2.待确认","6/17/2026","10/15/2026","Nikki","","","","建议与670合并"],
+["616","BPM","BPM - Others 填写内容修改","70","Eaven","OP-33462","2.待确认","2/11/2026","9/30/2026","","","","",""],
+];
+
+const STATUS = {
+  "1.需求中":{c:"#8e7cc3",en:"Requirement"},
+  "2.待确认":{c:"#f5a524",en:"To Confirm"},
+  "3.待开发":{c:"#5b8def",en:"To Develop"},
+  "4.开发中":{c:"#2f6fdb",en:"Developing"},
+  "5.测试中":{c:"#12a594",en:"Testing"},
+  "6.已完成":{c:"#30a46c",en:"Done"},
+  "8.已合并":{c:"#9aa4b8",en:"Merged"},
+  "9.Hold":{c:"#c2c8d4",en:"Hold"}
+};
+const ACTIVE = ["1.需求中","2.待确认","3.待开发","4.开发中","5.测试中"];
+const CLOSED = ["6.已完成","8.已合并"];
+
+const pd = s => { if(!s) return null; const [m,d,y]=s.split("/").map(Number); return new Date(y,m-1,d); };
+const fmt = d => `${d.getMonth()+1}/${d.getDate()}`;
+const items = D.map(r=>({no:r[0],fn:r[1],name:r[2],prio:r[3]?Number(r[3]):null,owner:r[4],op:r[5],status:r[6],
+  added:pd(r[7]),bsa:pd(r[8]),tech:r[9],days:r[10],confirm:pd(r[11]),release:pd(r[12]),comment:r[13]}));
+document.getElementById("snap").textContent = TODAY.toISOString().slice(0,10);
+
+// KPI
+const active = items.filter(i=>ACTIVE.includes(i.status));
+const withDate = active.filter(i=>i.release);
+const overdue = items.filter(i=>i.release && i.release < TODAY && !CLOSED.includes(i.status) && i.status!=="9.Hold");
+const nodate = active.filter(i=>!i.release);
+const inDev = items.filter(i=>["4.开发中","5.测试中"].includes(i.status));
+const done = items.filter(i=>i.status==="6.已完成");
+const kpi = [
+  ["Active items",active.length,""],
+  ["In dev / testing",inDev.length,"green"],
+  ["Has planned release",withDate.length,""],
+  ["No release date",nodate.length,"amber"],
+  ["Overdue (date passed)",overdue.length,"warn"],
+  ["Done / Merged",items.filter(i=>CLOSED.includes(i.status)).length,"green"]
+];
+document.getElementById("kpis").innerHTML = kpi.map(k=>`<div class="kpi ${k[2]}"><b>${k[1]}</b><span>${k[0]}</span></div>`).join("");
+
+// 时间轴
+const pct = d => Math.max(0,Math.min(100,(d-WIN_START)/(WIN_END-WIN_START)*100));
+let head = `<div class="tl-head"><div class="info"><div class="c-name">Project Name</div><div class="c-po">Project Owner</div><div class="c-to">Tech Owner</div></div><div class="weeks">`;
+for(let w=0;w<WEEKS;w++){
+  const s=new Date(WIN_START.getTime()+w*7*DAY), e=new Date(s.getTime()+4*DAY);
+  const cur = TODAY>=s && TODAY<new Date(s.getTime()+7*DAY);
+  head += `<div class="wk ${cur?"cur":""}">W${w+1}<br>${fmt(s)}–${fmt(e)}</div>`;
+}
+head += `</div></div>`;
+const onChart = items.filter(i=>i.release && i.release>=WIN_START && i.release<=WIN_END && i.status!=="9.Hold");
+const lanes = {};
+onChart.forEach(i=>{ const k=i.tech||"Unassigned (TBD)"; (lanes[k]=lanes[k]||[]).push(i); });
+const laneKeys = Object.keys(lanes).sort((a,b)=> (a.startsWith("Unassigned")) - (b.startsWith("Unassigned")) || lanes[b].length-lanes[a].length);
+let body = "";
+laneKeys.forEach(k=>{
+  const list = lanes[k].sort((a,b)=>a.release-b.release);
+  // 分组标题：Tech Owner
+  body += `<div class="tl-group">Tech Owner: ${k} · ${list.length} item(s)</div>`;
+  list.forEach(i=>{
+    let start, est=false;
+    if(i.confirm && i.confirm < i.release){ start=i.confirm; }
+    else { const n=Number(i.days)||5; start=new Date(i.release.getTime()-Math.ceil(n*7/5)*DAY); est=true; }
+    const l=pct(start), r=pct(new Date(i.release.getTime()+DAY));
+    const c=STATUS[i.status]?.c||"#888";
+    const tip=`${i.op} ${i.name}\n状态: ${i.status}\nProject Owner: ${i.owner}  Tech Owner: ${i.tech||"TBD"}\n确认截止: ${i.confirm?fmt(i.confirm):"-"}  预计发布: ${fmt(i.release)}\nBSA期望: ${i.bsa?fmt(i.bsa):"-"}${i.comment?"\n"+i.comment:""}`;
+    // 发布日期标签放在条外，靠右边缘时放到条左侧
+    const lbl = r > 82
+      ? `<span class="rl before" style="left:${l}%;color:${c}">发布 ${fmt(i.release)}</span>`
+      : `<span class="rl" style="left:${r}%;color:${c}">发布 ${fmt(i.release)}</span>`;
+    body += `<div class="tl-row" title="${tip.replace(/"/g,'&quot;')}">`+
+      `<div class="info"><div class="c-name">${i.name}<small>${i.op||"-"} · ${i.fn} · ${i.status}</small></div>`+
+      `<div class="c-po">${i.owner}</div><div class="c-to">${i.tech||'<span style="color:#e5484d">TBD</span>'}</div></div>`+
+      `<div class="track"><div class="bar ${est?"est":""}" style="left:${l}%;width:${Math.max(r-l,2)}%;background:${c}"></div>${lbl}</div></div>`;
+  });
+});
+const todayLeft = `calc(var(--infoW) + (100% - var(--infoW)) * ${pct(TODAY)/100})`;
+document.getElementById("tl").innerHTML = head + body + `<div class="today" style="left:${todayLeft}"><div class="today-lbl">TODAY ${fmt(TODAY)}</div></div>`;
+document.getElementById("legend").innerHTML = Object.entries(STATUS).map(([k,v])=>`<span><i style="background:${v.c}"></i>${k}</span>`).join("")+`<span>斜纹 = 开始时间为推算</span>`;
+
+// 表格
+const tag = s => `<span class="tag" style="background:${STATUS[s]?.c||"#888"}">${s}</span>`;
+document.getElementById("overdue").innerHTML = `<tr><th>OP</th><th>Project Name</th><th>Project Owner</th><th>Tech Owner</th><th>Status</th><th>预计发布</th><th>逾期</th></tr>` +
+  (overdue.length ? "" : `<tr><td colspan="7" style="color:#218358;text-align:center;padding:16px">没有逾期需求</td></tr>`) +
+  overdue.sort((a,b)=>a.release-b.release).map(i=>`<tr><td>${i.op||"-"}</td><td>${i.name}</td><td>${i.owner}</td><td>${i.tech||'<span style="color:#e5484d">TBD</span>'}</td><td>${tag(i.status)}</td><td>${fmt(i.release)}</td><td class="late">${Math.round((TODAY-i.release)/DAY)}d</td></tr>`).join("");
+document.getElementById("nodate").innerHTML = `<tr><th>Prio</th><th>OP</th><th>Project Name</th><th>Project Owner</th><th>Tech Owner</th><th>Status</th></tr>` +
+  nodate.sort((a,b)=>(b.prio||0)-(a.prio||0)).map(i=>`<tr><td>${i.prio??"-"}</td><td>${i.op||"-"}</td><td>${i.name}</td><td>${i.owner}</td><td>${i.tech||'<span style="color:#e5484d">TBD</span>'}</td><td>${tag(i.status)}</td></tr>`).join("");
+
+// 看板
+const owners=[...new Set(items.map(i=>i.owner))].sort(), techs=[...new Set(items.map(i=>i.tech||"TBD"))].sort();
+const fo=document.getElementById("fOwner"), ft=document.getElementById("fTech");
+owners.forEach(o=>fo.add(new Option(o,o))); techs.forEach(t=>ft.add(new Option(t,t)));
+function renderKanban(){
+  const o=fo.value, t=ft.value;
+  const cols=["1.需求中","2.待确认","3.待开发","4.开发中","5.测试中","6.已完成","9.Hold"];
+  document.getElementById("kanban").innerHTML = cols.map(s=>{
+    const list=items.filter(i=>(i.status===s || (s==="6.已完成"&&i.status==="8.已合并")) && (!o||i.owner===o) && (!t||(i.tech||"TBD")===t))
+      .sort((a,b)=>(b.prio||0)-(a.prio||0));
+    const c=STATUS[s].c;
+    return `<div class="col"><h3><span style="color:${c}">${s}</span><span>${list.length}</span></h3>`+
+      list.map(i=>`<div class="card" style="border-left-color:${c}"><div class="t">${i.name}</div><div class="m">${i.op||"-"} · ${i.owner} · Tech: ${i.tech||"TBD"}${i.prio?" · P"+i.prio:""}</div>`+
+        `<div class="r ${i.release?"":"none"}">${i.release?"预计发布 "+fmt(i.release)+(i.release<TODAY&&!CLOSED.includes(i.status)?' <b style="color:#e5484d">(逾期)</b>':""):"未给发布时间"}</div></div>`).join("")+`</div>`;
+  }).join("");
+}
+fo.onchange=ft.onchange=renderKanban; renderKanban();
+</script>
+</body>
+</html>

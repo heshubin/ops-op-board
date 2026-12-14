@@ -1,0 +1,752 @@
+<!--
+  时间轴视图（§8.1、D13、D15）：vis-timeline 初始化、工具栏（分组、缩放、上一周 / 今天 / 下一周、选日期跳转、
+  显示全部日期、管理员显示全部）、隐藏周日周一（按可视范围逐周生成）、今天红色虚线、当前周表头高亮、
+  越界标记、悬停高亮、Q5 泳道显示、图例和待排期清单。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /** 自定义时间线 id（「今天」），样式表按这个类名画红色虚线 */
+  const TODAY_LINE_ID = 'board-today';
+
+  /** 越界标记离可视边缘的距离（像素） */
+  const EDGE_GAP_PX = 6;
+
+  /** 条块文字左右内边距加边框的总宽（像素，和 css_main 里 .vis-item.vis-range 的 padding、border 一致） */
+  const BAR_CONTENT_INSET_PX = 16;
+
+  /** 判断条块是否伸出可视范围时的取整容差（像素）：可见宽度比条块宽度小超过它才算伸出 */
+  const BAR_ROUNDING_TOLERANCE_PX = 1;
+
+  /** 越界小箭头「◀」加间距的宽度、「OP-…」至少要的宽度、名称至少要的宽度（像素）；放不下时隐藏文字（R2-5） */
+  const EDGE_ARROW_PX = 22;
+  const BAR_MIN_OP_PX = 36;
+  const BAR_MIN_NAME_PX = 40;
+
+  /** 条块里各部分之间的间距（像素，和 css_main 里 .it 的 gap 一致） */
+  const BAR_ITEM_GAP_PX = 6;
+
+  /** 条块放得下多少文字：全部、只放 OP 号、只放 Adhoc 标签、都不放（伸出可视范围的只留箭头） */
+  const BAR_FIT = { ALL: 'all', OP_ONLY: 'op', PILL_ONLY: 'pill', NONE: 'none' };
+
+  /** 图例弹出层离「图例」按钮的距离（像素） */
+  const LEGEND_POP_GAP_PX = 6;
+
+  /** 时间轴高度变化小于这个值（像素）时不重设高度，避免反复重画 */
+  const HEIGHT_TOLERANCE_PX = 3;
+
+  /** CSS 像素单位（vis 的 height 选项要带单位） */
+  const CSS_PX = 'px';
+
+  /** 导航按钮 */
+  const TL_NAV = { PREV: 'prev', TODAY: 'today', NEXT: 'next' };
+
+  /** 可拖条块的条目级 editable：能改时间、能换泳道，不能删除（时间轴上没有删除操作） */
+  const DRAG_EDITABLE = { updateTime: true, updateGroup: true, remove: false };
+
+  /** 判断工具栏是否换行时，子元素上下位置的容差（像素） */
+  const TOOLBAR_WRAP_TOLERANCE_PX = 4;
+
+  /** vis-timeline 刻度名（format 回调的 scale 参数） */
+  const TL_SCALE = { DAY: 'day', WEEKDAY: 'weekday', MONTH: 'month', YEAR: 'year' };
+
+  /** 未来 4 周计划窗口背景条的 id */
+  const TL_BG_PLAN_ID = 'bg:plan';
+
+  /**
+   * 第一次渲染时创建 vis-timeline，之后复用。
+   * @return {void}
+   */
+  function ensureTimeline() {
+    if (TL.timeline) {
+      return;
+    }
+    const container = document.getElementById('timeline');
+    TL.groupSet = new vis.DataSet([]);
+    TL.itemSet = new vis.DataSet([]);
+    // 打开看板一律按「设置 → 显示范围」（R32，主人选 a）；本次打开期间时间轴只建一次，手动缩放、滚动的范围一直保留
+    const win = viewDefaultWindow();
+    const options = timelineOptions(win);
+    TL.timeline = new vis.Timeline(container, TL.itemSet, TL.groupSet, options);
+    TL.timeline.addCustomTime(isoToDate(OB.data.today, OB.ui.VIEW.MARKER_HOUR), TODAY_LINE_ID);
+    TL.timeline.setCustomTimeMarker(OB.T.TODAY + ' ' + fmtMd(OB.data.today), TODAY_LINE_ID, false);
+    TL.timeline.setCustomTimeTitle('', TODAY_LINE_ID);
+    TL.timeline.on('rangechanged', onRangeChanged);
+    TL.timeline.on('changed', onTimelineChanged);
+    TL.timeline.on('itemover', function (props) {
+      highlightRequirement(props.item, true);
+      selectDraggableOnHover(props.item, true);
+    });
+    TL.timeline.on('itemout', function (props) {
+      highlightRequirement(props.item, false);
+      selectDraggableOnHover(props.item, false);
+    });
+    TL.timeline.on('click', onTimelineClick);
+    // 双击条块才打开信息栏（第 7 项），单击只弹小卡片
+    TL.timeline.on('doubleClick', function (props) {
+      const clicked = props && props.item ? TL.itemSet.get(props.item) : null;
+      if (clicked && clicked.itemId) {
+        closeItemCard();
+        openDrawer(clicked.itemId);
+      }
+    });
+    // 按住鼠标（拖条块或拖空白处滚动）期间不换数据，松手后再换（第 5、6 项）
+    TL.timeline.on('mouseDown', function () {
+      TL.dragging = true;
+      document.body.classList.add('tl-pressing');
+    });
+    TL.timeline.on('mouseUp', function () {
+      TL.dragging = false;
+      document.body.classList.remove('tl-pressing');
+      // vis 的 onMove 在松手之后才回调，等它开始保存后再换暂存的数据，避免把刚拖的条块画回原位
+      setTimeout(flushPendingData, OB.ui.VIEW.DRAG_CLICK_SUPPRESS_MS);
+    });
+    // 在时间轴外面松开鼠标时 vis 可能收不到 mouseUp，悬停提示也要恢复
+    window.addEventListener('mouseup', function () { document.body.classList.remove('tl-pressing'); });
+    TL.timeline.on('rangechange', function () { closeItemCard(); });
+    window.addEventListener('resize', function () {
+      fitToolbar();
+      // 用户没点过周卡片开关时，窗口变矮或变高要重新判断是否自动折叠（js_admin_load 的 teamStripCollapsed）
+      if (!VS.teamChoice && typeof renderTeamStrip === 'function') {
+        renderTeamStrip();
+      }
+      fitTimelineHeight();
+    });
+  }
+
+  /**
+   * 鼠标移到可拖的条块上就选中它，移开时取消选中（拖动中不取消）。
+   * vis-timeline 7.7.3 的 itemsAlwaysDraggable 对没选中的条块不起作用：按下后收不到拖动手势，条块不动；
+   * 选中后 vis 会在条块上盖一层自己的拖动层，按下就能直接拖（体验升级第 6 项：不用先点选再拖）。
+   * @param {string} visId vis 条目 id
+   * @param {boolean} over 移入还是移出
+   * @return {void}
+   */
+  function selectDraggableOnHover(visId, over) {
+    // 程序化选中不受 selectable: false 限制，没有改排期权限时一律不选中，否则业务角色也能拖
+    if (!can(WR.ACTIONS.EDIT_SCHEDULE)) {
+      return;
+    }
+    const hovered = visId ? TL.itemSet.get(visId) : null;
+    if (!hovered || !hovered.editable || TL.dragging) {
+      return;
+    }
+    // 记下鼠标停在哪个条块上：后台更新换了数据后，renderTimeline 重新选中它，鼠标不动也能直接拖
+    TL.hoverVisId = over ? visId : '';
+    const selected = TL.timeline.getSelection();
+    if (over && selected[0] !== visId) {
+      TL.timeline.setSelection([visId]);
+    } else if (!over && selected.length === 1 && selected[0] === visId) {
+      TL.timeline.setSelection([]);
+    }
+  }
+
+  /** 换数据后恢复悬停选中（见 selectDraggableOnHover） */
+  function restoreHoverSelection() {
+    const hovered = TL.hoverVisId ? TL.itemSet.get(TL.hoverVisId) : null;
+    if (hovered && hovered.editable && can(WR.ACTIONS.EDIT_SCHEDULE)) {
+      TL.timeline.setSelection([TL.hoverVisId]);
+    }
+  }
+
+  /**
+   * vis-timeline 选项：不显示浏览器时钟（「今天」用服务端的中国日期），Shift + 滚轮横向滚动，Ctrl + 滚轮缩放，
+   * 上下都有时间轴（底部那一行给「今天」的标签用）。
+   * @param {{start: Date, end: Date}} win 初始窗口
+   * @return {Object} 选项
+   */
+  function timelineOptions(win) {
+    const view = OB.ui.VIEW;
+    return {
+      start: win.start, end: win.end,
+      orientation: { axis: 'both', item: 'top' },
+      stack: false, stackSubgroups: true, groupOrder: 'order',
+      verticalScroll: true, horizontalScroll: true, horizontalScrollKey: 'shiftKey', zoomKey: 'ctrlKey',
+      moveable: true, zoomable: true, showCurrentTime: false,
+      // 技术组和管理员可以拖动改开始结束、拖到别人泳道换人（§6.3）；每个条目是否可拖由 item.editable 决定
+      selectable: can(WR.ACTIONS.EDIT_SCHEDULE),
+      editable: can(WR.ACTIONS.EDIT_SCHEDULE) ?
+        { add: false, remove: false, updateTime: true, updateGroup: true, overrideItems: false } : false,
+      // 不用先点选再拖：拖条块就是改排期，拖空白处仍是左右滚动
+      itemsAlwaysDraggable: { item: true, range: true },
+      onMove: onSegmentMove,
+      snap: snapToDay,
+      zoomMin: view.ZOOM_MIN_DAYS * view.MS_PER_DAY, zoomMax: view.ZOOM_MAX_DAYS * view.MS_PER_DAY,
+      margin: { item: { horizontal: 0, vertical: view.ITEM_VERTICAL_MARGIN }, axis: view.ITEM_VERTICAL_MARGIN },
+      template: itemTemplate, groupTemplate: groupTemplate,
+      // 悬停提示延时出现：鼠标移上去马上按下拖动时不会弹出来挡住目标日期（R2-6）
+      tooltip: { followMouse: true, overflowMethod: 'cap', delay: view.TOOLTIP_DELAY_MS },
+      format: { minorLabels: minorLabel, majorLabels: majorLabel },
+      hiddenDates: hiddenDatesFor(win),
+      height: timelineMaxHeight() + CSS_PX,
+      maxHeight: timelineMaxHeight()
+    };
+  }
+
+  /**
+   * 拖动时吸附到整天：排期明细按日历日期存，过了中午算到第二天 0 点（隐藏周日周一时 vis 默认会吸附到中午）。
+   * @param {Date} date 拖动中的时间
+   * @return {Date} 当天或第二天 0 点
+   */
+  function snapToDay(date) {
+    const d = new Date(date.valueOf());
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() >= OB.ui.VIEW.MARKER_HOUR ? 1 : 0));
+  }
+
+  /**
+   * @return {number} 时间轴整体高度（含上下两条时间轴）：撑满窗口剩下的部分，泳道多时内部上下滚动（体验升级第 9 项）。
+   * 用 vis 的 height 固定整体高度，泳道少时下面留白，不再缩成一小块。
+   */
+  function timelineMaxHeight() {
+    const view = OB.ui.VIEW;
+    const top = document.getElementById('timeline').getBoundingClientRect().top;
+    return Math.max(view.TIMELINE_MIN_HEIGHT, Math.floor(window.innerHeight - top - view.TIMELINE_BOTTOM_GAP));
+  }
+
+  /**
+   * 重画后校正高度：时间轴撑满窗口剩下的高度（含上下时间轴不超出窗口），差异很小时不动，避免反复重画。
+   * 周卡片折叠展开、信息栏开关、最大化进出、窗口缩放后都调用。
+   */
+  function fitTimelineHeight() {
+    if (!TL.timeline) {
+      return;
+    }
+    const next = timelineMaxHeight();
+    if (Math.abs(next - (TL.maxHeight || 0)) > HEIGHT_TOLERANCE_PX) {
+      TL.maxHeight = next;
+      TL.timeline.setOptions({ height: next + CSS_PX, maxHeight: next });
+    }
+  }
+
+  /**
+   * 按周数算窗口（D27）：从本周期开始（本周周二）往前 past 周，到本周之后第 future 周的周六结束。
+   * 默认 1 / 3 时就是原来的「上一周 + 本周 + 未来 3 周」。
+   * @param {number} past 过去几周
+   * @param {number} future 未来几周
+   * @return {{start: Date, end: Date}} 窗口
+   */
+  function settingsWindow(past, future) {
+    const view = OB.ui.VIEW;
+    const cycleStart = isoToDate(OB.data.cycle.start);
+    return { start: addDays(cycleStart, -past * view.DAYS_PER_WEEK),
+      end: addDays(cycleStart, future * view.DAYS_PER_WEEK + view.WEEK_END_OFFSET_DAYS) };
+  }
+
+  /** @return {{start: Date, end: Date}} 日常默认窗口：管理员设置的过去 N 周、未来 M 周，没有设置时 1 / 3 */
+  function viewDefaultWindow() {
+    const view = (OB.data && OB.data.viewDefaults) || OB.ui.UX3.VIEW_DEFAULTS;
+    return settingsWindow(view.past, view.future);
+  }
+
+  /**
+   * 隐藏周日、周一：按窗口前后各若干周逐周生成（不用 repeat），FEAT-005 可以让调休上班、加班的那天不隐藏。
+   * 「显示全部日期」打开时不隐藏。
+   * @param {{start: Date, end: Date}} win 窗口
+   * @return {Array<{start: Date, end: Date}>} 隐藏的时间段
+   */
+  function hiddenDatesFor(win) {
+    const view = OB.ui.VIEW;
+    const buffer = view.HIDDEN_BUFFER_WEEKS * view.DAYS_PER_WEEK;
+    const from = addDays(win.start, -buffer);
+    const to = addDays(win.end, buffer);
+    TL.hiddenRange = { start: from, end: to };
+    if (VS.showAllDates) {
+      return [];
+    }
+    const firstHidden = view.HIDDEN_WEEKDAYS[0];
+    const span = view.HIDDEN_WEEKDAYS.length;
+    const list = [];
+    for (let day = addDays(from, -((from.getDay() - firstHidden + view.DAYS_PER_WEEK) % view.DAYS_PER_WEEK)); day < to;
+      day = addDays(day, view.DAYS_PER_WEEK)) {
+      list.push({ start: day, end: addDays(day, span) });
+    }
+    return list;
+  }
+
+  /** @param {Date} d 日期 @return {boolean} 是否在本周（周二到周六，按服务端的今天） */
+  function inCurrentWeek(d) {
+    const start = weekStartOf(isoToDate(OB.data.today));
+    return d >= start && d < addDays(start, OB.ui.VIEW.WORK_WEEK_LAST_OFFSET + 1);
+  }
+
+  /** 刻度只写日期数字的可视范围上限（周） */
+  const NARROW_AXIS_MIN_WEEKS = 5;
+
+  /** @return {boolean} 当前可视范围是否宽到每格放不下「周几 日」 */
+  function narrowAxis() {
+    if (!TL.timeline) {
+      return false;
+    }
+    const win = TL.timeline.getWindow();
+    const weeks = (win.end.valueOf() - win.start.valueOf()) / OB.ui.VIEW.MS_PER_DAY / OB.ui.VIEW.DAYS_PER_WEEK;
+    return weeks > NARROW_AXIS_MIN_WEEKS;
+  }
+
+  /**
+   * 下方刻度：按天时写「周几 日」，本周加粗标红（当前周表头高亮）。
+   * @param {*} date vis 传来的日期（moment）
+   * @param {string} scale 刻度
+   * @return {string} 文字
+   */
+  function minorLabel(date, scale) {
+    const d = new Date(date.valueOf());
+    if (scale === TL_SCALE.DAY || scale === TL_SCALE.WEEKDAY) {
+      // 范围超过 5 周（8 周、季度）时每格太窄，只写日期数字，避免「六 12二 15」挤在一起
+      const text = narrowAxis() ? String(d.getDate()) : OB.ui.WEEKDAYS[d.getDay()] + ' ' + d.getDate();
+      return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+    }
+    if (scale === TL_SCALE.MONTH) {
+      return (d.getMonth() + 1) + OB.T.MONTH_SHORT;
+    }
+    return fmtMd(dateToIso(d));
+  }
+
+  /** @param {*} date vis 传来的日期 @param {string} scale 刻度 @return {string} 上方刻度：年月 */
+  function majorLabel(date, scale) {
+    const d = new Date(date.valueOf());
+    if (scale === TL_SCALE.MONTH || scale === TL_SCALE.YEAR) {
+      return String(d.getFullYear());
+    }
+    return d.getFullYear() + OB.T.YEAR + (d.getMonth() + 1) + OB.T.MONTH;
+  }
+
+  /**
+   * 渲染时间轴：按分组方式重建分组和条目，加上未来 4 周计划窗口的浅色背景。
+   * @return {void}
+   */
+  function renderTimeline() {
+    ensureTimeline();
+    const items = filteredItems();
+    TL.edgeInfo = {};
+    TL.laneSpans = {};
+    TL.mode = VS.group;
+    const model = VS.group === OB.ui.VIEW.GROUP_MODES.REQ ? buildReqData(items) : buildPersonData(items);
+    const cycle = OB.data.cycle;
+    model.items.push({ id: TL_BG_PLAN_ID, start: isoToDate(cycle.start), end: addDays(isoToDate(cycle.end), 1),
+      type: TL_TYPE.BACKGROUND, className: 'bg-plan' });
+    markDraggableItems(model.items);
+    model.groups.forEach(function (group) {
+      if (group.kind === TL_GROUP.LANE) {
+        group.visible = laneVisible(group.lane);
+      }
+    });
+    TL.groupSet = new vis.DataSet(model.groups);
+    TL.itemSet = new vis.DataSet(model.items);
+    TL.timeline.setData({ groups: TL.groupSet, items: TL.itemSet });
+    restoreHoverSelection();
+    const empty = document.getElementById('tl-empty');
+    empty.textContent = OB.T.FILTER_EMPTY;
+    empty.hidden = items.length > 0;
+    renderToolbar();
+    renderLegend();
+    renderPending(items);
+  }
+
+  /**
+   * 只有按人泳道上、有编号、没归档的时间段能拖（改开始结束、换人）；按需求视图的汇总条和子行、标记、背景都不能拖。
+   * @param {Array<Object>} visItems vis 条目
+   * @return {void}
+   */
+  function markDraggableItems(visItems) {
+    const personMode = TL.mode === OB.ui.VIEW.GROUP_MODES.PERSON;
+    // 业务角色不能改排期（WR-06）：条目级 editable 会覆盖全局设置，所以这里也要看角色
+    const canDrag = can(WR.ACTIONS.EDIT_SCHEDULE);
+    visItems.forEach(function (vis) {
+      const item = vis.itemId ? OB.itemsById[vis.itemId] : null;
+      const draggable = canDrag && personMode && !!item && vis.role === TL_ROLE.SEG && vis.type === TL_TYPE.RANGE &&
+        !item.closed && !!item.number;
+      // 写成对象并带 remove: false：vis 7.7.3 把条目级的布尔 true 展开成连删除一起打开，选中时会画出删除「✕」
+      vis.editable = draggable ? Object.assign({}, DRAG_EDITABLE) : false;
+    });
+  }
+
+  /**
+   * Q5：计入产能的人始终显示泳道；其他人（James、Aiden、William）、配置页以外的人名、未分配，
+   * 周期内或当前可视范围内有排期才显示。有筛选条件时只显示有内容的泳道。
+   * @param {Object} lane 泳道
+   * @return {boolean} 是否显示
+   */
+  function laneVisible(lane) {
+    const spans = TL.laneSpans[lane.key] || [];
+    if (anyFilterActive()) {
+      return spans.length > 0;
+    }
+    if (lane.inCapacity) {
+      return true;
+    }
+    const win = TL.timeline.getWindow();
+    const winStart = dateToIso(win.start);
+    const winEnd = dateToIso(win.end);
+    const cycle = OB.data.cycle;
+    return spans.some(function (s) {
+      return (s.start <= cycle.end && cycle.start <= s.end) || (s.start <= winEnd && winStart <= s.end);
+    });
+  }
+
+  /** 滚动或缩放后：存视图、更新 Q5 泳道、隐藏日期快到边界时重新生成 */
+  function onRangeChanged() {
+    // vis 要在「第一次 rangechanged 之后」收到一次 changed 才会把时间轴设为可见；数据回来得快时第一次
+    // changed 早于 rangechanged，之后不再重画，时间轴一直是空白（/exec 上复现过），所以这里补一次重画
+    if (!TL.firstRangeDone) {
+      TL.firstRangeDone = true;
+      TL.timeline.redraw();
+    }
+    const win = TL.timeline.getWindow();
+    VS.window = { start: dateToIso(win.start), end: dateToIso(win.end) };
+    saveViewState();
+    if (TL.mode === OB.ui.VIEW.GROUP_MODES.PERSON) {
+      const updates = [];
+      TL.groupSet.forEach(function (group) {
+        const visible = laneVisible(group.lane);
+        if (group.visible !== visible) {
+          updates.push({ id: group.id, visible: visible });
+        }
+      });
+      if (updates.length) {
+        TL.groupSet.update(updates);
+      }
+    }
+    const margin = OB.ui.VIEW.HIDDEN_REGEN_MARGIN_WEEKS * OB.ui.VIEW.DAYS_PER_WEEK;
+    if (win.start < addDays(TL.hiddenRange.start, margin) || win.end > addDays(TL.hiddenRange.end, -margin)) {
+      TL.timeline.setOptions({ hiddenDates: hiddenDatesFor(win) });
+    }
+  }
+
+  /** 每次重画后：越界标记和当前周表头底色 */
+  function onTimelineChanged() {
+    updateEdges();
+    positionWeekBand();
+    fitTimelineHeight();
+  }
+
+  /**
+   * 越界标记：条块的开始早于可视范围时在左边缘显示「◀ 11/10 起」，结束晚于可视范围时在右边缘显示「12/31 ▶」。
+   * 先统一读位置再统一写，避免反复触发浏览器重新布局。
+   * @return {void}
+   */
+  function updateEdges() {
+    const center = document.querySelector('#timeline .vis-panel.vis-center');
+    if (!center) {
+      return;
+    }
+    const win = TL.timeline.getWindow();
+    const panelRect = center.getBoundingClientRect();
+    const plans = Array.prototype.map.call(document.querySelectorAll('#timeline .it[data-vid]'), function (node) {
+      const info = TL.edgeInfo[node.dataset.vid];
+      const box = node.closest('.vis-item');
+      if (!info || !box) {
+        return null;
+      }
+      const right = info.end > win.end;
+      const left = info.start < win.start;
+      const boxRect = box.getBoundingClientRect();
+      const visible = Math.min(boxRect.right, panelRect.right) - Math.max(boxRect.left, panelRect.left);
+      const maxWidth = visible < boxRect.width - BAR_ROUNDING_TOLERANCE_PX ? Math.max(visible - BAR_CONTENT_INSET_PX, 0) : null;
+      const width = maxWidth === null ? Math.max(boxRect.width - BAR_CONTENT_INSET_PX, 0) : maxWidth;
+      // 两头伸出时左右箭头都占位（UX3-3）；保存中时「保存中」标签也占位（UX3-5）
+      const arrows = (left ? EDGE_ARROW_PX : 0) + (right ? EDGE_ARROW_PX : 0);
+      const saving = box.classList.contains('is-saving') ? measuredWidth(node, '.saving-tag', 'sw') : 0;
+      return { node: node, left: left, right: right, boxRight: boxRect.right,
+        nodeLeft: right ? node.getBoundingClientRect().left : 0, maxWidth: maxWidth,
+        fit: barTextFit(width - arrows - saving, measuredWidth(node, '.pill', 'pw'), measuredWidth(node, '.op', 'opw')) };
+    });
+    plans.forEach(function (plan) {
+      if (!plan) {
+        return;
+      }
+      // 条块一头伸出可视范围时，vis 把文字挪到可见部分的开头，文字宽度却还按整个条块算，结尾被直接切掉、没有「…」。
+      // 这里把文字限制在可见部分以内，过长时照常省略；连「OP 号…」都放不下时整段隐藏，只留箭头（第 3 轮 R2-5）
+      plan.node.style.maxWidth = plan.maxWidth === null ? '' : plan.maxWidth + CSS_PX;
+      plan.node.classList.toggle('text-off', plan.fit === BAR_FIT.NONE);
+      plan.node.classList.toggle('nm-off', plan.fit === BAR_FIT.OP_ONLY);
+      plan.node.classList.toggle('pill-only', plan.fit === BAR_FIT.PILL_ONLY);
+      plan.node.classList.toggle('show-l', plan.left);
+      plan.node.classList.toggle('show-r', plan.right);
+      if (plan.right) {
+        const edge = plan.node.querySelector('.edge-r');
+        edge.style.left = (Math.min(plan.boxRight, panelRect.right) - EDGE_GAP_PX - plan.nodeLeft) + 'px';
+        edge.style.transform = 'translateX(-100%)';
+      }
+    });
+  }
+
+  /**
+   * 条块可见部分放得下多少文字（伸出可视范围的按可见部分算，很窄的条块按整个条块算）：
+   * 连「OP-…」都放不下时整段隐藏，放得下 OP 号但放不下名称时只留 OP 号，不再出现「W.」「O… C..」这样的半个字。
+   * 放不下 OP 号但放得下 Adhoc 标签时只留标签，紧急需求的标记不丢。
+   * @param {number} avail 去掉「◀」后的文字宽度（像素）
+   * @param {number} pillWidth Adhoc 标签的宽度（像素），没有时为 0
+   * @param {number} opWidth OP 号完整显示时的宽度（像素）
+   * @return {string} BAR_FIT 之一
+   */
+  function barTextFit(avail, pillWidth, opWidth) {
+    const room = avail - pillWidth;
+    if (room < BAR_MIN_OP_PX) {
+      return pillWidth && avail >= pillWidth ? BAR_FIT.PILL_ONLY : BAR_FIT.NONE;
+    }
+    return room < opWidth + BAR_MIN_NAME_PX ? BAR_FIT.OP_ONLY : BAR_FIT.ALL;
+  }
+
+  /**
+   * 条块里某个部分完整显示时占的宽度（含间距）。被隐藏时量不到，用上一次量到的值，避免文字在显示和隐藏之间来回切换。
+   * @param {HTMLElement} node 条块内容
+   * @param {string} selector 部分（.op、Adhoc 的 .pill）
+   * @param {string} cacheKey 记在 dataset 上的 key
+   * @return {number} 宽度（像素），没有这一部分时为 0
+   */
+  function measuredWidth(node, selector, cacheKey) {
+    const part = node.querySelector(selector);
+    if (!part) {
+      return 0;
+    }
+    const width = part.scrollWidth ? part.scrollWidth + BAR_ITEM_GAP_PX : 0;
+    if (width) {
+      node.dataset[cacheKey] = String(width);
+    }
+    return width || Number(node.dataset[cacheKey]) || 0;
+  }
+
+  /** 当前周（周二到周六）的表头底色：画在上方时间轴里，位置用 vis 自己的换算（会考虑隐藏的日期） */
+  function positionWeekBand() {
+    const util = TL.timeline.body && TL.timeline.body.util;
+    const top = document.querySelector('#timeline .vis-panel.vis-top');
+    if (!util || !top) {
+      return;
+    }
+    let band = top.querySelector('.cur-week-band');
+    if (!band) {
+      band = el('div', 'cur-week-band');
+      top.insertBefore(band, top.firstChild);
+    }
+    const start = weekStartOf(isoToDate(OB.data.today));
+    const x1 = util.toScreen(start);
+    const x2 = util.toScreen(addDays(start, OB.ui.VIEW.WORK_WEEK_LAST_OFFSET + 1));
+    // 本周滚出可视范围时底色不能画到左侧标签列上，所以按上方时间轴的宽度裁剪
+    const left = Math.max(x1, 0);
+    const right = Math.min(x2, top.clientWidth);
+    band.style.left = left + 'px';
+    band.style.width = Math.max(right - left, 0) + 'px';
+  }
+
+  /** @param {string} visId vis 条目 id @param {boolean} on 是否高亮：悬停时高亮这个需求的所有段 */
+  function highlightRequirement(visId, on) {
+    const data = TL.itemSet.get(visId);
+    if (!data || !data.itemId) {
+      return;
+    }
+    document.querySelectorAll('#timeline .vis-item.req-' + data.itemId).forEach(function (node) {
+      node.classList.toggle('is-hl', on);
+    });
+  }
+
+  /**
+   * vis 点击事件：单击条块或标记弹小卡片（第 7 项），点空白处关掉；点越界标记时跳到这个条块的完整范围。
+   * 拖动松手后 vis 还会发一次 click，这一次不处理，拖完不弹任何面板。
+   * @param {Object} props vis 点击事件
+   */
+  function onTimelineClick(props) {
+    if (Date.now() < (TL.suppressClickUntil || 0)) {
+      return;
+    }
+    const event = props && props.event;
+    const target = event && (event.target || (event.srcEvent && event.srcEvent.target));
+    if (!target || !target.closest) {
+      return;
+    }
+    if (!target.closest('.edge')) {
+      const clicked = props.item ? TL.itemSet.get(props.item) : null;
+      if (!clicked || !clicked.itemId) {
+        closeItemCard();
+        return;
+      }
+      const src = event.srcEvent || event;
+      const center = event.center || { x: src.clientX, y: src.clientY };
+      openItemCard(clicked.itemId, clicked.seg || null, center.x, center.y);
+      return;
+    }
+    if (!TL.edgeInfo[props.item]) {
+      return;
+    }
+    const info = TL.edgeInfo[props.item];
+    const pad = OB.ui.VIEW.JUMP_PAD_DAYS;
+    TL.timeline.setWindow(addDays(info.start, -pad), addDays(info.end, pad));
+  }
+
+  /**
+   * 工具栏：分组、缩放、上一周 / 今天 / 下一周、选日期跳转、显示全部日期、管理员显示全部。
+   * @return {void}
+   */
+  function renderToolbar() {
+    const T = OB.T;
+    const view = OB.ui.VIEW;
+    const bar = document.getElementById('tl-toolbar');
+    bar.innerHTML = '';
+    const groupSeg = segmented([[view.GROUP_MODES.PERSON, T.BY_PERSON], [view.GROUP_MODES.REQ, T.BY_REQ]], VS.group, function (value) {
+      VS.group = value;
+      saveViewState();
+      renderTimeline();
+    });
+    const zoomSeg = segmented(view.ZOOM_PRESETS.map(function (p) { return [p.key, p.label]; }), '', zoomTo);
+    // 第三项是工具栏放不下时用的短文字（见 fitToolbar）
+    const navSeg = segmented([[TL_NAV.PREV, T.EDGE_LEFT + ' ' + T.PREV_WEEK, T.EDGE_LEFT], [TL_NAV.TODAY, T.TODAY],
+      [TL_NAV.NEXT, T.NEXT_WEEK + ' ' + T.EDGE_RIGHT, T.EDGE_RIGHT]], '', navigate);
+    const jump = el('input');
+    jump.type = 'date';
+    jump.title = T.JUMP;
+    jump.onchange = function () {
+      if (isIsoDate(jump.value)) {
+        TL.timeline.moveTo(isoToDate(jump.value, view.MARKER_HOUR));
+      }
+    };
+    const allDates = checkField(T.SHOW_ALL_DATES, VS.showAllDates, function (on) {
+      VS.showAllDates = on;
+      saveViewState();
+      TL.timeline.setOptions({ hiddenDates: hiddenDatesFor(TL.timeline.getWindow()) });
+    });
+    append(bar, [groupSeg, zoomSeg, navSeg, append(el('label', 'switch'), [el('span', 'lbl-long', T.JUMP), jump]), allDates]);
+    if (OB.visitor.isAdmin) {
+      const showAll = checkField(T.SHOW_ALL, VS.showAll, function (on) {
+        VS.showAll = on;
+        saveViewState();
+        reloadBoard();
+      });
+      showAll.title = T.SHOW_ALL_HINT;
+      bar.appendChild(showAll);
+    }
+    // 操作说明收成一个「ⓘ」图标，悬停看；图例收进「图例」按钮，不再占时间轴下方的高度（第 9 项）
+    const info = el('span', 'hint info-icon', T.INFO_ICON);
+    info.title = T.SCROLL_HINT;
+    append(bar, [el('span', 'grow'), info, legendButton()]);
+  }
+
+  /** @return {HTMLElement} 「图例」按钮：点一下弹出图例，再点或点外面收起 */
+  function legendButton() {
+    const button = el('button', 'btn btn-small legend-btn', OB.T.LEGEND);
+    button.type = 'button';
+    button.onclick = function (event) {
+      event.stopPropagation();
+      const pop = document.getElementById('tl-legend');
+      pop.hidden = !pop.hidden;
+      // 弹出层贴在按钮下方（最大化时筛选条移到了工具栏上面，不能用固定的位置）
+      const viewTop = document.getElementById('view-timeline').getBoundingClientRect().top;
+      pop.style.top = (button.getBoundingClientRect().bottom - viewTop + LEGEND_POP_GAP_PX) + 'px';
+    };
+    if (!TL.legendOutsideBound) {
+      TL.legendOutsideBound = true;
+      document.addEventListener('click', function (event) {
+        const pop = document.getElementById('tl-legend');
+        if (!pop.hidden && !pop.contains(event.target)) {
+          pop.hidden = true;
+        }
+      });
+    }
+    return button;
+  }
+
+  /**
+   * 工具栏放不下、换成两行时，改用短文字（「◀ 上一周」→「◀」、「⛶ 最大化」→「⛶」、去掉「跳到」），
+   * 尽量留在一行，不让最后一两个按钮单独占一行（信息栏打开时时间轴本来就窄）。
+   * 工具栏重画、信息栏开关、进出最大化、窗口缩放后调用。
+   * @return {void}
+   */
+  function fitToolbar() {
+    const bar = document.getElementById('tl-toolbar');
+    if (!bar) {
+      return;
+    }
+    bar.classList.remove('is-compact');
+    if (toolbarWrapped(bar)) {
+      bar.classList.add('is-compact');
+    }
+  }
+
+  /** @param {HTMLElement} bar 工具栏 @return {boolean} 是否有按钮被挤到了第二行 */
+  function toolbarWrapped(bar) {
+    const kids = Array.prototype.filter.call(bar.children, function (node) { return node.offsetParent !== null; });
+    if (!kids.length) {
+      return false;
+    }
+    // 同一行的元素垂直居中，矮的元素 offsetTop 会大一点；只有顶部低于第一个元素底边的才算换到了第二行
+    const firstBottom = kids[0].offsetTop + kids[0].offsetHeight;
+    return kids.some(function (node) { return node.offsetTop >= firstBottom - TOOLBAR_WRAP_TOLERANCE_PX; });
+  }
+
+  /**
+   * 分段按钮组。
+   * @param {Array<Array<string>>} options [值, 文字, 短文字（可选，工具栏放不下时显示）]
+   * @param {string} current 当前值（高亮）
+   * @param {function(string): void} onPick 回调
+   * @return {HTMLElement} 元素
+   */
+  function segmented(options, current, onPick) {
+    const wrap = el('div', 'seg');
+    options.forEach(function (pair) {
+      const button = el('button', pair[0] === current ? 'on' : '', pair[2] ? undefined : pair[1]);
+      if (pair[2]) {
+        append(button, [el('span', 'lbl-long', pair[1]), el('span', 'lbl-short', pair[2])]);
+        button.title = pair[1];
+      }
+      button.type = 'button';
+      button.onclick = function () { onPick(pair[0]); };
+      wrap.appendChild(button);
+    });
+    return wrap;
+  }
+
+  /** @param {string} key 缩放预设：从当前窗口所在周的周二开始，显示 N 周 */
+  function zoomTo(key) {
+    const view = OB.ui.VIEW;
+    const preset = view.ZOOM_PRESETS.find(function (p) { return p.key === key; });
+    // 今天在当前窗口里时，从本周开始数（2 周 = 本周 + 下周），否则从窗口所在周开始，避免点了 2 周却看不到今天
+    const win = TL.timeline.getWindow();
+    const today = isoToDate(OB.data.today);
+    const start = weekStartOf(today >= win.start && today <= win.end ? today : win.start);
+    TL.timeline.setWindow(start, addDays(start, (preset.weeks - 1) * view.DAYS_PER_WEEK + view.WEEK_END_OFFSET_DAYS));
+  }
+
+  /** @param {string} action prev / today / next：前后移一周，或回到设置的默认范围（「今天」，R32） */
+  function navigate(action) {
+    const view = OB.ui.VIEW;
+    const win = TL.timeline.getWindow();
+    if (action === TL_NAV.TODAY) {
+      const target = viewDefaultWindow();
+      TL.timeline.setWindow(target.start, target.end);
+      return;
+    }
+    const shift = (action === TL_NAV.PREV ? -1 : 1) * view.DAYS_PER_WEEK;
+    TL.timeline.setWindow(addDays(win.start, shift), addDays(win.end, shift));
+  }
+
+  /** 图例：虚线 / 实线 / 灰色、菱形、旗标、今天 */
+  function renderLegend() {
+    const T = OB.T;
+    const box = document.getElementById('tl-legend');
+    box.innerHTML = '';
+    const swatch = function (cls, text) { return append(el('span'), [el('span', 'sw ' + cls), text]); };
+    const glyph = function (cls, mark, text) { return append(el('span', cls), [el('span', 'glyph mk-glyph', mark), text]); };
+    append(box, [
+      swatch('dashed', T.LEGEND_UNCONFIRMED), swatch('solid', T.LEGEND_CONFIRMED), swatch('grey', T.LEGEND_GREY),
+      glyph('mk-confirm', T.DIAMOND, T.LEGEND_DIAMOND), glyph('mk-flag', T.FLAG, T.LEGEND_FLAG),
+      append(el('span'), [el('span', 'today-sw'), T.LEGEND_TODAY + ' ' + fmtMdw(OB.data.today)]),
+      append(el('span'), [el('span', 'pill adhoc', T.ADHOC), ' ' + T.LEGEND_ADHOC]),
+      el('span', 'hint', T.PLAN_WINDOW + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end))
+    ]);
+  }
+
+  /**
+   * 待排期：在显示范围内、但没有任何可以画上时间轴的日期（开发中 / 测试中没填日期、基线后新增）。
+   * @param {Array<Object>} items 满足筛选的条目
+   * @return {void}
+   */
+  function renderPending(items) {
+    const T = OB.T;
+    const box = document.getElementById('tl-pending');
+    box.innerHTML = '';
+    const pending = items.filter(function (item) { return !item.segments.length; });
+    box.hidden = !pending.length;
+    const title = append(el('h2', '', T.PENDING), [el('small', '', pending.length + T.ITEMS_SUFFIX)]);
+    const list = el('div', 'pending-list');
+    pending.forEach(function (item) { list.appendChild(itemCard(item)); });
+    append(box, [title, el('div', 'hint', T.PENDING_HINT), list]);
+  }
+</script>

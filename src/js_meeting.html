@@ -1,0 +1,228 @@
+<!--
+  例会视图（§8.4、Q8）：自上次基线以来完成了什么、哪些日期改了（旧值 → 新值、原因、谁改的）、新增了哪些需求；
+  未来 4 周按人；管理员「保存基线」。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /**
+   * 渲染例会视图。
+   * @return {void}
+   */
+  function renderMeeting() {
+    renderMeetingHead();
+    const T = OB.T;
+    const meeting = OB.data.meeting;
+    const blocks = document.getElementById('meeting-blocks');
+    blocks.innerHTML = '';
+    const noBaseline = !meeting.baseline;
+    append(blocks, [
+      meetingBlock(T.MEETING_COMPLETED, meeting.completed, function (ref) {
+        return [ref.status, ref.doneDate ? T.DONE + ' ' + fmtMd(ref.doneDate) : ''].filter(Boolean).join(T.SEPARATOR);
+      }, noBaseline),
+      meetingBlock(T.MEETING_DATES, meeting.dateChanges, function (ref) {
+        const change = ref.field + T.COLON + (fmtMd(ref.oldValue) || ref.oldValue || T.NONE_TEXT) + T.ARROW +
+          (fmtMd(ref.newValue) || ref.newValue || T.NONE_TEXT);
+        const who = T.MEETING_WHO + T.COLON + ref.operator + (ref.reason ? T.SEPARATOR + T.MEETING_REASON + T.COLON + ref.reason : '');
+        return change + T.SEPARATOR + who;
+      }, noBaseline),
+      meetingBlock(T.MEETING_ADDED, meeting.added, function (ref) {
+        return [OB.ui.SECTIONS[ref.section] || '', ref.added ? T.ADDED + ' ' + fmtMd(ref.added) : '', ref.status]
+          .filter(Boolean).join(T.SEPARATOR);
+      }, noBaseline)
+    ]);
+    renderMeetingPlan();
+  }
+
+  /** 页头：上次基线日期和条数；管理员有「保存基线」按钮 */
+  function renderMeetingHead() {
+    const T = OB.T;
+    const meeting = OB.data.meeting;
+    const head = document.getElementById('meeting-head');
+    head.innerHTML = '';
+    const info = meeting.baseline ?
+      append(el('div'), [el('b', '', T.MEETING_BASELINE + ' ' + fmtMdw(meeting.baseline.date)),
+        el('span', 'muted', T.SEPARATOR + meeting.baseline.count + T.MEETING_COUNT_SUFFIX)]) :
+      el('div', 'muted', T.MEETING_BASELINE_NONE);
+    append(head, [info, el('span', 'grow'), meetingReviewButton()]);
+    if (OB.visitor.isAdmin) {
+      const button = el('button', 'btn btn-primary', T.MEETING_SAVE);
+      button.type = 'button';
+      button.onclick = saveBaseline;
+      head.appendChild(button);
+    }
+  }
+
+  /**
+   * 「例会回顾」按钮（第三轮 D27，所有角色）：周数取「设置 → 显示范围」里单独设置的例会回顾周数（默认过去 2 周、未来 3 周）。
+   * @return {HTMLElement} 按钮
+   */
+  function meetingReviewButton() {
+    const UXT3 = OB.ui.UX3.TEXT;
+    const view = OB.data.viewDefaults || OB.ui.UX3.VIEW_DEFAULTS;
+    const button = el('button', 'btn btn-primary', UXT3.MEETING_REVIEW_PREFIX + view.meetingPast + UXT3.MEETING_REVIEW_MIDDLE +
+      view.meetingFuture + UXT3.MEETING_REVIEW_SUFFIX);
+    button.type = 'button';
+    button.title = UXT3.MEETING_REVIEW_HINT;
+    button.onclick = startMeetingReview;
+    return button;
+  }
+
+  /**
+   * 一键回顾：在同一次点击里切到时间轴、设好范围、进入最大化（原生全屏必须由点击触发）。
+   * 范围从本周往前 meetingPast 周到往后 meetingFuture 周；手动缩放、滚动后仍保留在本次打开期间（R32）。
+   * @return {void}
+   */
+  function startMeetingReview() {
+    const view = OB.data.viewDefaults || OB.ui.UX3.VIEW_DEFAULTS;
+    switchTab(TAB.TIMELINE);
+    if (!TL.timeline) {
+      return;
+    }
+    const win = settingsWindow(view.meetingPast, view.meetingFuture);
+    TL.timeline.setWindow(win.start, win.end, { animation: false });
+    enterMaximize();
+  }
+
+  /**
+   * 一块例会内容（完成 / 日期改动 / 新增）。
+   * @param {string} title 标题
+   * @param {Array<Object>} refs 需求摘要
+   * @param {function(Object): string} detail 每条的说明
+   * @param {boolean} noBaseline 还没有基线
+   * @return {HTMLElement} 卡片
+   */
+  function meetingBlock(title, refs, detail, noBaseline) {
+    const T = OB.T;
+    const card = el('section', 'card');
+    const count = el('span', 'n', String(refs.length));
+    card.appendChild(append(el('h2'), [title + ' ', count]));
+    if (noBaseline) {
+      card.appendChild(el('div', 'hint', T.MEETING_BASELINE_NONE));
+      return card;
+    }
+    if (!refs.length) {
+      card.appendChild(el('div', 'empty-row', T.EMPTY));
+      return card;
+    }
+    refs.forEach(function (ref) {
+      const chip = el('div', 'chip');
+      chip.style.borderLeftColor = OB.ui.STATUS_COLORS[ref.statusKind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
+      append(chip, [el('b', '', (ref.opNumbers.length ? ref.opNumbers.join(T.LIST_JOINER) : T.NO_OP) + ' '), ref.name,
+        el('div', 'muted', [ref.number, ref.owner, detail(ref)].filter(Boolean).join(T.SEPARATOR))]);
+      card.appendChild(chip);
+    });
+    return card;
+  }
+
+  /**
+   * 未来 4 周（按人）：每人一行、每周一列，列出落在这一周的需求；天数按工作日平均分摊到每周。
+   * 不计入产能的人按 Q5 只在周期内有排期时出现。
+   * @return {void}
+   */
+  function renderMeetingPlan() {
+    const T = OB.T;
+    const box = document.getElementById('meeting-plan');
+    box.innerHTML = '';
+    const weeks = OB.data.cycle.weekList;
+    const table = el('table', 'plan-table');
+    const head = el('tr');
+    head.appendChild(el('th', '', T.TECH));
+    weeks.forEach(function (week) {
+      const th = el('th', week.start <= OB.data.today && OB.data.today <= week.end ? 'cur' : '',
+        T.CYCLE_WEEK + week.index + ' ' + fmtMd(week.start) + T.RANGE_DASH + fmtMd(week.end));
+      head.appendChild(th);
+    });
+    table.appendChild(head);
+    const items = filteredItems().filter(function (item) { return !item.closed; });
+    OB.data.lanes.forEach(function (lane) {
+      const cells = weeks.map(function (week) { return weekEntries(items, lane.key, week); });
+      const busy = cells.some(function (list) { return list.length; });
+      if (!busy && !lane.inCapacity) {
+        return;
+      }
+      const row = el('tr');
+      row.appendChild(el('td', 'person', lane.label));
+      cells.forEach(function (list) { row.appendChild(append(el('td'), list)); });
+      table.appendChild(row);
+    });
+    append(box, [el('h2', '', T.MEETING_PLAN), el('div', 'hint', T.MEETING_PLAN_HINT), table]);
+  }
+
+  /**
+   * 一个人在一周里的需求卡片。
+   * @param {Array<Object>} items 条目
+   * @param {string} laneKey 泳道
+   * @param {Object} week 周：start、end
+   * @return {Array<HTMLElement>} 卡片
+   */
+  function weekEntries(items, laneKey, week) {
+    const T = OB.T;
+    const list = [];
+    items.forEach(function (item) {
+      item.segments.forEach(function (seg) {
+        if (seg.lane !== laneKey || seg.end < week.start || seg.start > week.end) {
+          return;
+        }
+        const chip = el('div', 'chip');
+        chip.style.borderLeftColor = OB.ui.STATUS_COLORS[item.statusKind];
+        const share = weekShare(seg, week);
+        const note = share !== null ? share + ' ' + T.DAYS : (seg.kind === OB.ui.SEGMENT_KIND.FLAG ? T.RELEASE + ' ' + fmtMd(seg.start) : '');
+        append(chip, [item.isAdhoc ? el('span', 'pill adhoc', T.ADHOC) : null, el('b', '', ' ' + opText(item) + ' '), item.name,
+          note ? el('span', 'days', ' ' + T.PAREN_L + note + T.PAREN_R) : null]);
+        list.push(chip);
+      });
+    });
+    return list;
+  }
+
+  /**
+   * 一段落在某周的天数：投入天数按段内工作日平均分摊（默认周二到周六，FEAT-005 接工作日历）。
+   * @param {Object} seg 段
+   * @param {Object} week 周
+   * @return {?number} 天数，未计入负载的段为 null
+   */
+  function weekShare(seg, week) {
+    if (isNil(seg.days)) {
+      return null;
+    }
+    const total = countWorkdaysIso(seg.start, seg.end);
+    const inWeek = countWorkdaysIso(seg.start > week.start ? seg.start : week.start, seg.end < week.end ? seg.end : week.end);
+    if (!total) {
+      return null;
+    }
+    const factor = OB.ui.VIEW.DAYS_ROUNDING_FACTOR;
+    return Math.round(seg.days * inWeek / total * factor) / factor;
+  }
+
+  /** @param {string} startIso 开始 @param {string} endIso 结束 @return {number} 含首尾的默认工作日数 */
+  function countWorkdaysIso(startIso, endIso) {
+    let count = 0;
+    const end = isoToDate(endIso);
+    for (let d = isoToDate(startIso); d <= end; d = addDays(d, 1)) {
+      if (OB.ui.VIEW.HIDDEN_WEEKDAYS.indexOf(d.getDay()) < 0) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  /** 管理员保存基线：先确认，保存后刷新（Q8） */
+  function saveBaseline() {
+    confirmModal(OB.T.MEETING_SAVE_CONFIRM).then(function (ok) {
+      if (!ok) {
+        return null;
+      }
+      setLoading(true);
+      return callServer('apiSaveBaseline').then(function (result) {
+        // 写入完成就去掉遮罩，例会视图的新数据在后台更新（U6）
+        setLoading(false);
+        showToast(OB.T.MEETING_SAVED + fmtMdw(result.date) + OB.T.SEPARATOR + result.count + OB.T.MEETING_COUNT_SUFFIX);
+        return reloadBoard();
+      });
+    }).catch(function (err) {
+      setLoading(false);
+      showToast(OB.T.LOAD_FAILED + err.message, true);
+    });
+  }
+</script>

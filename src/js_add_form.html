@@ -1,0 +1,204 @@
+<!--
+  新增需求表单（§8.5、D16、D21）：管理员和技术组可用。字段：Function、Project Name、Priority、Project Owner、OP No.、
+  Status、Tech Owner、人天、确认截止、计划开始、预计发布、放入区。保存后写进 OP List，编号由服务端计数器给出。
+  Function、Project Owner、Status 是下拉，选项取 OP List 这一列的数据验证规则（看板数据 fieldOptions，随快照缓存，
+  FieldOptions.js），写进表格的就是下拉里的原值；Project Owner 显示配置页里的全名。Tech Owner 可搜索选择配置页的人（显示全名，
+  写姓名，多人用 / 隔开），和信息栏共用同一份人员候选。服务端写入前按表格的规则再校验一次。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 表单字段定义：key 对应 apiAddItem 的参数名 */
+  function addFormFields() {
+    const T = OB.T;
+    const K = WR.OPTION_KEYS;
+    return [
+      { key: 'name', label: T.NAME + ' *', type: 'text', wide: true },
+      { key: 'func', label: WT.ADD_FUNCTION, type: 'select', options: ruleOptions(K.FUNCTION), auto: WT.ADD_OPTION_NONE },
+      { key: 'opNo', label: WT.ADD_OP, type: 'text' },
+      { key: 'priority', label: WT.ADD_PRIORITY, type: 'number' },
+      { key: 'owner', label: T.OWNER, type: 'select', options: ownerOptions(), auto: WT.ADD_OPTION_NONE },
+      { key: 'status', label: T.STATUS, type: 'select', options: newStatusOptions(), value: WR.NEW_ITEM_DEFAULT_STATUS },
+      { key: 'techOwner', label: T.TECH, type: 'text', list: 'people-list', hint: WT.TECH_HINT },
+      { key: 'manDays', label: WT.ADD_MAN_DAYS, type: 'number' },
+      { key: 'confirmDue', label: T.CONFIRM_DUE, type: 'date' },
+      { key: 'planStart', label: T.PLAN_START, type: 'date' },
+      { key: 'eta', label: WT.RELEASE_DATE, type: 'date' },
+      { key: 'zone', label: WT.ADD_ZONE, type: 'select', auto: WT.ADD_ZONE_AUTO,
+        options: WR.ZONES.map(function (zone) { return { value: zone.key, text: zone.text }; }) }
+    ];
+  }
+
+  /**
+   * @param {string} key WR.OPTION_KEYS 之一
+   * @return {{values: Array<string>, fromRule: boolean}} 看板数据里这一列的下拉选项（没有时为空）
+   */
+  function fieldOptionsOf(key) {
+    const all = OB.data && OB.data.fieldOptions;
+    return (all && all[key]) || { values: [], fromRule: false };
+  }
+
+  /** @param {string} key WR.OPTION_KEYS 之一 @return {Array<string>} 选项原值 */
+  function ruleOptions(key) {
+    return fieldOptionsOf(key).values.slice();
+  }
+
+  /**
+   * Project Owner 的选项：值是表格下拉里的原值（写回表格和现有数据一致），文字是配置页里的全名（认不出时就是原值）。
+   * 表格没有下拉规则时，用配置页的全部人员（含业务）加上表格里已有的值。
+   * @return {Array<{value: string, text: string}>} 选项
+   */
+  function ownerOptions() {
+    const option = fieldOptionsOf(WR.OPTION_KEYS.OWNER);
+    const values = option.values.slice();
+    if (!option.fromRule) {
+      OB.data.people.forEach(function (p) {
+        if (values.indexOf(p.name) < 0) {
+          values.push(p.name);
+        }
+      });
+    }
+    return values.map(function (value) {
+      const lower = value.toLowerCase();
+      const person = OB.data.people.find(function (p) {
+        return String(p.name || '').toLowerCase() === lower || String(p.fullName || '').toLowerCase() === lower;
+      });
+      const full = person && person.fullName ? person.fullName : '';
+      return { value: value, text: full && full !== value ? full + OB.T.PAREN_L + value + OB.T.PAREN_R : value };
+    });
+  }
+
+  /** @return {Array<string>} 新增需求可选的状态（1–5），表格有规则时只留规则里也有的 */
+  function newStatusOptions() {
+    const option = fieldOptionsOf(WR.OPTION_KEYS.STATUS);
+    if (!option.fromRule) {
+      return WR.NEW_ITEM_STATUS_OPTIONS.slice();
+    }
+    return WR.NEW_ITEM_STATUS_OPTIONS.filter(function (text) { return option.values.indexOf(text) >= 0; });
+  }
+
+  /**
+   * 一个表单项。
+   * @param {Object} def 字段定义
+   * @param {Object<string, HTMLElement>} inputs 收集输入框，提交时按 key 取值
+   * @return {HTMLElement} label
+   */
+  function addFormField(def, inputs) {
+    let input;
+    if (def.type === 'select') {
+      input = el('select');
+      if (def.auto) {
+        input.appendChild(new Option(def.auto, ''));
+      }
+      def.options.forEach(function (opt) {
+        const isPair = typeof opt === 'object';
+        input.appendChild(new Option(isPair ? opt.text : opt, isPair ? opt.value : opt));
+      });
+      input.value = def.value || '';
+    } else {
+      input = el('input');
+      input.type = def.type;
+      if (def.list) {
+        input.setAttribute('list', def.list);
+      }
+      if (def.type === 'number') {
+        input.min = '0';
+        input.step = 'any';
+      }
+      input.maxLength = WR.LIMITS.TEXT_LENGTH;
+    }
+    inputs[def.key] = input;
+    const label = append(el('label', def.wide ? 'wide' : ''), [def.label, input]);
+    if (def.hint) {
+      label.appendChild(el('span', 'hint', def.hint));
+    }
+    return label;
+  }
+
+  /** 打开新增表单：弹层里放字段、错误提示、取消和添加按钮。弹层已开着时不重复打开（U8） */
+  function openAddForm() {
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const mask = modal.mask;
+    renderPeopleList();
+    const inputs = {};
+    const grid = el('div', 'form-grid');
+    addFormFields().forEach(function (def) { grid.appendChild(addFormField(def, inputs)); });
+    const error = el('div', 'form-error');
+    // Function 旁的提示（B5、U11）：会放进 Developing 而没选 Function 时只提示，不挡提交
+    const funcHint = el('span', 'hint func-hint');
+    funcHint.hidden = true;
+    inputs.func.parentNode.appendChild(funcHint);
+    const refreshHint = function () { refreshAddFunctionHint(inputs, funcHint); };
+    // 用户改了任一项就清掉上次的提示
+    const onEdit = function () {
+      error.textContent = '';
+      refreshHint();
+    };
+    grid.addEventListener('input', onEdit);
+    grid.addEventListener('change', onEdit);
+    const cancel = el('button', 'btn', OB.T.CONFIRM_CANCEL);
+    cancel.type = 'button';
+    cancel.onclick = closeFormModal;
+    const submit = el('button', 'btn btn-primary', WT.ADD_SUBMIT);
+    submit.type = 'button';
+    submit.onclick = function () { submitAddForm(inputs, error, submit, mask); };
+    const box = append(el('div', 'form-box'), [el('h2', '', WT.ADD_TITLE), grid, el('div', 'hint', WT.ADD_OPTION_HINT), error,
+      append(el('div', 'form-actions'), [cancel, submit])]);
+    mask.appendChild(box);
+    inputs.name.focus();
+  }
+
+  /**
+   * 提交前的友好检查（服务端也会校验）：只查名称必填。Function 不必填（B5、U11：主人从来没要求拦截）。
+   * @param {Object<string, string>} form 表单值
+   * @return {string} 提示，没有问题时为空串
+   */
+  function addFormProblem(form) {
+    return String(form.name).trim() ? '' : WT.ADD_NAME_REQUIRED;
+  }
+
+  /**
+   * 会放进 Developing（选了 Developing，或「自动」且填了 Priority）而 Function 为空时，在 Function 下方提示，不挡提交。
+   * @param {Object<string, HTMLElement>} inputs 输入框
+   * @param {HTMLElement} hint 提示位置
+   * @return {void}
+   */
+  function refreshAddFunctionHint(inputs, hint) {
+    const zone = inputs.zone.value;
+    const toDeveloping = zone === WR.ZONE_KEYS.DEVELOPING || (!zone && String(inputs.priority.value).trim() !== '');
+    const show = toDeveloping && !inputs.func.value;
+    hint.textContent = show ? WT.ADD_FUNCTION_NEEDED : '';
+    hint.hidden = !show;
+  }
+
+  /**
+   * 提交：先做友好检查；成功后关闭、提示编号并刷新。
+   * @param {Object<string, HTMLElement>} inputs 输入框
+   * @param {HTMLElement} error 错误提示位置
+   * @param {HTMLButtonElement} submit 提交按钮
+   * @param {HTMLElement} mask 弹层
+   * @return {void}
+   */
+  function submitAddForm(inputs, error, submit, mask) {
+    error.textContent = '';
+    const form = {};
+    Object.keys(inputs).forEach(function (key) { form[key] = inputs[key].value; });
+    const problem = addFormProblem(form);
+    if (problem) {
+      error.textContent = problem;
+      return;
+    }
+    submit.disabled = true;
+    callServer('apiAddItem', form).then(function (result) {
+      closeFormModal();
+      showToast(WT.ADD_DONE + result.number);
+      return reloadBoard(true);
+    }).catch(function (err) {
+      submit.disabled = false;
+      error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+    });
+  }
+</script>

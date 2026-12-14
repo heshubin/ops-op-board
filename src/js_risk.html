@@ -1,0 +1,141 @@
+<!--
+  风险清单（§8.3、R9、R23）：确认逾期、开发逾期、没有 ETA、没有负责人、新需求未排优先级、排期明细超出发布日期、
+  缺人天或缺计划开始（写明缺哪项、负载按推算计入还是未计入）、本周负载超过 100% 的人（FEAT-005 接数据），最后一组数据问题。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /**
+   * 渲染风险清单。各组只列满足筛选条件的需求；数据问题不受筛选影响。
+   * @return {void}
+   */
+  function renderRisk() {
+    const K = OB.ui.RISK_KEYS;
+    document.getElementById('risk-hint').textContent = OB.T.RISK_HINT;
+    const box = document.getElementById('risk-list');
+    box.innerHTML = '';
+    const visibleIds = {};
+    filteredItems().forEach(function (item) { visibleIds[item.id] = true; });
+    [K.CONFIRM_OVERDUE, K.DEV_OVERDUE, K.NO_ETA, K.NO_OWNER, K.NO_PRIORITY, K.DETAIL_AFTER_ETA, K.MISSING_PLAN, K.OVERLOAD]
+      .forEach(function (key) {
+        const risks = (OB.data.risks[key] || []).filter(function (risk) { return visibleIds[risk.itemId]; });
+        box.appendChild(riskCard(key, risks));
+      });
+    box.appendChild(dataIssueCard(OB.data.dataIssues));
+  }
+
+  /** @return {number} 风险项总数（标签页上的数字） */
+  function riskCount() {
+    return Object.keys(OB.data.risks).reduce(function (sum, key) { return sum + OB.data.risks[key].length; }, 0);
+  }
+
+  /**
+   * 一组风险。
+   * @param {string} key 风险 key
+   * @param {Array<Object>} risks 风险项
+   * @return {HTMLElement} 卡片
+   */
+  function riskCard(key, risks) {
+    const T = OB.T;
+    const text = OB.ui.RISK_TEXT[key];
+    const card = el('section', 'card risk-card');
+    const count = el('span', 'n' + (risks.length ? ' alert' : ''), String(risks.length));
+    append(card, [append(el('h2'), [el('span', '', text.title), count]), el('div', 'hint', text.hint)]);
+    const table = el('table', 'grid');
+    table.appendChild(headerRow([T.OP, T.NAME, T.OWNER, T.TECH, T.STATUS, T.DETAIL]));
+    risks.forEach(function (risk) {
+      const item = OB.itemsById[risk.itemId];
+      if (!item) {
+        return;
+      }
+      const row = el('tr');
+      const detail = el('td', risk.days ? 'late' : '', riskDetail(key, risk, item));
+      append(row, [append(el('td'), [opNode(item)]), el('td', 'name', item.name), el('td', '', item.owner || T.NONE_TEXT),
+        el('td', '', item.techOwner || T.UNASSIGNED), append(el('td'), [statusPill(item)]), detail]);
+      table.appendChild(row);
+    });
+    if (!risks.length) {
+      const row = el('tr');
+      const cell = el('td', 'empty-row', T.EMPTY);
+      cell.colSpan = 6;
+      table.appendChild(append(row, [cell]));
+    }
+    card.appendChild(table);
+    return card;
+  }
+
+  /**
+   * 风险项的说明列。
+   * @param {string} key 风险 key
+   * @param {Object} risk 风险项
+   * @param {Object} item 条目
+   * @return {string} 说明
+   */
+  function riskDetail(key, risk, item) {
+    const T = OB.T;
+    const K = OB.ui.RISK_KEYS;
+    const R = OB.ui.RISK_TEXT;
+    const overdue = T.OVERDUE_DAYS_PREFIX + risk.days + T.WORKDAYS;
+    if (key === K.CONFIRM_OVERDUE) {
+      return T.CONFIRM_DUE + ' ' + fmtMd(risk.date) + T.SEPARATOR + overdue;
+    }
+    if (key === K.DEV_OVERDUE) {
+      return T.ETA + ' ' + fmtMd(risk.date) + T.SEPARATOR + overdue;
+    }
+    if (key === K.DETAIL_AFTER_ETA) {
+      return T.DETAIL_AFTER + fmtMd(risk.date) + T.ARROW + T.ETA + ' ' + fmtMd(risk.eta);
+    }
+    if (key === K.MISSING_PLAN) {
+      return risk.missing.map(function (m) { return R.MISSING[m]; }).join(T.LIST_JOINER) + T.SEPARATOR + R.LOAD[risk.loadMode];
+    }
+    if (key === K.NO_PRIORITY) {
+      return T.PRIORITY + T.COLON + (item.priorityText || T.NONE_TEXT);
+    }
+    return T.ETA + ' ' + fmtOrDash(item.effectiveEta);
+  }
+
+  /**
+   * 数据问题（R9）：无 OP 号、OP 号重复、编号重复、无法识别的人名、同名默认、无法识别的日期、Priority 不是数字。
+   * @param {Array<Object>} issues 服务端整理好的问题
+   * @return {HTMLElement} 卡片
+   */
+  function dataIssueCard(issues) {
+    const T = OB.T;
+    const text = OB.ui.RISK_TEXT.DATA;
+    const card = el('section', 'card risk-card data');
+    const count = el('span', 'n' + (issues.length ? ' alert' : ''), String(issues.length));
+    append(card, [append(el('h2'), [el('span', '', text.title), count]), el('div', 'hint', text.hint)]);
+    const table = el('table', 'grid');
+    table.appendChild(headerRow([T.ISSUE_TYPE, T.NUMBER, T.NAME, T.DETAIL]));
+    issues.forEach(function (issue) {
+      const numbers = issue.numbers ? issue.numbers.join(T.LIST_JOINER) : (issue.number || T.NONE_TEXT);
+      append(table, [append(el('tr'), [el('td', '', OB.ui.ISSUE_TEXT[issue.type]), el('td', '', numbers),
+        el('td', 'name', issue.name || ''), el('td', '', issueDetail(issue))])]);
+    });
+    card.appendChild(table);
+    return card;
+  }
+
+  /** @param {Object} issue 数据问题 @return {string} 说明列 */
+  function issueDetail(issue) {
+    const T = OB.T;
+    const D = OB.ui.DATA_ISSUE_TYPES;
+    if (issue.type === D.SAME_NAME_DEFAULT) {
+      return issue.field + T.COLON + issue.value + T.ARROW + issue.resolvedTo;
+    }
+    if (issue.type === D.DUPLICATE_NUMBER) {
+      return T.ROW_PREFIX + issue.rows.join(T.LIST_JOINER) + T.ROW_SUFFIX;
+    }
+    if (issue.field) {
+      return issue.field + T.COLON + issue.value;
+    }
+    return issue.value || '';
+  }
+
+  /** @param {Array<string>} titles 表头 @return {HTMLElement} 表头行 */
+  function headerRow(titles) {
+    const row = el('tr');
+    titles.forEach(function (title) { row.appendChild(el('th', '', title)); });
+    return row;
+  }
+</script>

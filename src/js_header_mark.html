@@ -1,0 +1,339 @@
+<!--
+  在时间轴日期表头上直接标记放假、调休（第三轮 U10，管理员）：
+  - 单击日期表头弹出小菜单：这一天已有的标记（每条可删除）、全员的「放假」「调休上班」「待定」、选人后的「加班」「请假」、
+    备注、「打开日历（批量）」；非管理员点表头不弹菜单。右键表头、页头「日历」按钮照旧可用；
+  - 点了以后先在本地加上并重画表头和背景（不整体 setData，不闪），表头马上显示状态字「假」「班」「加」「请」「?」，
+    保存中的加虚线下划线；再调 apiSaveCalendar，用返回的日历换上本地数据，后台再更新负载；失败时撤回并提示原因；
+  - 日期表头文字（minorLabel）在这里统一生成：本周加粗、放假划线、上班换底色、状态字、周日周一的「→」（js_week_grid）。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  const headerMarkBaseMinorLabel = minorLabel;
+  const headerMarkBaseRenderTimeline = renderTimeline;
+
+  /** 表头菜单：是否已绑定点击、当前菜单节点 */
+  const HM = { bound: false, pop: null };
+
+  /**
+   * 日期表头：本周加粗；放假日划线变灰；调休上班 / 加班的日子换底色；后面跟状态字和周日周一的「→」。
+   * @param {*} date vis 传来的日期（moment）
+   * @param {string} scale 刻度
+   * @return {string} 文字（HTML）
+   */
+  minorLabel = function (date, scale) {
+    if (scale !== TL_SCALE.DAY && scale !== TL_SCALE.WEEKDAY) {
+      return headerMarkBaseMinorLabel(date, scale);
+    }
+    const d = new Date(date.valueOf());
+    const iso = dateToIso(d);
+    // 带状态字的标签放不下时，js_week_grid 的 writeAxisLabel 依次改用省掉星期、只画圆点的写法（UX4-6）
+    const compact = narrowAxis() || WEEK_GRID.labelMode === AXIS_LABEL_MODE.COMPACT;
+    let text = compact ? String(d.getDate()) : OB.ui.WEEKDAYS[d.getDay()] + ' ' + d.getDate();
+    if (CAL.off[iso]) {
+      text = '<span class="cal-off" title="' + esc(ADT.CAL_OFF_TIP) + '">' + text + '</span>';
+    } else if (CAL.extra[iso]) {
+      text = '<span class="cal-extra">' + text + '</span>';
+    }
+    text += calendarTagHtml(iso) + weekNextMarker(d);
+    return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+  };
+
+  /**
+   * 一天的状态字：这一天所有标记的类型各取一个字（假、班、加、请、?），悬停看类型、人员和备注；
+   * 刻度太窄时只画一个小圆点。保存中的标记带虚线下划线。
+   * @param {string} iso 日期
+   * @return {string} HTML，没有标记时为空串
+   */
+  function calendarTagHtml(iso) {
+    const entries = ((OB.data && OB.data.calendar && OB.data.calendar.entries) || []).filter(function (e) { return e.date === iso; });
+    if (!entries.length) {
+      return '';
+    }
+    const tags = [];
+    entries.forEach(function (e) {
+      const tag = UX.CAL_TAGS[e.type];
+      if (tag && tags.indexOf(tag) < 0) {
+        tags.push(tag);
+      }
+    });
+    const title = entries.map(function (e) {
+      return e.type + ' ' + (e.person || ADT.CAL_ALL) + (e.note ? OB.T.COLON + e.note : '') + (e.saving ? OB.T.SEPARATOR + UXT.TAG_SAVING : '');
+    }).join(OB.T.LIST_JOINER);
+    const saving = entries.some(function (e) { return e.saving; }) ? ' is-saving' : '';
+    if (narrowAxis() || WEEK_GRID.labelMode === AXIS_LABEL_MODE.DOT) {
+      return '<span class="cal-dot' + saving + '" title="' + esc(title) + '"></span>';
+    }
+    return '<span class="cal-tag' + saving + '" title="' + esc(title) + '">' + esc(tags.join('')) + '</span>';
+  }
+
+  /**
+   * 渲染时间轴后绑一次表头点击（时间轴对象在第一次渲染时才建）。
+   * @return {void}
+   */
+  renderTimeline = function () {
+    headerMarkBaseRenderTimeline();
+    if (!HM.bound && TL.timeline) {
+      HM.bound = true;
+      TL.timeline.on('click', onHeaderClick);
+      // 用 mousedown 判断「点在菜单外面」：vis 的单击在松手时触发，之后浏览器还会发一次 click，用 click 会把刚打开的菜单关掉
+      document.addEventListener('mousedown', function (event) {
+        ['cal-pop', 'tl-help'].forEach(function (id) {
+          const node = document.getElementById(id);
+          if (node && !node.contains(event.target) && !(event.target.closest && event.target.closest('.info-icon'))) {
+            node.remove();
+          }
+        });
+      });
+    }
+  };
+
+  /**
+   * vis 单击：点在日期表头（axis）上、而且是管理员时，弹出标记菜单。拖动松手后的那次单击不处理。
+   * @param {Object} props vis 点击事件
+   * @return {void}
+   */
+  function onHeaderClick(props) {
+    if (!props || props.what !== 'axis' || !props.time || !can(WR.ACTIONS.EDIT_CALENDAR)) {
+      return;
+    }
+    if (Date.now() < (TL.suppressClickUntil || 0)) {
+      return;
+    }
+    const event = props.event || {};
+    const src = event.srcEvent || event;
+    const center = event.center || { x: src.clientX, y: src.clientY };
+    openCalendarPop(dateToIso(new Date(props.time.valueOf())), center.x, center.y);
+  }
+
+  /** @return {boolean} 关掉表头菜单和帮助（Esc 用，js_card closeTopLayer）；有可关的为 true */
+  function closeFloatingPops() {
+    let closed = false;
+    ['cal-pop', 'tl-help'].forEach(function (id) {
+      const node = document.getElementById(id);
+      if (node) {
+        node.remove();
+        closed = true;
+      }
+    });
+    return closed;
+  }
+
+  /**
+   * 打开某一天的标记菜单，贴在点击位置旁边，不超出窗口。
+   * @param {string} iso 日期
+   * @param {number} x 点击位置（窗口坐标）
+   * @param {number} y 点击位置
+   * @return {void}
+   */
+  function openCalendarPop(iso, x, y) {
+    closeFloatingPops();
+    const pop = el('div', 'cal-pop');
+    pop.id = 'cal-pop';
+    calendarPopBody(pop, iso);
+    document.body.appendChild(pop);
+    const rect = pop.getBoundingClientRect();
+    pop.style.left = Math.max(UX.POP_EDGE_PX, Math.min(x + UX.POP_OFFSET_PX, window.innerWidth - rect.width - UX.POP_EDGE_PX)) + CSS_PX;
+    pop.style.top = Math.max(UX.POP_EDGE_PX, Math.min(y + UX.POP_OFFSET_PX, window.innerHeight - rect.height - UX.POP_EDGE_PX)) + CSS_PX;
+  }
+
+  /**
+   * 菜单内容：标题、已有标记、全员快捷按钮、选人后的加班 / 请假、备注、批量入口。
+   * @param {HTMLElement} pop 菜单
+   * @param {string} iso 日期
+   * @return {void}
+   */
+  function calendarPopBody(pop, iso) {
+    const note = el('input');
+    note.placeholder = UXT.POP_NOTE;
+    note.maxLength = WR.LIMITS.TEXT_LENGTH;
+    const status = el('div', 'form-error');
+    const person = el('select');
+    person.appendChild(new Option(UXT.POP_PERSON, ''));
+    OB.data.people.filter(function (p) { return p.role === OB.ui.ROLES.TECH || p.role === OB.ui.ROLES.ADMIN; })
+      .forEach(function (p) { person.appendChild(new Option(p.fullName || p.name, p.name)); });
+    const mark = function (type, who) {
+      return function () { quickMark({ date: iso, type: type, person: who === undefined ? person.value : who, note: note.value }, status); };
+    };
+    const allRow = append(el('div', 'pop-row'), [el('span', 'pop-lbl', UXT.POP_ALL)].concat(UX.CAL_ALL_STAFF_TYPES.map(function (type) {
+      return popButton(type, mark(type, ''));
+    })));
+    const personRow = append(el('div', 'pop-row'), [el('span', 'pop-lbl', UXT.POP_PERSON_LABEL), person].concat(
+      UX.CAL_PERSON_TYPES.map(function (type) { return popButton(type, mark(type)); })));
+    const batch = el('button', 'btn btn-small', UXT.POP_BATCH);
+    batch.type = 'button';
+    batch.onclick = function () {
+      closeFloatingPops();
+      openCalendarDialog(iso);
+    };
+    append(pop, [el('h4', '', fmtMdw(iso)), existingMarksNode(iso), allRow, personRow, note, status,
+      append(el('div', 'pop-row'), [batch]), el('div', 'hint', UXT.POP_HIDDEN_HINT)]);
+  }
+
+  /**
+   * 菜单里一个类型按钮。
+   * @param {string} text 类型
+   * @param {function(): void} onClick 点击
+   * @return {HTMLElement} 按钮
+   */
+  function popButton(text, onClick) {
+    const button = el('button', 'btn btn-small', text);
+    button.type = 'button';
+    button.onclick = onClick;
+    return button;
+  }
+
+  /**
+   * 这一天已有的标记，每条带「删除」。
+   * @param {string} iso 日期
+   * @return {HTMLElement} 列表
+   */
+  function existingMarksNode(iso) {
+    const box = append(el('div', 'pop-list'), [el('div', 'pop-lbl', UXT.POP_EXISTING)]);
+    const entries = (OB.data.calendar.entries || []).filter(function (e) { return e.date === iso; });
+    if (!entries.length) {
+      box.appendChild(el('div', 'hint', UXT.POP_NONE));
+    }
+    entries.forEach(function (entry) {
+      const del = popButton(ADT.CAL_DELETE, function () { removeMark(entry); });
+      del.classList.add('btn-danger');
+      del.disabled = !!entry.saving;
+      append(box, [append(el('div', 'pop-row'), [el('span', 'tag ' + CAL_TAG_CLASS[entry.type], entry.type),
+        el('span', '', (entry.person || ADT.CAL_ALL) + (entry.note ? OB.T.COLON + entry.note : '')), del])]);
+    });
+    return box;
+  }
+
+  /** @param {string} iso 日期 @return {boolean} 按默认规则是不是上班日（周二到周六） */
+  function defaultWorkdayLocal(iso) {
+    return OB.ui.VIEW.HIDDEN_WEEKDAYS.indexOf(isoToDate(iso).getDay()) < 0;
+  }
+
+  /**
+   * 这一天标这个类型有没有意义（和服务端 calendarDayMatters_ 一致）：放假、请假只对上班日有意义；调休上班、加班只对休息日有意义。
+   * @param {string} type 类型
+   * @param {string} iso 日期
+   * @return {boolean} 有意义时为 true
+   */
+  function calendarMarkMatters(type, iso) {
+    if (UX.CAL_OFF_TYPES.indexOf(type) >= 0) {
+      return defaultWorkdayLocal(iso);
+    }
+    return UX.CAL_ON_TYPES.indexOf(type) >= 0 ? !defaultWorkdayLocal(iso) : true;
+  }
+
+  /**
+   * 点了类型按钮：先在本地加上并重画表头和背景，再写工作日历页；失败时撤回。
+   * @param {{date: string, type: string, person: string, note: string}} mark 标记
+   * @param {HTMLElement} status 菜单里的提示位置
+   * @return {void}
+   */
+  function quickMark(mark, status) {
+    const cal = OB.data.calendar;
+    const exists = cal.entries.some(function (e) { return e.date === mark.date && e.type === mark.type && e.person === mark.person; });
+    if (UX.CAL_PERSON_TYPES.indexOf(mark.type) >= 0 && !mark.person) {
+      status.textContent = UXT.POP_NEED_PERSON;
+      return;
+    }
+    if (exists || !calendarMarkMatters(mark.type, mark.date)) {
+      status.textContent = UXT.POP_NOT_MATTER;
+      return;
+    }
+    const entry = Object.assign({ unknown: false, saving: true }, mark);
+    cal.entries.push(entry);
+    closeFloatingPops();
+    saveCalendarChange(function () { applyCalendarLocally(); }, { mode: AD.CALENDAR_OPS.ADD, type: mark.type, person: mark.person,
+      start: mark.date, end: mark.date, note: mark.note }, UXT.POP_SAVED + mark.type + ' ' + fmtMd(mark.date), function () {
+      const calNow = OB.data.calendar;
+      calNow.entries = calNow.entries.filter(function (e) { return e !== entry; });
+    });
+  }
+
+  /**
+   * 删除一条标记：先在本地去掉并重画，再写工作日历页；失败时放回。表格里已经没有这一行时服务端会提示，随后后台刷新。
+   * @param {Object} entry 标记
+   * @return {void}
+   */
+  function removeMark(entry) {
+    const cal = OB.data.calendar;
+    cal.entries = cal.entries.filter(function (e) { return e !== entry; });
+    closeFloatingPops();
+    saveCalendarChange(function () { applyCalendarLocally(); }, { mode: AD.CALENDAR_OPS.REMOVE, date: entry.date, type: entry.type,
+      person: entry.person }, UXT.POP_REMOVED, function () { OB.data.calendar.entries.push(entry); });
+  }
+
+  /**
+   * 表头标记的保存流程：本地先改 → 重画 → apiSaveCalendar（保存期间不换后台数据）→ 换上服务端的日历 → 后台更新负载；
+   * 失败时 undo 撤回本地改动并提示原因，再后台刷新。
+   * @param {function(): void} applyLocal 本地改完后重算显示用的日期集合
+   * @param {Object} request apiSaveCalendar 的请求
+   * @param {string} doneText 成功提示
+   * @param {function(): void} undo 撤回本地改动
+   * @return {void}
+   */
+  function saveCalendarChange(applyLocal, request, doneText, undo) {
+    applyLocal();
+    refreshCalendarDecor();
+    beginQuietSave();
+    callServer('apiSaveCalendar', request).then(function (result) {
+      endQuietSave();
+      OB.data.calendar = result.calendar;
+      refreshCalendarDecor();
+      showToast(doneText);
+      refreshQuietly(true);
+    }).catch(function (err) {
+      endQuietSave();
+      undo();
+      applyCalendarLocally();
+      refreshCalendarDecor();
+      writeFailed(err);
+      refreshQuietly(true);
+    });
+  }
+
+  /** 按本地的日历条目重算放假日、上班日、待定日（和服务端 buildCalendarPayload_ 同一规则） */
+  function applyCalendarLocally() {
+    const cal = OB.data.calendar;
+    const offDays = [];
+    const extra = {};
+    const pendingDays = [];
+    cal.entries.forEach(function (e) {
+      if (e.type === AD.CALENDAR_TYPES.PENDING) {
+        pendingDays.push({ date: e.date, note: e.note });
+      } else if (UX.CAL_OFF_TYPES.indexOf(e.type) >= 0 && !e.person && offDays.indexOf(e.date) < 0) {
+        offDays.push(e.date);
+      } else if (UX.CAL_ON_TYPES.indexOf(e.type) >= 0 && !e.unknown && !defaultWorkdayLocal(e.date)) {
+        const slot = extra[e.date] || { date: e.date, all: false, persons: [], note: '' };
+        slot.all = slot.all || !e.person;
+        if (e.person && slot.persons.indexOf(e.person) < 0) {
+          slot.persons.push(e.person);
+        }
+        slot.note = slot.note || e.note;
+        extra[e.date] = slot;
+      }
+    });
+    cal.offDays = offDays;
+    cal.extraDays = Object.keys(extra).sort().map(function (date) { return extra[date]; });
+    cal.pendingDays = pendingDays;
+  }
+
+  /**
+   * 只换日历相关的显示：重建日历状态、换掉放假斜纹和上班列的背景条目、重算隐藏日期、重画（不整体 setData，不闪）。
+   * 不调用 setWindow，当前范围不变（R32）。
+   * @return {void}
+   */
+  function refreshCalendarDecor() {
+    if (!TL.timeline || !OB.data) {
+      return;
+    }
+    rebuildCalendarState();
+    const stale = TL.itemSet.getIds({ filter: function (item) {
+      const id = String(item.id);
+      return id.indexOf(BG_ID.OFF) === 0 || id.indexOf(BG_ID.EXTRA) === 0;
+    } });
+    TL.itemSet.remove(stale);
+    TL.itemSet.add(calendarBackgroundItems());
+    TL.timeline.setOptions({ hiddenDates: hiddenDatesFor(TL.timeline.getWindow()) });
+    TL.timeline.redraw();
+  }
+</script>

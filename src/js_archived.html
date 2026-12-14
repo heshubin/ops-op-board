@@ -1,0 +1,190 @@
+<!--
+  已归档需求的信息栏（第三轮 D24、R29、R30）：
+  - 管理员可以改完成日期（必填）、Tech Owner（可写组名；有排期明细时锁定）、Comment，保存走 apiSaveArchived，带旧值做冲突检测；
+  - 管理员有「重新打开」：弹窗选目标状态 1–5，把这条从 Closed OP 移回 OP List 的 Developing，按 Priority 排序；
+  - 其他角色看到「已归档的需求只有管理员能修改……」，不再显示「你对这条需求只有查看权限」。
+  用重新赋值同名函数的方式接在 js_drawer_save.html、js_admin_panels.html 之后，没归档的需求走原来的函数。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  const archivedBaseDrawerFields = drawerFields;
+  const archivedBaseDrawerFieldValue = drawerFieldValue;
+  const archivedBaseApplyFieldToItem = applyFieldToItem;
+  const archivedBaseSaveDrawer = saveDrawer;
+  const archivedBaseRenderDrawer = renderDrawer;
+
+  /**
+   * 字段区：已归档的需求是完成日期、Tech Owner、Comment 三个字段（只有管理员能改），其他需求走原来的。
+   * @param {Object} item 条目
+   * @return {HTMLElement} 字段区
+   */
+  drawerFields = function (item) {
+    if (!item.closed) {
+      return archivedBaseDrawerFields(item);
+    }
+    const K = UX.ARCHIVED_FIELD_KEYS;
+    const allowed = can(WR.ACTIONS.EDIT_ARCHIVED) && !!item.number;
+    const defs = [
+      { key: K.DONE_DATE, label: UXT.DONE_DATE, type: 'date', allowed: allowed, hint: '' },
+      { key: K.TECH_OWNER, label: OB.T.TECH, type: 'text', allowed: allowed && !item.hasDetails,
+        hint: item.hasDetails ? WT.TECH_LOCKED : WT.TECH_HINT },
+      { key: K.COMMENT, label: OB.T.COMMENT, type: 'comment', allowed: allowed, hint: '' }
+    ];
+    DR.defs = defs;
+    const box = el('div');
+    box.appendChild(el('div', 'notice', allowed ? UXT.ARCHIVED_HINT : UXT.ARCHIVED_READONLY));
+    defs.forEach(function (def) {
+      def.value = drawerFieldValue(item, def.key);
+      box.appendChild(fieldRow(def));
+      if (def.key === K.COMMENT) {
+        def.input.maxLength = WR.LIMITS.TEXT_LENGTH;
+      }
+    });
+    return box;
+  };
+
+  /**
+   * 字段当前值：完成日期、Comment 是归档需求特有的，其他走原来的。
+   * @param {Object} item 条目
+   * @param {string} key 字段 key
+   * @return {string} 值
+   */
+  drawerFieldValue = function (item, key) {
+    const K = UX.ARCHIVED_FIELD_KEYS;
+    if (key === K.DONE_DATE) {
+      return item.doneDate || '';
+    }
+    if (key === K.COMMENT) {
+      return item.comment || '';
+    }
+    return archivedBaseDrawerFieldValue(item, key);
+  };
+
+  /**
+   * 保存后的值写回本地条目。
+   * @param {Object} item 条目
+   * @param {string} key 字段 key
+   * @param {string} value 新值
+   * @return {void}
+   */
+  applyFieldToItem = function (item, key, value) {
+    const K = UX.ARCHIVED_FIELD_KEYS;
+    if (key === K.DONE_DATE) {
+      item.doneDate = value;
+    } else if (key === K.COMMENT) {
+      item.comment = value;
+    } else {
+      archivedBaseApplyFieldToItem(item, key, value);
+    }
+  };
+
+  /** 「保存」：已归档的需求走 apiSaveArchived，其他走原来的 */
+  saveDrawer = function () {
+    if (!DR.closed) {
+      archivedBaseSaveDrawer();
+      return;
+    }
+    saveArchivedDrawer();
+  };
+
+  /**
+   * 信息栏：原来的内容；已归档且是管理员时，在字段下面加「重新打开」按钮。
+   * @return {void}
+   */
+  renderDrawer = function () {
+    archivedBaseRenderDrawer();
+    const item = OB.itemsById[DR.id];
+    const body = document.querySelector('#drawer .drawer-body');
+    if (!item || !item.closed || !item.number || !body || !can(WR.ACTIONS.REOPEN_ARCHIVED)) {
+      return;
+    }
+    const button = el('button', 'btn btn-primary', UXT.REOPEN);
+    button.type = 'button';
+    button.onclick = function () { openReopenDialog(item); };
+    const bar = append(el('div', 'sched-bar'), [button]);
+    bar.dataset.section = 'reopen';
+    body.appendChild(bar);
+  };
+
+  /** 保存已归档需求改过的字段：完成日期必填（前端先提示，服务端也校验），冲突时按 rebase 处理（同 OP List 的信息栏） */
+  function saveArchivedDrawer() {
+    const item = OB.itemsById[DR.id];
+    if (!item || DR.busy || !drawerDirty()) {
+      return;
+    }
+    const defs = dirtyFieldDefs();
+    const done = defs.find(function (def) { return def.key === UX.ARCHIVED_FIELD_KEYS.DONE_DATE; });
+    if (done && !done.input.value) {
+      writeFailed({ code: OB.ui.ERROR_CODES.INVALID, message: UXT.DONE_REQUIRED });
+      return;
+    }
+    const number = DR.number;
+    const changes = defs.map(function (def) { return { fieldKey: def.key, oldValue: def.value || '', newValue: def.input.value }; });
+    setDrawerBusy(true);
+    beginQuietSave();
+    callServer('apiSaveArchived', item.number, changes, '').then(function (result) {
+      endQuietSave();
+      defs.forEach(function (def) {
+        const saved = (result.results || []).find(function (r) { return r.field === def.key; });
+        def.value = saved && !isNil(saved.value) ? String(saved.value) : def.input.value;
+        def.input.value = def.value;
+        def.remote = null;
+        def.rebased = false;
+        applyFieldToItem(item, def.key, def.value);
+        flashSaved(def.row, def);
+      });
+      refreshItemDerived(item);
+      renderActiveView();
+      showToast(UXT.ARCHIVED_SAVED);
+      refreshQuietly(true);
+    }).catch(function (err) {
+      endQuietSave();
+      if (err && err.code === OB.ui.ERROR_CODES.CONFLICT && DR.number === number) {
+        DR.rebase = true;
+      }
+      writeFailed(err);
+      flushPendingData();
+    }).then(function () {
+      setDrawerBusy(false);
+    });
+  }
+
+  /**
+   * 「重新打开」弹窗（R30）：选目标状态（1–5，默认 4.开发中），确定后移回 OP List 的 Developing。
+   * @param {Object} item 已归档的条目
+   * @return {void}
+   */
+  function openReopenDialog(item) {
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const status = optionSelect(WR.NEW_ITEM_STATUS_OPTIONS.map(function (s) { return [s, s]; }), UX.REOPEN_DEFAULT_STATUS);
+    const error = el('div', 'form-error');
+    const cancel = el('button', 'btn', OB.T.CONFIRM_CANCEL);
+    cancel.type = 'button';
+    cancel.onclick = closeFormModal;
+    const ok = el('button', 'btn btn-primary', UXT.REOPEN_OK);
+    ok.type = 'button';
+    ok.onclick = function () {
+      error.textContent = '';
+      ok.disabled = true;
+      callServer('apiReopenArchived', item.number, status.value, { status: item.status, doneDate: item.doneDate }).then(function () {
+        closeFormModal();
+        if (DR.number === item.number && DR.closed) {
+          closeDrawer();
+        }
+        showToast(UXT.REOPEN_DONE);
+        refreshQuietly(true);
+      }).catch(function (err) {
+        ok.disabled = false;
+        error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+      });
+    };
+    modal.mask.appendChild(append(el('div', 'form-box'), [el('h2', '', UXT.REOPEN_TITLE),
+      el('p', 'dlg-hint', opText(item) + ' ' + item.name), el('p', 'dlg-hint', UXT.REOPEN_HINT),
+      append(el('div', 'form-grid'), [labelled(UXT.REOPEN_STATUS, status)]), error, append(el('div', 'form-actions'), [cancel, ok])]));
+    status.focus();
+  }
+</script>

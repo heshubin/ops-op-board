@@ -1,0 +1,37 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "P2 只读看板：看板数据服务（周期、默认推算、§8.0 显示规则、Closed OP 灰色项、风险项和数据问题）、页面外壳、时间轴（按人 / 按需求两种分组、滚动、缩放、越界标记、隐藏周日周一、今天红色虚线、当前周高亮、筛选、记住视图）、状态看板（只读）、风险清单（含「缺人天或缺计划开始」）、例会视图和保存基线。对应 plan.md 任务 10–12、D1、D10、D11、D15、D16（表格侧读取）、D17、D18（显示）、D19、D22，Q3、Q4、Q5（泳道显示）、Q8、R23。依赖 FEAT-002 的 SheetModel 和测试副本状态。UI 要好用、好看。",
+  "status": "done",
+  "steps": [
+    "先读 FEAT-001、FEAT-002 的 findings。",
+    "任务 10：写 WorkCalendar.js（本周 = 周二起，周日周一算到下一个周二那周（R10）；周期周数读配置；默认工作日周二到周六；工作日计数和日期加减）、Schedule.js（§6.1 默认推算：Tech Owner 按 / 拆，人名按 R8 匹配；计划开始到有效 ETA（O 有值取 O，否则 N）；无计划开始按人天往前推 ceil(人天÷人数) 个工作日；每人天数 = 人天÷人数，按工作日平均分布；缺开始或结束按 Q3：只有发布日 → 只画旗标、不计负载；只有开始 + 人天 → 往后推算；只有开始无人天 → 只画点、不计负载；读排期明细页）、BoardData.js（§8.0 五条显示规则 + 管理员「显示全部」；Closed OP 按 R2 读成灰色项，排期明细只挂 R17 允许的行；风险项：确认逾期、开发逾期、没有 ETA、没有负责人、新需求未排优先级、明细超出发布日期、缺人天或缺计划开始（R23）、本周负载超 100%（FEAT-005 接数据）；数据问题（R9））、Permissions.js（角色解析 R7、R8）、WebApp.js 的 apiGetBoardData（先查访问者，无权限返回错误码）。Maintenance.js 加 debugBoardSummary。",
+    "任务 10-核对：运行 debugBoardSummary，把每条显示规则命中的编号和 R23 命中的编号，与用 MCP 读出的 OP List 数据手工核对，写进对照表 D17、D22、「缺人天或缺计划开始」行。",
+    "任务 11：写 index.html（CDN：https://unpkg.com/vis-timeline@7.7.3/standalone/umd/vis-timeline-graph2d.min.js、https://unpkg.com/vis-timeline@7.7.3/styles/vis-timeline-graph2d.min.css、https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js；用 <?!= include('css_main') ?> 等引入片段；WebApp.js 的 doGet 改为 HtmlService.createTemplateFromFile('index').evaluate()，加 include 函数，setTitle，addMetaTag viewport）、css_main.html、js_api.html（google.script.run Promise 封装，统一处理 {ok:false} 和冲突）、js_state.html（筛选、分组、范围存 localStorage，不存敏感数据）、js_timeline.html、js_main.html（启动、标签页 时间轴 / 状态看板 / 风险清单 / 例会、刷新按钮、5 分钟自动刷新）。",
+    "任务 11-时间轴细节（按 plan.md 任务 11 全部实现）：日期按本地 Date(y, m-1, d)；今天用服务端中国日期，showCurrentTime:false，自定义「今天」线：红色虚线、标签在线的底部、不遮挡条块；当前周（周二到周六）表头高亮；未来 4 周计划窗口浅色背景；hiddenDates 按可视范围逐周生成（不用 repeat），默认隐藏周日周一，「显示全部日期」开关展开；按人分组：每人一条泳道、每个需求一个 subgroup（stackSubgroups:true），需求名完整显示不截断，悬停高亮同一需求所有段，泳道按 Q5 显示不计入产能的人（周期或可视范围内有排期才显示）；按需求分组：嵌套分组，左侧标签显示 OP 号、完整需求名、Project Owner、Tech Owner，下挂每人子行；条块颜色 = 状态，1/2 虚线、3/4/5 实线、6/7/8 灰色，内容含 OP 号、需求名、Project Owner、投入天数或发布日期；确认截止菱形、发布日旗标；Adhoc 红色标签并排最前；默认范围上一周 + 本周 + 未来 3 周；拖动空白和 Shift+滚轮横向滚动；Ctrl+滚轮缩放；2 周 / 4 周 / 8 周 / 季度按钮；上一周 / 今天 / 下一周、选日期跳转；越界条块边缘显示「◀ 11/10 起」「12/31 ▶」，点击跳到完整范围；左侧标签列固定；筛选 Project Owner、Tech Owner、Function、业务需求或技术工作（Function = Tech）、Adhoc。页头写「中国时间，周二至周六对应美国周一至周五」、访问者姓名和角色。视觉参考 board.html。",
+    "任务 12：写 js_kanban.html（每个状态一列 1–9，含 7.已取消，本 FEAT 只读）、js_risk.html（风险清单各组 + 最后一组数据问题；「缺人天或缺计划开始」每条写缺哪项、负载按推算计入还是未计入）、js_meeting.html（自上次基线以来完成了什么、日期改动 旧值→新值/原因/谁改的、新增需求；未来 4 周按人）、Baseline.js（apiSaveBaseline 只有管理员，快照写例会基线页；差异计算用基线 + 变更日志）。",
+    "推送前跑静态检查；推送后 Playwright 打开 /dev（不是登录页），browser_console_messages 无报错；按 Q8 用管理员身份点一次「保存基线」。",
+    "截图并逐张 read_file 查看（存 screenshots/）：F3-timeline-by-person-01、F3-timeline-by-req-01、F3-zoom-2w-01、F3-zoom-8w-01、F3-zoom-quarter-01、F3-scroll-01、F3-scroll-edge-01、F3-show-all-dates-01、F3-filter-01、F3-kanban-01、F3-risk-01、F3-meeting-01。每张确认：今天红色虚线、标签在底部不遮挡、当前周表头高亮、需求名完整、Project Name / Project Owner / Tech Owner 都在、对齐整洁；不好看或不对就改代码再截。",
+    "建版本并 manage_deployment update 到 FEAT-001 的部署 ID，确认 /exec 能打开。证据写进对照表：D1、D10、D11、D15、D16（表格侧）、D17、D18（显示）、D19、D22、时间轴滚动 / 缩放 / 越界标记、不计入产能人员的泳道、缺人天或缺计划开始。plan.md 任务 10–12 勾选。findings 记下 api 列表和数据结构要点、初始基线日期。"
+  ],
+  "acceptance_criteria": [
+    "debugBoardSummary 的显示规则命中结果和手工核对一致，周期 = 2026-12-01 至 2026-12-26（若执行日已过 12/1 所在周，按 R10 当周计算并注明）",
+    "/dev 和 /exec 页面能打开，console 无报错，页头有中国时间说明和访问者姓名、角色",
+    "时间轴两种分组都可用；Shift+滚轮滚动、Ctrl+滚轮和 2 周 / 4 周 / 8 周 / 季度缩放、上一周 / 今天 / 下一周跳转可用；越界条块显示带日期的箭头标记并能跳转；默认隐藏周日周一，开关能展开",
+    "今天是红色虚线、标签在线的底部且不遮挡内容；当前周表头高亮；需求名完整显示；Project Name、Project Owner、Tech Owner 同时可见",
+    "1/2 状态虚线、3/4/5 实线、6/7/8 灰色；Adhoc 红色标签排最前",
+    "James、Aiden、William 只在有排期时显示泳道",
+    "状态看板有 1–9 共 9 列（含 7.已取消，主人 12/1 确认）；风险清单含「缺人天或缺计划开始」一组和数据问题一组；例会视图三块内容和按人的未来 4 周都在",
+    "保存基线后例会基线页行数 = OP List 需求数（不含无 Project Name 的行）",
+    "12 张截图都已 read_file 查看并在对照表写了看到什么",
+    "静态检查通过，文件不超过 800 行、函数不超过 120 行"
+  ],
+  "verification": [
+    "PowerShell 静态检查（context.json build_command 三条）全部通过",
+    "运行 debugBoardSummary，结果和 MCP 读出的 OP List 手工核对",
+    "Playwright 打开 /dev 和 /exec，browser_console_messages 无报错，按步骤截 12 张图并逐张 read_file 查看",
+    "google-sheets 读辅助表格例会基线页行数"
+  ],
+  "blocked_reason": null,
+  "findings": "详见 verification/FEAT-003-findings.md。部署「Ops Board 测试」= 版本 6；初始例会基线 2026-12-01，101 行。apiGetBoardData 返回 {visitor, today, cycle, showAll, generatedAt, items, lanes, risks, dataIssues, meeting, counts}；apiSaveBaseline 只有管理员，返回 {date, count, replaced, previousDate}。本步骤修了：今天标签被截、旗标压文字、2 周缩放看不到今天、本周底色画到标签列、/exec 首次绘制空白、1/2 状态虚线被 vis 样式改回实线。状态看板为 9 列（验收文字「8 列」待主人确认）。"
+}

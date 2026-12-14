@@ -1,0 +1,167 @@
+<!--
+  状态看板（§8.2）：每个状态一列（1–9，含 7.已取消），卡片按 Adhoc、Priority 排序；点卡片打开详情抽屉；
+  技术组和管理员可以用 SortableJS 拖卡片改状态。itemCard 也给时间轴下面的「待排期」清单用。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /**
+   * 需求卡片：Adhoc、OP 号（链接）、Priority、完整需求名、Project Owner、Tech Owner、日期、风险和缺项标签。
+   * @param {Object} item 看板条目
+   * @return {HTMLElement} 卡片
+   */
+  function itemCard(item) {
+    const T = OB.T;
+    const R = OB.ui.RISK_TEXT;
+    // 拖到新列保存中的卡片带「保存中」（UX3-6，js_local_item 的 LOCAL_SAVING）
+    const saving = typeof LOCAL_SAVING !== 'undefined' && LOCAL_SAVING[item.id];
+    const card = el('div', 'kcard' + (item.closed ? ' closed' : '') + (saving ? ' is-saving' : ''));
+    card.style.borderLeftColor = OB.ui.STATUS_COLORS[item.statusKind];
+    card.title = item.comment || '';
+    card.dataset.id = item.id;
+    card.onclick = function () { openDrawer(item.id); };
+    const head = el('div', 'm');
+    append(head, [item.isAdhoc ? el('span', 'pill adhoc', T.ADHOC) : null, ' ', opNode(item),
+      !isNil(item.priority) ? T.SEPARATOR + T.PRIORITY + ' ' + item.priority : '',
+      item.closed ? T.SEPARATOR + T.CLOSED_TAG : '']);
+    const people = el('div', 'm', T.OWNER + ' ' + (item.owner || T.NONE_TEXT) + T.SEPARATOR + T.TECH + ' ' +
+      (item.techOwner || T.UNASSIGNED));
+    const dates = el('div', 'd');
+    append(dates, [
+      el('span', '', T.CONFIRM_DUE + ' ' + fmtOrDash(item.confirmDue)),
+      el('span', '', T.PLAN_START + ' ' + fmtOrDash(item.planStart)),
+      el('span', '', T.ETA + ' ' + fmtOrDash(item.effectiveEta)),
+      item.closed && item.doneDate ? el('span', '', T.DONE + ' ' + fmtMd(item.doneDate)) : null,
+      el('span', '', T.MAN_DAYS + ' ' + (item.manDays || T.NONE_TEXT))
+    ]);
+    const tags = el('div', 'tags');
+    item.risks.forEach(function (key) {
+      if (key !== OB.ui.RISK_KEYS.MISSING_PLAN) {
+        tags.appendChild(el('span', 'pill risk', R[key].title));
+      }
+    });
+    if (item.risks.indexOf(OB.ui.RISK_KEYS.MISSING_PLAN) >= 0) {
+      item.missing.filter(function (m) { return m !== OB.ui.MISSING_FIELD.ETA; })
+        .forEach(function (m) { tags.appendChild(el('span', 'pill warn', R.MISSING[m])); });
+    }
+    append(card, [head, el('div', 't', item.name), people, dates, tags.childNodes.length ? tags : null,
+      saving ? el('span', 'saving-tag', WT.SAVING) : null]);
+    return card;
+  }
+
+  /**
+   * 渲染状态看板。没有状态或状态认不出的需求单独放一列「未填状态」（只在有这种需求时出现）。
+   * @return {void}
+   */
+  function renderKanban() {
+    const T = OB.T;
+    document.getElementById('kanban-hint').textContent = T.KANBAN_HINT;
+    const board = document.getElementById('kanban');
+    while (KANBAN_SORTABLES.length) {
+      KANBAN_SORTABLES.pop().destroy();
+    }
+    board.innerHTML = '';
+    const items = filteredItems();
+    const known = OB.ui.STATUS_COLUMNS.map(function (col) { return col.kind; });
+    const columns = OB.ui.STATUS_COLUMNS.slice();
+    const others = items.filter(function (item) { return known.indexOf(item.statusKind) < 0; });
+    if (others.length) {
+      columns.push({ kind: '', text: T.KANBAN_OTHER });
+    }
+    board.style.gridTemplateColumns = 'repeat(' + columns.length + ', minmax(150px, 1fr))';
+    columns.forEach(function (col) {
+      const list = col.kind ? items.filter(function (item) { return item.statusKind === col.kind; }) : others;
+      const column = el('div', 'kcol');
+      const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
+      head.style.borderBottomColor = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
+      head.firstChild.style.color = head.style.borderBottomColor;
+      column.appendChild(head);
+      const dropZone = el('div', 'klist');
+      dropZone.dataset.kind = col.kind;
+      list.forEach(function (item) { dropZone.appendChild(itemCard(item)); });
+      if (!list.length) {
+        dropZone.appendChild(el('div', 'empty', T.EMPTY));
+      }
+      column.appendChild(dropZone);
+      board.appendChild(column);
+      if (can(WR.ACTIONS.EDIT_STATUS) && col.kind) {
+        enableDrag(dropZone);
+      }
+    });
+  }
+
+  /** 状态看板的拖动实例，每次重画前销毁，避免重复绑定 */
+  const KANBAN_SORTABLES = [];
+
+  /**
+   * 让一列可以接收和拖出卡片（技术组和管理员）。放到另一列 = 改状态；已归档的和没有编号的不能拖。
+   * @param {HTMLElement} zone 列的卡片容器
+   * @return {void}
+   */
+  function enableDrag(zone) {
+    KANBAN_SORTABLES.push(Sortable.create(zone, {
+      group: 'kanban', sort: false, animation: 120, ghostClass: 'drag-ghost',
+      filter: '.empty', draggable: '.kcard',
+      onMove: function (evt) {
+        const item = OB.itemsById[evt.dragged.dataset.id];
+        return !!item && !item.closed && !!item.number;
+      },
+      onEnd: function (evt) { onCardDropped(evt); }
+    }));
+  }
+
+  /**
+   * 卡片放下：目标列和原来相同不处理；拖进 6/7 先确认再归档；拖进 9.Hold 移到 Waiting Pool；其他状态直接写。
+   * 成功后卡片留在新列，看板数据在后台更新；取消或失败时立即用手上的数据重画，卡片回到原来的列。
+   * @param {Object} evt Sortable 事件
+   * @return {void}
+   */
+  function onCardDropped(evt) {
+    const item = OB.itemsById[evt.item.dataset.id];
+    const toKind = evt.to.dataset.kind;
+    if (!item || evt.from === evt.to || !toKind) {
+      return;
+    }
+    const target = OB.ui.STATUS_COLUMNS.find(function (col) { return col.kind === toKind; });
+    // 不保存或保存失败时，用手上的数据立即重画，卡片马上回到原来的列，不用等后台重读（U6）
+    const putBack = function () { renderActiveView(); };
+    if (item.closed || !item.number || !target) {
+      showToast(WT.DRAG_NO_NUMBER, true);
+      putBack();
+      return;
+    }
+    const proceed = statusArchives(target.text) ?
+      confirmModal(WT.ARCHIVE_CONFIRM_PREFIX + target.text + WT.ARCHIVE_CONFIRM_SUFFIX) : Promise.resolve(true);
+    proceed.then(function (ok) {
+      if (!ok) {
+        putBack();
+        return null;
+      }
+      // 和时间轴拖动一样：先在本地改成新状态并重画，卡片按 Adhoc、Priority 落到新列的正确位置、列头计数跟着变，
+      // 卡片标「保存中」；保存期间不换后台数据（第 3 轮 R2-10、UX3-6）
+      const before = { status: item.status, statusKind: item.statusKind };
+      item.status = target.text;
+      item.statusKind = toKind;
+      LOCAL_SAVING[item.id] = true;
+      renderKanban();
+      beginQuietSave();
+      return saveField(item, WR.FIELD_KEYS.STATUS, before.status, target.text).then(function () {
+        delete LOCAL_SAVING[item.id];
+        endQuietSave();
+        renderKanban();
+        flushPendingData();
+      }, function (err) {
+        item.status = before.status;
+        item.statusKind = before.statusKind;
+        delete LOCAL_SAVING[item.id];
+        endQuietSave();
+        putBack();
+        flushPendingData();
+        throw err;
+      });
+    }).catch(function (err) {
+      // saveField 已提示失败原因，这里只记录，卡片已放回
+      console.warn('状态看板保存失败', err);
+    });
+  }
+</script>

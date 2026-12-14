@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  Ops × Tech 项目看板页面骨架（§8）：页头、标签页（时间轴 / 状态看板 / 风险清单 / 例会）、共用筛选条。
+  界面文字和常量来自服务端的启动 JSON（ConstantsUi.js），脚本按 js_api → js_state → 各视图 → js_main 的顺序引入。
+  @author William.He
+  @date 2026-12-01
+-->
+<html lang="zh-CN">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="https://unpkg.com/vis-timeline@7.7.3/styles/vis-timeline-graph2d.min.css">
+  <?!= include_('css_main') ?>
+  <?!= include_('css_dialogs') ?>
+  <?!= include_('css_admin') ?>
+  <?!= include_('css_ux3') ?>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="hdr-title"></h1>
+      <span class="env-badge" id="hdr-env"></span>
+    </div>
+    <div class="hdr-meta">
+      <span class="hdr-note" id="hdr-subtitle"></span>
+      <span class="hdr-chip" id="hdr-today"></span>
+      <span class="hdr-chip" id="hdr-cycle"></span>
+    </div>
+    <div class="hdr-right">
+      <span class="hdr-actions" id="hdr-actions"></span>
+      <button type="button" class="hdr-bell" id="hdr-bell" hidden></button>
+      <span class="visitor" id="hdr-visitor"></span>
+      <span class="updated js-updated" id="hdr-updated"></span>
+      <button type="button" class="btn btn-header js-refresh" id="btn-refresh"></button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <div class="filterbar" id="filterbar"></div>
+
+  <main>
+    <section class="view" id="view-timeline">
+      <div class="toolbar" id="tl-toolbar"></div>
+      <div class="legend legend-pop" id="tl-legend" hidden></div>
+      <div class="team-strip" id="tl-team"></div>
+      <div class="card tl-card">
+        <div class="tl-skeleton" id="tl-skeleton" hidden></div>
+        <div id="timeline"></div>
+        <div class="tl-empty" id="tl-empty" hidden></div>
+      </div>
+      <div class="card pending-card" id="tl-pending"></div>
+    </section>
+
+    <section class="view" id="view-kanban" hidden>
+      <div class="view-hint" id="kanban-hint"></div>
+      <div class="kanban" id="kanban"></div>
+    </section>
+
+    <section class="view" id="view-risk" hidden>
+      <div class="view-hint" id="risk-hint"></div>
+      <div class="risk-list" id="risk-list"></div>
+    </section>
+
+    <section class="view" id="view-meeting" hidden>
+      <div class="meeting-head card" id="meeting-head"></div>
+      <div class="meeting-grid" id="meeting-blocks"></div>
+      <div class="card" id="meeting-plan"></div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden></aside>
+  <aside class="bell-panel" id="bell-panel" hidden></aside>
+  <div class="modal-mask" id="form-modal" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="modal-mask" id="modal" hidden>
+    <div class="modal-box">
+      <p class="modal-text" id="modal-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="modal-cancel"></button>
+        <button type="button" class="btn btn-primary" id="modal-ok"></button>
+      </div>
+    </div>
+  </div>
+  <div class="loading-mask" id="loading" hidden>
+    <div class="spinner"></div>
+    <span id="loading-text"></span>
+  </div>
+
+  <script type="application/json" id="boot-json"><?!= bootJson ?></script>
+  <script src="https://unpkg.com/vis-timeline@7.7.3/standalone/umd/vis-timeline-graph2d.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <?!= include_('js_api') ?>
+  <?!= include_('js_state') ?>
+  <?!= include_('js_write') ?>
+  <?!= include_('js_schedule_edit') ?>
+  <?!= include_('js_dialogs') ?>
+  <?!= include_('js_drawer_save') ?>
+  <?!= include_('js_local_item') ?>
+  <?!= include_('js_add_form') ?>
+  <?!= include_('js_timeline_items') ?>
+  <?!= include_('js_timeline') ?>
+  <?!= include_('js_card') ?>
+  <?!= include_('js_kanban') ?>
+  <?!= include_('js_risk') ?>
+  <?!= include_('js_admin_calendar') ?>
+  <?!= include_('js_admin_viewfix') ?>
+  <?!= include_('js_admin_load') ?>
+  <?!= include_('js_week_grid') ?>
+  <?!= include_('js_header_mark') ?>
+  <?!= include_('js_admin_panels') ?>
+  <?!= include_('js_archived') ?>
+  <?!= include_('js_settings') ?>
+  <?!= include_('js_people_admin') ?>
+  <?!= include_('js_maximize') ?>
+  <?!= include_('js_help') ?>
+  <?!= include_('js_meeting') ?>
+  <?!= include_('js_quiet') ?>
+  <?!= include_('js_main') ?>
+</body>
+</html>

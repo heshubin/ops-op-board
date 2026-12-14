@@ -1,0 +1,70 @@
+{
+  "approved": true,
+  "findings": [
+    {
+      "id": "UX3-1",
+      "severity": "needs-change",
+      "confidence": "confirmed",
+      "title": "走查报告没按主人的答复改",
+      "detail": "decisions.md 记录主人已确认原生全屏正常（写「主人实测正常」）、接受偶尔 3.2 秒的打开（写「主人接受」）。走查报告第 1 节未达标第 2、4 项，第 3 节冷启动、原生全屏两行，第 11 节第 1 项仍列为未达标或待主人确认。",
+      "action": "按主人答复改写这几处，第 11 节只留真正没答复的事项。"
+    },
+    {
+      "id": "UX3-2",
+      "severity": "needs-change",
+      "confidence": "confirmed",
+      "title": "简报点名的截图在 v17 走查里缺两类",
+      "detail": "单击小卡片、业务角色视图没有 v17 截图，拖动冲突退回沿用 v16。TL-10 引的 v16/14 是悬停提示和卡片叠在一起的旧问题；同代码的 r3-impl/14 没被引用。业务角色在信息栏保存确认截止本轮改走 apiSaveDrawer，没有实测。测试副本已导入正式数据，无法再在副本上补测。",
+      "action": "TL-10 改引 r3-impl/14；WR-06 写明沿用 v16/27、28 且权限代码未改；把这些项和业务角色信息栏保存列进第 11 节，等主人在正式环境首次使用时确认。"
+    },
+    {
+      "id": "UX3-3",
+      "severity": "suggestion",
+      "confidence": "likely",
+      "title": "右边缘条块的文字被「▶」盖住",
+      "detail": "js_timeline.html updateEdges 用 width - (left ? EDGE_ARROW_PX : 0) 计算可用宽度，右边伸出时没扣箭头宽度。r3-impl/08、11、14 出现「Adh▶」「无 OI▶」「missin▶」；这段代码之后没再改，v17 截图里刚好没有右边伸出的条块。",
+      "action": "右边伸出时也扣掉箭头宽度再算 barTextFit，信息栏打开时补一张截图。"
+    },
+    {
+      "id": "UX3-4",
+      "severity": "suggestion",
+      "confidence": "confirmed",
+      "title": "页头按钮随状态文字跳动",
+      "detail": "「更新于 hh:mm」和「正在更新…」宽度不同，每次后台更新整排按钮横移约 9 px（截图 07 → 08，「新增需求」左边缘 771 → 762 px）。",
+      "action": "给状态文字固定最小宽度。"
+    },
+    {
+      "id": "UX3-5",
+      "severity": "suggestion",
+      "confidence": "confirmed",
+      "title": "本地预览条块显示半个字",
+      "detail": "截图 13c 里 Chris Li 两天宽的新条块只剩半个「无」加「保存中」，barTextFit 没算「保存中」标签的宽度；报告第 8 节描述为「无 OP … 保存中」，和截图不符。",
+      "action": "把「保存中」标签宽度计入 barTextFit，放不下时只留标签；更正报告描述。"
+    },
+    {
+      "id": "UX3-6",
+      "severity": "suggestion",
+      "confidence": "confirmed",
+      "title": "状态看板乐观放置的位置",
+      "detail": "r3-impl/16 里卡片拖进「4.开发中」后排在 Adhoc 前面，列头计数仍是 12，保存完成后才归位。",
+      "action": "本地放置时按 Adhoc、Priority 插到正确位置，并更新列头计数。"
+    },
+    {
+      "id": "UX3-7",
+      "severity": "suggestion",
+      "confidence": "confirmed",
+      "title": "截图 13 的描述不准",
+      "detail": "报告说截图 13 能看到「确认截止 ● 已改」，实际信息栏已滚过这一行，只看得到「排期明细 ● 已改」。",
+      "action": "补一张能看到字段标记的截图，或改正描述。"
+    },
+    {
+      "id": "UX3-8",
+      "severity": "suggestion",
+      "confidence": "confirmed",
+      "title": "冲突提示早于画面",
+      "detail": "条块退回时提示就说「已刷新」，表格里的新值要再过一两秒才出现（截图 18 仍是 12/2，18b 才是 12/3）。",
+      "action": "提示改成「此需求已被他人修改，正在读取最新数据…」，读完再显示红字。"
+    }
+  ],
+  "reviewDoc": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux\\ux-review.md"
+}

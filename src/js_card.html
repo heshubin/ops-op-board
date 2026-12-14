@@ -1,0 +1,189 @@
+<!--
+  单击条块弹出的小卡片（体验升级第 7 项）：名称、OP、Project Owner、Tech Owner、日期、这一段的人员和天数、
+  延期标签（U7）、风险标签，「打开详情」才打开信息栏。双击条块直接打开信息栏。
+  Esc 的顺序：确认框或表单开着时不处理 → 关小卡片 → 关信息栏 → 退出页面内最大化。
+  小卡片和信息栏打开时拿到键盘焦点，刚打开页面时第一下 Esc 也有效。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 当前打开的小卡片 */
+  const CARD = { node: null, itemId: '' };
+
+  /**
+   * 在点击位置旁边弹出小卡片，不超出窗口。
+   * @param {string} itemId 看板条目 id
+   * @param {?Object} seg 点到的段（标记没有段时为 null）
+   * @param {number} x 点击位置（clientX）
+   * @param {number} y 点击位置（clientY）
+   * @return {void}
+   */
+  function openItemCard(itemId, seg, x, y) {
+    const item = OB.itemsById[itemId];
+    closeItemCard();
+    if (!item) {
+      return;
+    }
+    const card = itemCardNode(item, seg);
+    document.body.appendChild(card);
+    CARD.node = card;
+    CARD.itemId = itemId;
+    // 卡片开着时隐藏 vis 的悬停提示（css_main 的 body.card-open），两者不叠在一起（R2-6）
+    document.body.classList.add('card-open');
+    placeItemCard(card, x, y);
+    focusPanel(card);
+  }
+
+  /**
+   * 卡片放在点击位置的右下方；右边或下边放不下时翻到左边或上边。
+   * @param {HTMLElement} card 卡片
+   * @param {number} x 点击位置
+   * @param {number} y 点击位置
+   * @return {void}
+   */
+  function placeItemCard(card, x, y) {
+    const view = OB.ui.VIEW;
+    const rect = card.getBoundingClientRect();
+    let left = x + view.CARD_OFFSET_PX;
+    let top = y + view.CARD_OFFSET_PX;
+    if (left + rect.width > window.innerWidth - view.CARD_EDGE_PX) {
+      left = Math.max(x - view.CARD_OFFSET_PX - rect.width, view.CARD_EDGE_PX);
+    }
+    if (top + rect.height > window.innerHeight - view.CARD_EDGE_PX) {
+      top = Math.max(y - view.CARD_OFFSET_PX - rect.height, view.CARD_EDGE_PX);
+    }
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
+  }
+
+  /** 关掉小卡片 */
+  function closeItemCard() {
+    if (CARD.node) {
+      CARD.node.remove();
+    }
+    CARD.node = null;
+    CARD.itemId = '';
+    document.body.classList.remove('card-open');
+  }
+
+  /**
+   * 卡片内容。
+   * @param {Object} item 条目
+   * @param {?Object} seg 点到的段
+   * @return {HTMLElement} 卡片
+   */
+  function itemCardNode(item, seg) {
+    const T = OB.T;
+    const head = append(el('div', 'card-row1'), [item.isAdhoc ? el('span', 'pill adhoc', T.ADHOC) : null, opNode(item),
+      statusPill(item), item.closed ? el('span', 'pill muted', T.CLOSED_TAG) : null]);
+    const grid = el('div', 'card-grid');
+    [[T.OWNER, item.owner || T.NONE_TEXT], [T.TECH, item.techOwner || T.UNASSIGNED], [T.CONFIRM_DUE, fmtOrDash(item.confirmDue)],
+      [T.PLAN_START, fmtOrDash(item.planStart)], [T.ETA, fmtOrDash(item.effectiveEta)]].forEach(function (pair) {
+      append(grid, [el('div', 'k', pair[0]), el('div', 'v', pair[1])]);
+    });
+    const card = append(el('div', 'item-card'), [head, el('div', 'card-name', item.name), grid]);
+    if (seg && seg.kind === OB.ui.SEGMENT_KIND.RANGE) {
+      const parts = [seg.laneLabel + ' ' + fmtMd(seg.start) + T.RANGE_DASH + fmtMd(seg.end), investText(seg.days)].filter(Boolean);
+      card.appendChild(el('div', 'card-seg', WT.SEGMENT + T.COLON + parts.join(T.SEPARATOR)));
+    }
+    const tags = el('div', 'card-tags');
+    (typeof delayPills === 'function' ? delayPills(item) : []).forEach(function (pill) { tags.appendChild(pill); });
+    (item.risks || []).forEach(function (key) {
+      const text = OB.ui.RISK_TEXT[key];
+      if (text) {
+        tags.appendChild(el('span', 'pill risk', text.title));
+      }
+    });
+    if (tags.childNodes.length) {
+      card.appendChild(tags);
+    }
+    card.appendChild(itemCardActions(item));
+    // 卡片里的点击不传到外面（外面的点击会关掉卡片）
+    card.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+    return card;
+  }
+
+  /** @param {Object} item 条目 @return {HTMLElement} 「打开详情」和关闭按钮 */
+  function itemCardActions(item) {
+    const open = el('button', 'btn btn-primary btn-small', WT.OPEN_DETAIL);
+    open.type = 'button';
+    open.onclick = function () {
+      closeItemCard();
+      openDrawer(item.id);
+    };
+    const close = el('button', 'btn btn-small', WT.DRAWER_CLOSE);
+    close.type = 'button';
+    close.onclick = closeItemCard;
+    return append(el('div', 'card-actions'), [open, close]);
+  }
+
+  /** 在卡片外面按下鼠标就关掉（包括开始拖另一个条块）；单击条块时随后的 click 会弹出新的卡片 */
+  document.addEventListener('mousedown', function (event) {
+    if (CARD.node && !CARD.node.contains(event.target)) {
+      closeItemCard();
+    }
+  });
+
+  /**
+   * 把键盘焦点移进小卡片或信息栏。vis 在按下鼠标时阻止了默认行为，刚打开页面时焦点进不了看板 frame，
+   * Esc 收不到；打开时主动 focus 一次（容器 tabindex=-1，不进 Tab 顺序）。
+   * @param {HTMLElement} node 小卡片或信息栏
+   * @return {void}
+   */
+  function focusPanel(node) {
+    if (!node) {
+      return;
+    }
+    node.setAttribute('tabindex', '-1');
+    window.focus();
+    node.focus({ preventScroll: true });
+  }
+
+  /** @return {boolean} 确认框或表单是否开着（开着时 Esc 不处理，交给它们自己的按钮） */
+  function dialogOpen() {
+    return !document.getElementById('modal').hidden || !document.getElementById('form-modal').hidden;
+  }
+
+  /**
+   * 关掉最上面的一层：小卡片 → 信息栏（有未保存改动时先确认）。
+   * @return {boolean} 有没有可关的一层（确认框开着也算，不往下处理）
+   */
+  function closeTopLayer() {
+    if (dialogOpen()) {
+      return true;
+    }
+    // 表头标记菜单、使用说明（第三轮 U10）在小卡片之前关
+    if (typeof closeFloatingPops === 'function' && closeFloatingPops()) {
+      return true;
+    }
+    if (CARD.node) {
+      closeItemCard();
+      return true;
+    }
+    if (!document.getElementById('drawer').hidden) {
+      requestCloseDrawer();
+      return true;
+    }
+    return false;
+  }
+
+  /** 上一次 Esc 关掉一层的时间（原生全屏时浏览器也会用这次 Esc 退出全屏，见 js_maximize） */
+  const ESC_STATE = { layerClosedAt: 0 };
+
+  /** Esc：按顺序关掉最上面的一层，都没有时退出最大化 */
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') {
+      return;
+    }
+    if (dialogOpen()) {
+      return;
+    }
+    if (closeTopLayer()) {
+      ESC_STATE.layerClosedAt = Date.now();
+      return;
+    }
+    if (document.body.classList.contains('tl-max') && typeof exitMaximize === 'function') {
+      exitMaximize();
+    }
+  });
+</script>

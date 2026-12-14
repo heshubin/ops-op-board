@@ -1,0 +1,319 @@
+<!--
+  管理员面板（§8.6、§3.2、D23）：页头「日历」「设置」按钮、右上角铃铛和提醒列表（只有管理员看得到）、
+  需求详情里的延期区和「修改延期」对话框。「设置」弹窗本身在 js_settings.html（第三轮 U8）。
+  用重新赋值同名函数的方式接到 js_write.html 的页头按钮和 js_dialogs.html 的详情抽屉上，不改原来的文件。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  const baseRenderHeaderActions = renderHeaderActions;
+  const baseRenderDrawer = renderDrawer;
+
+  /** 铃铛图标（静态 SVG，不含任何表格文字） */
+  const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>';
+
+  /** 铃铛面板外面点一下就收起，只绑一次 */
+  let bellOutsideBound = false;
+
+  /**
+   * 页头按钮：原来的新增 / 排序 / 批量，加上管理员的「日历」「设置」，再刷新铃铛。
+   * @return {void}
+   */
+  renderHeaderActions = function () {
+    baseRenderHeaderActions();
+    const box = document.getElementById('hdr-actions');
+    [[WR.ACTIONS.EDIT_CALENDAR, ADT.CAL_BUTTON, function () { openCalendarDialog(''); }],
+      [WR.ACTIONS.EDIT_CONFIG, ADT.SETTINGS_BUTTON, function () { openSettingsDialog(); }]].forEach(function (def) {
+      if (!can(def[0])) {
+        return;
+      }
+      const button = el('button', 'btn btn-header', def[1]);
+      button.type = 'button';
+      button.onclick = def[2];
+      box.appendChild(button);
+    });
+    renderBell();
+  };
+
+  /** 铃铛和未处理数量。只有管理员有提醒数据，其他人整个隐藏 */
+  function renderBell() {
+    const bell = document.getElementById('hdr-bell');
+    const panel = document.getElementById('bell-panel');
+    const reminders = OB.data && OB.data.reminders;
+    if (!OB.visitor.isAdmin || !reminders) {
+      bell.hidden = true;
+      panel.hidden = true;
+      return;
+    }
+    bell.hidden = false;
+    bell.innerHTML = BELL_SVG;
+    bell.title = ADT.BELL_TITLE;
+    if (reminders.open > 0) {
+      bell.appendChild(el('span', 'badge', String(reminders.open)));
+    }
+    bell.onclick = function (event) {
+      event.stopPropagation();
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) {
+        renderBellPanel();
+      }
+    };
+    if (!bellOutsideBound) {
+      bellOutsideBound = true;
+      document.addEventListener('click', function (event) {
+        if (!panel.contains(event.target)) {
+          panel.hidden = true;
+        }
+      });
+    }
+    if (!panel.hidden) {
+      renderBellPanel();
+    }
+  }
+
+  /** 提醒面板：未处理的在前，已处理的最近几条在后 */
+  function renderBellPanel() {
+    const panel = document.getElementById('bell-panel');
+    panel.innerHTML = '';
+    const items = OB.data.reminders.items;
+    const open = items.filter(function (r) { return r.status !== AD.REMINDER_STATUS.DONE; });
+    const done = items.filter(function (r) { return r.status === AD.REMINDER_STATUS.DONE; });
+    const close = el('button', 'btn btn-small', ADT.CLOSE);
+    close.type = 'button';
+    close.onclick = function () { panel.hidden = true; };
+    panel.appendChild(append(el('h3'), [el('span', '', ADT.BELL_TITLE + OB.T.PAREN_L + open.length + OB.T.PAREN_R), close]));
+    if (!open.length) {
+      panel.appendChild(el('div', 'hint', ADT.BELL_EMPTY));
+    }
+    open.forEach(function (reminder) { panel.appendChild(reminderNode(reminder)); });
+    if (done.length) {
+      panel.appendChild(el('h4', '', ADT.BELL_RESOLVED_TITLE));
+      done.forEach(function (reminder) { panel.appendChild(reminderNode(reminder)); });
+    }
+  }
+
+  /**
+   * 一条提醒：类型、时间、内容，和可以直接做的操作（查看、Waiting Pool 的一键移回、标记已处理）。
+   * @param {Object} reminder 提醒
+   * @return {HTMLElement} 卡片
+   */
+  function reminderNode(reminder) {
+    const done = reminder.status === AD.REMINDER_STATUS.DONE;
+    const isPool = reminder.type === AD.REMINDER_TYPES.POOL_IN_CYCLE;
+    const node = el('div', 'rem' + (isPool ? ' pool' : '') + (done ? ' done' : ''));
+    append(node, [append(el('div'), [el('span', 'rtype', reminder.type), el('span', 'rtime', reminder.time)]),
+      el('div', 'rbody', reminder.content)]);
+    if (done) {
+      node.appendChild(el('div', 'rtime', ADT.BELL_RESOLVED_BY + reminder.by + OB.T.SEPARATOR + reminder.handledAt));
+      return node;
+    }
+    const actions = el('div', 'ract');
+    actions.appendChild(bellButton(ADT.BELL_VIEW, function () { viewReminderItem(reminder); }));
+    if (isPool) {
+      actions.appendChild(bellButton(ADT.BELL_MOVE_BACK, function () { moveBackFromReminder(reminder); }, true));
+    }
+    actions.appendChild(bellButton(ADT.BELL_RESOLVE, function () { resolveReminder(reminder, ADT.BELL_DONE); }));
+    node.appendChild(actions);
+    return node;
+  }
+
+  /**
+   * 面板里的小按钮。
+   * @param {string} text 文字
+   * @param {function(): void} onClick 点击
+   * @param {boolean=} primary 是否主按钮
+   * @return {HTMLElement} 按钮
+   */
+  function bellButton(text, onClick, primary) {
+    const button = el('button', 'btn btn-small' + (primary ? ' btn-primary' : ''), text);
+    button.type = 'button';
+    button.onclick = onClick;
+    return button;
+  }
+
+  /** 查看提醒对应的需求：在看板数据里找到就打开详情抽屉 */
+  function viewReminderItem(reminder) {
+    const item = OB.data.items.find(function (it) { return it.number === reminder.number && !it.closed; });
+    if (!item) {
+      showToast(ADT.BELL_NOT_FOUND, true);
+      return;
+    }
+    document.getElementById('bell-panel').hidden = true;
+    openDrawer(item.id);
+  }
+
+  /**
+   * 标记已处理，然后重新读看板（铃铛数量跟着减少）。
+   * @param {Object} reminder 提醒
+   * @param {string} message 成功提示
+   * @return {Promise<void>} 完成
+   */
+  function resolveReminder(reminder, message) {
+    return callServer('apiResolveReminder', reminder.signature).then(function (data) {
+      OB.data.reminders = data;
+      showToast(message);
+      return reloadBoard(true);
+    }).catch(writeFailed);
+  }
+
+  /** Waiting Pool 提醒的「移回 Developing」（D20）：确认 → 移回并排序 → 标记已处理 */
+  function moveBackFromReminder(reminder) {
+    confirmModal(ADT.BELL_MOVE_CONFIRM).then(function (ok) {
+      if (!ok) {
+        return null;
+      }
+      return callServer('apiMoveBack', reminder.number).then(function () {
+        return resolveReminder(reminder, ADT.BELL_MOVED);
+      });
+    }).catch(writeFailed);
+  }
+
+  /**
+   * 详情抽屉：在「排期明细」前面加上延期区。有延期信息的人人可见，管理员还能修改。
+   * @return {void}
+   */
+  renderDrawer = function () {
+    baseRenderDrawer();
+    insertDelaySection(OB.itemsById[DR.id]);
+  };
+
+  /**
+   * 后台数据更新后修补信息栏时，延期区也换成最新的（只换这一块，不整体重画，第 8 项）。
+   * @return {void}
+   */
+  const basePatchDrawer = patchDrawer;
+  patchDrawer = function () {
+    basePatchDrawer();
+    if (!DR.id || DR.busy) {
+      return;
+    }
+    document.querySelectorAll('#drawer [data-section="delay"]').forEach(function (node) { node.remove(); });
+    insertDelaySection(OB.itemsById[DR.id]);
+  };
+
+  /**
+   * 在信息栏「排期明细」标题前插入延期区，节点带 data-section="delay"，便于 patchDrawer 替换。
+   * @param {Object} item 条目
+   * @return {void}
+   */
+  function insertDelaySection(item) {
+    const body = document.querySelector('#drawer .drawer-body');
+    if (!item || !body || item.closed || !item.number) {
+      return;
+    }
+    const section = delaySection(item);
+    const anchor = Array.prototype.find.call(body.querySelectorAll('h3'), function (h) { return h.textContent === WT.SCHEDULE_TITLE; });
+    section.forEach(function (node) {
+      node.dataset.section = 'delay';
+      body.insertBefore(node, anchor || null);
+    });
+  }
+
+  /**
+   * 延期区的内容：确认逾期、开发逾期、已自动顺延、人工调整的归属和原因；管理员有「修改延期」按钮。
+   * @param {Object} item 条目
+   * @return {Array<HTMLElement>} 标题和内容，没有可显示的内容时为空
+   */
+  function delaySection(item) {
+    const d = item.delay;
+    const isAdmin = can(WR.ACTIONS.EDIT_DELAY);
+    if (!d && !isAdmin) {
+      return [];
+    }
+    const box = el('div', 'delay-box');
+    if (d) {
+      if (d.confirmOverdue > 0) {
+        box.appendChild(el('div', 'line late', ADT.DELAY_CONFIRM_OVERDUE + ' ' + d.confirmOverdue + ADT.DELAY_WORKDAYS));
+      }
+      if (d.devOverdue > 0) {
+        box.appendChild(el('div', 'line late', ADT.DELAY_DEV_OVERDUE + ' ' + d.devOverdue + ADT.DELAY_WORKDAYS));
+      }
+      if (d.applied > 0) {
+        box.appendChild(el('div', 'line', ADT.DELAY_APPLIED + ' ' + d.applied + ADT.DELAY_WORKDAYS));
+      }
+      if (d.manual) {
+        box.appendChild(el('div', 'line', ADT.DELAY_MANUAL + OB.T.COLON + manualDelayText(d)));
+      }
+    }
+    if (!box.childNodes.length) {
+      box.appendChild(el('div', 'line muted', OB.T.EMPTY));
+    }
+    if (isAdmin) {
+      const edit = el('button', 'btn btn-primary btn-small', ADT.DELAY_EDIT);
+      edit.type = 'button';
+      edit.onclick = function () { openDelayDialog(item); };
+      box.appendChild(append(el('div', 'sched-bar'), [edit]));
+    }
+    return [el('h3', '', ADT.DELAY_TITLE), box];
+  }
+
+  /**
+   * 修改延期对话框（管理员）：归属、顺延天数（留空 = 自动，0 = 取消）、原因（必填）。保存后 ETA 按差额重算。
+   * @param {Object} item 条目
+   */
+  function openDelayDialog(item) {
+    // 弹层已开着时不重复打开（U8）
+    const modal = openFormModal();
+    if (!modal) {
+      return;
+    }
+    const mask = modal.mask;
+    const d = item.delay || {};
+    const attribution = el('select');
+    AD.DELAY_ATTRIBUTIONS.forEach(function (name) { attribution.appendChild(new Option(name, name)); });
+    attribution.value = d.attribution || AD.DELAY_ATTRIBUTIONS[0];
+    const days = el('input');
+    days.type = 'number';
+    days.min = '0';
+    days.max = String(AD.DELAY_MAX_DAYS);
+    days.step = '1';
+    days.placeholder = ADT.DELAY_AUTO;
+    days.value = isNil(d.overrideDays) ? '' : String(d.overrideDays);
+    const reason = el('textarea');
+    reason.maxLength = WR.LIMITS.REASON_LENGTH;
+    const error = el('div', 'form-error');
+    const cancel = el('button', 'btn', OB.T.CONFIRM_CANCEL);
+    cancel.type = 'button';
+    cancel.onclick = closeFormModal;
+    const save = el('button', 'btn btn-primary', ADT.DELAY_SAVE);
+    save.type = 'button';
+    save.onclick = function () { submitDelay(item, attribution.value, days.value, reason.value, error, save, mask); };
+    const info = [ADT.DELAY_CONFIRM_OVERDUE + ' ' + (d.confirmOverdue || 0) + ADT.DELAY_WORKDAYS,
+      ADT.DELAY_APPLIED + ' ' + (d.applied || 0) + ADT.DELAY_WORKDAYS].join(OB.T.SEPARATOR);
+    const grid = el('div', 'form-grid');
+    append(grid, [labelled(ADT.DELAY_ATTR, attribution), labelled(ADT.DELAY_DAYS, days), el('div', 'full field-note', ADT.DELAY_DAYS_HINT),
+      labelled(ADT.DELAY_REASON, reason, 'full')]);
+    mask.appendChild(append(el('div', 'form-box'), [el('h2', '', ADT.DELAY_EDIT), el('p', 'dlg-hint', opText(item) + ' ' + item.name),
+      el('p', 'dlg-hint', info), grid, error, append(el('div', 'form-actions'), [cancel, save])]));
+    reason.focus();
+  }
+
+  /**
+   * 提交延期修改：原因必填（前端先提示，服务端也校验）。
+   * @param {Object} item 条目
+   * @param {string} attribution 归属
+   * @param {string} days 顺延天数文字，留空 = 自动
+   * @param {string} reason 原因
+   * @param {HTMLElement} error 错误提示位置
+   * @param {HTMLButtonElement} button 保存按钮
+   * @param {HTMLElement} mask 弹层
+   */
+  function submitDelay(item, attribution, days, reason, error, button, mask) {
+    error.textContent = '';
+    if (!reason.trim()) {
+      error.textContent = ADT.DELAY_REASON_REQUIRED;
+      return;
+    }
+    button.disabled = true;
+    callServer('apiSaveDelay', item.number, attribution, days, reason).then(function () {
+      closeFormModal();
+      showToast(ADT.DELAY_SAVED);
+      return reloadBoard(true);
+    }).catch(function (err) {
+      button.disabled = false;
+      error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+    });
+  }
+
+  // 汇总邮件设置面板已并入「设置」弹窗（js_settings.html，第三轮 U8）：点击立即弹出，先显示缓存，后台再刷新
+</script>

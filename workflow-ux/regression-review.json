@@ -1,0 +1,16 @@
+{
+  "approved": false,
+  "findings": [
+    {
+      "id": "B5",
+      "severity": "blocker",
+      "file": "src/js_add_form.html",
+      "lines": "150-156, 170-173",
+      "title": "新增表单加了「进 Developing 必须选 Function」的硬拦截，主人没有要求也没有同意",
+      "evidence": "addFormProblem: toDeveloping && !form.func 返回 ADD_FUNCTION_NEEDED（ConstantsUiWrite.js 第 69 行），submitAddForm 因此不提交。主人只要求 Function 有下拉；设计 §8.5 和 workflow/plan.md 第 15 项里 Function 不是必填，decisions.md 没有这条规则，服务端 normalizeNewItem_ 也不要求。",
+      "consequence": "有 Priority 但 Function 未定的需求，v16 能直接加进 Developing，v17 被拦住。用户只能随便选一个 Function（写进错误数据）或改放新增区，现有新增功能退化。",
+      "fix": "去掉这条拦截，addFormProblem 只查名称必填（想提醒可以放一行不挡提交的说明）；或者先用 warning 问主人，同意后写进 decisions.md 再保留。"
+    }
+  ],
+  "reviewDoc": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux\\regression-review.md"
+}

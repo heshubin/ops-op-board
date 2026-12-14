@@ -1,0 +1,87 @@
+<!--
+  审查 R1 的显示修复（接在 js_admin_calendar.html 之后，用重新赋值同名函数的方式，不改已部署的其他脚本）：
+  - 旗标、点这类标记的开始早于可视范围时，文字被左侧标签列裁掉，改为右移到可视范围左边缘；
+  - 日历例外（放假、调休、加班、请假、待定）的文字不再画进泳道背景（会压住条块），改写在图例后面。
+  @author William.He
+  @date 2026-12-01
+-->
+<style>
+  /* 背景里的文字（放假、上班、负载百分比）会压住条块文字，不画在泳道里：
+     负载百分比在泳道头的小格里，日历例外写在图例后面，悬停背景仍有提示 */
+  .vis-item.vis-background .bg-label { display: none !important; }
+  .legend .cal-legend { display: inline-flex; align-items: center; gap: 4px; }
+</style>
+<script>
+  const baseOnTimelineChanged = onTimelineChanged;
+  const baseRenderLegend = renderLegend;
+
+  /** 点状标记文字距可视范围左边缘的间隙（像素） */
+  const POINT_LABEL_GAP_PX = 6;
+
+  /**
+   * 条块、旗标、点的开始早于可视范围、文字又比条块长时，文字会被左侧标签列裁掉（只剩半个字）。
+   * 把文字右移到可视范围左边缘。先统一读位置再统一写。
+   * @return {void}
+   */
+  function pinPointLabels() {
+    const center = document.querySelector('#timeline .vis-panel.vis-center');
+    if (!center) {
+      return;
+    }
+    const panelLeft = center.getBoundingClientRect().left;
+    const plans = Array.prototype.map.call(document.querySelectorAll('#timeline .vis-item .it'), function (node) {
+      const shifted = Number(node.dataset.shift || 0);
+      return { node: node, natural: node.getBoundingClientRect().left - shifted };
+    });
+    plans.forEach(function (plan) {
+      const shift = Math.max(panelLeft + POINT_LABEL_GAP_PX - plan.natural, 0);
+      plan.node.dataset.shift = String(shift);
+      plan.node.style.transform = shift ? 'translateX(' + shift + 'px)' : '';
+      // 条块里的文字现在裁剪在条块以内（第 10 项）：右移多少就让可用宽度少多少，省略号仍落在条块右端以内
+      if (plan.node.closest('.vis-range')) {
+        plan.node.style.maxWidth = shift ? 'calc(100% - ' + shift + 'px)' : '';
+      }
+    });
+    hideEndedBeforeWindow();
+  }
+
+  /**
+   * 整段已经在可视范围左边的条块，文字伸出条块后会露出半截（例如红色逾期标签只剩一个「日」字），
+   * 这种条块的文字隐藏。
+   * @return {void}
+   */
+  function hideEndedBeforeWindow() {
+    const winStart = TL.timeline.getWindow().start;
+    document.querySelectorAll('#timeline .it[data-vid]').forEach(function (node) {
+      const info = TL.edgeInfo[node.dataset.vid];
+      node.style.visibility = info && info.end <= winStart ? 'hidden' : '';
+    });
+  }
+
+  /** 每次重画后，在基础处理（越界标记等）之后固定点状标记的文字位置 */
+  onTimelineChanged = function () {
+    baseOnTimelineChanged();
+    pinPointLabels();
+    // 文字右移后再定位一次右侧越界箭头，箭头始终贴在条块可见部分的右端以内
+    updateEdges();
+  };
+
+  /**
+   * 图例后面加日历例外（类型 → 日期和人员）。
+   * @return {void}
+   */
+  renderLegend = function () {
+    baseRenderLegend();
+    const box = document.getElementById('tl-legend');
+    const entries = ((OB.data && OB.data.calendar && OB.data.calendar.entries) || []).slice()
+      .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    const byType = {};
+    entries.forEach(function (entry) {
+      byType[entry.type] = (byType[entry.type] || []).concat(fmtMd(entry.date) + (entry.person ? ' ' + entry.person : ''));
+    });
+    AD.CALENDAR_TYPE_LIST.filter(function (type) { return byType[type]; }).forEach(function (type) {
+      box.appendChild(append(el('span', 'cal-legend'), [el('span', 'tag ' + CAL_TAG_CLASS[type], type),
+        ' ' + byType[type].join(OB.T.LIST_JOINER)]));
+    });
+  };
+</script>

@@ -1,0 +1,228 @@
+<!--
+  每周分隔线（第三轮 U9，主人选 A：只改显示）：时间轴的日期表头和格线按周一到周日划分，
+  每周起点画一条较深的竖线（贯穿上下表头和泳道），上方表头每周底色交替；本周的粉色高亮保留在上面。
+  周一默认隐藏时，线画在周二前面（隐藏段是周日 0 点到周二 0 点）。产能、负载、周卡片的统计口径不变（R10，周二到周六）。
+  显示出来的周日表头加「→」小标记，悬停提示「周日的加班 / 调休计入下一周」（A1；周一不标，UX4-5 主人选 a），由 js_header_mark 的 minorLabel 调 weekNextMarker。
+  用重新赋值 onTimelineChanged 的方式接在 js_admin_viewfix.html 之后。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  /** 第三轮的界面常量和文字（第三轮新增的片段都用它；这个文件是其中最先引入的） */
+  const UX = OB.ui.UX3;
+  const UXT = UX.TEXT;
+
+  const weekGridBaseOnTimelineChanged = onTimelineChanged;
+
+  /** 日期标签的三种写法（UX4-6）：完整「三 16 假」、省掉星期「16 假」、只画圆点；js_header_mark 的 minorLabel 按它生成 */
+  const AXIS_LABEL_MODE = { FULL: 'full', COMPACT: 'compact', DOT: 'dot' };
+
+  /** 复用的节点：竖线、底色块、底色块的容器；每天表头格子的宽度；正在写的标签用哪种写法 */
+  const WEEK_GRID = { lines: [], bands: [], bandBox: null, dayPx: Infinity, labelMode: AXIS_LABEL_MODE.FULL };
+
+  /**
+   * 每次重画后：先做原来的（越界标记、本周表头底色、高度），再画每周分隔线。
+   * @return {void}
+   */
+  onTimelineChanged = function () {
+    weekGridBaseOnTimelineChanged();
+    drawWeekGrid();
+    restoreAxisLabelMarkup();
+  };
+
+  /** 表头标签位置里取横坐标：vis 用 transform: translate(Xpx, Ypx) 摆放每个日期标签 */
+  const AXIS_LABEL_X = /translate\(\s*(-?[\d.]+)px/;
+
+  /**
+   * 横坐标往右挪 1 像素再换回日期并取整到当天：
+   * 标签正好落在隐藏段（周日 0 点到周二 0 点）的接缝上时，原位置换回来是隐藏段的开头（周日），挪一点才是标签自己的那天；
+   * 也避开了浮点误差落到前一天 23:59。
+   */
+  const AXIS_PROBE_PX = 1;
+
+  /**
+   * vis 7.7.3 用默认的 xss 过滤写日期表头，span 的 class、title 都被去掉（「→」没有悬停提示，日历标记没有样式）。
+   * 每次重画后按标签的位置算出日期，用我们自己的 minorLabel 重新写一遍（内容里的备注都已转义）。
+   * @return {void}
+   */
+  function restoreAxisLabelMarkup() {
+    const step = TL.timeline && TL.timeline.timeAxis && TL.timeline.timeAxis.step;
+    const util = TL.timeline && TL.timeline.body && TL.timeline.body.util;
+    if (!step || !util || (step.scale !== TL_SCALE.DAY && step.scale !== TL_SCALE.WEEKDAY)) {
+      return;
+    }
+    const labels = [];
+    document.querySelectorAll('#timeline .vis-time-axis .vis-text.vis-minor').forEach(function (label) {
+      // 没有 transform 的是 vis 用来量字宽的节点，跳过
+      const match = AXIS_LABEL_X.exec(label.style.transform || '');
+      if (match) {
+        labels.push({ node: label, x: parseFloat(match[1]) });
+      }
+    });
+    WEEK_GRID.dayPx = axisDayWidth(labels);
+    labels.forEach(function (label) {
+      const near = new Date(util.toTime(label.x + AXIS_PROBE_PX).valueOf());
+      const day = new Date(near.getFullYear(), near.getMonth(), near.getDate());
+      writeAxisLabel(label.node, day, step.scale);
+    });
+  }
+
+  /**
+   * 写一个日期标签（UX4-6）：先按完整写法「三 16 假」；带状态字而且会挤到下一天的文字时，改成省掉星期的「16 假」；
+   * 还放不下就只画颜色圆点（悬停仍能看到类型和备注）。没有状态字的标签不量、不改。
+   * @param {HTMLElement} node 标签节点
+   * @param {Date} day 这一天
+   * @param {string} scale 刻度
+   * @return {void}
+   */
+  function writeAxisLabel(node, day, scale) {
+    const value = { valueOf: function () { return day.valueOf(); } };
+    const modes = [AXIS_LABEL_MODE.FULL, AXIS_LABEL_MODE.COMPACT, AXIS_LABEL_MODE.DOT];
+    for (let i = 0; i < modes.length; i++) {
+      WEEK_GRID.labelMode = modes[i];
+      node.innerHTML = minorLabel(value, scale);
+      if (!node.querySelector('.cal-tag') || !axisLabelOverflows(node)) {
+        break;
+      }
+    }
+    WEEK_GRID.labelMode = AXIS_LABEL_MODE.FULL;
+  }
+
+  /**
+   * 标签文字的右端离下一天的文字是否不到 CAL_TAG_MIN_GAP_PX：下一天的文字从「格宽 + 左内边距」开始。
+   * @param {HTMLElement} node 标签节点
+   * @return {boolean} 挤到了为 true
+   */
+  function axisLabelOverflows(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const contentRight = range.getBoundingClientRect().right - node.getBoundingClientRect().left;
+    const padLeft = parseFloat(getComputedStyle(node).paddingLeft) || 0;
+    return contentRight > WEEK_GRID.dayPx + padLeft - UX.CAL_TAG_MIN_GAP_PX;
+  }
+
+  /**
+   * 每天表头格子的宽度：相邻两个标签横坐标之差里最小的正数（隐藏日已被 vis 折叠，显示出来的每天一样宽）。
+   * 上下两条时间轴的标签混在一起，差不到 1 像素（AXIS_PROBE_PX）的当作同一位置跳过。
+   * @param {Array<{x: number}>} labels 标签和横坐标
+   * @return {number} 宽度（像素），算不出来时为 Infinity（按放得下处理）
+   */
+  function axisDayWidth(labels) {
+    const xs = labels.map(function (label) { return label.x; }).sort(function (a, b) { return a - b; });
+    let width = Infinity;
+    for (let i = 1; i < xs.length; i++) {
+      const gap = xs[i] - xs[i - 1];
+      if (gap > AXIS_PROBE_PX && gap < width) {
+        width = gap;
+      }
+    }
+    return width;
+  }
+
+  /** 画每周起点的竖线和表头交替底色。位置用 vis 自己的换算（会考虑隐藏的日期），节点复用 */
+  function drawWeekGrid() {
+    const util = TL.timeline && TL.timeline.body && TL.timeline.body.util;
+    const vertical = document.querySelector('#timeline .vis-panel.vis-background.vis-vertical');
+    const top = document.querySelector('#timeline .vis-panel.vis-top');
+    if (!util || !vertical || !top) {
+      return;
+    }
+    const width = top.clientWidth;
+    const marks = weekStartsAround().map(function (week) { return { x: util.toScreen(week.day), alt: week.alt }; });
+    let used = 0;
+    marks.forEach(function (mark) {
+      if (mark.x < 0 || mark.x > width) {
+        return;
+      }
+      const line = reuseGridNode(WEEK_GRID.lines, used++, vertical, 'wk-line');
+      line.style.left = mark.x + CSS_PX;
+    });
+    hideGridNodes(WEEK_GRID.lines, used);
+    if (!WEEK_GRID.bandBox || WEEK_GRID.bandBox.parentNode !== top) {
+      WEEK_GRID.bandBox = el('div', 'wk-bands');
+      WEEK_GRID.bands = [];
+      // 放在最前面：本周的粉色底色（cur-week-band）画在它上面
+      top.insertBefore(WEEK_GRID.bandBox, top.firstChild);
+    }
+    let bandUsed = 0;
+    for (let i = 0; i + 1 < marks.length; i++) {
+      const left = Math.max(marks[i].x, 0);
+      const right = Math.min(marks[i + 1].x, width);
+      if (right <= left) {
+        continue;
+      }
+      const band = reuseGridNode(WEEK_GRID.bands, bandUsed++, WEEK_GRID.bandBox, 'wk-band');
+      band.classList.toggle('alt', marks[i].alt);
+      band.style.left = left + CSS_PX;
+      band.style.width = (right - left) + CSS_PX;
+    }
+    hideGridNodes(WEEK_GRID.bands, bandUsed);
+  }
+
+  /**
+   * 可视范围前后各多算一周的每个「表头周」起点：周一显示时是周一，隐藏时是周二。
+   * @return {Array<{day: Date, alt: boolean}>} 起点和底色奇偶
+   */
+  function weekStartsAround() {
+    const view = OB.ui.VIEW;
+    const win = TL.timeline.getWindow();
+    const buffer = UX.WEEK_GRID_BUFFER_WEEKS * view.DAYS_PER_WEEK;
+    const first = addDays(win.start, -buffer);
+    const end = addDays(win.end, buffer);
+    const list = [];
+    let monday = addDays(first, -((first.getDay() - UX.WEEK_LINE_WEEKDAY + view.DAYS_PER_WEEK) % view.DAYS_PER_WEEK));
+    for (; monday <= end; monday = addDays(monday, view.DAYS_PER_WEEK)) {
+      const shown = VS.showAllDates || !!CAL.extra[dateToIso(monday)];
+      list.push({ day: shown ? monday : addDays(monday, 1), alt: weekIndexOf(monday) % UX.WEEK_PARITY === 1 });
+    }
+    return list;
+  }
+
+  /** @param {Date} monday 周一 @return {number} 从 1970 年起的第几周（底色奇偶用，按日历日期算，不受时区影响） */
+  function weekIndexOf(monday) {
+    const view = OB.ui.VIEW;
+    const days = Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()) / view.MS_PER_DAY;
+    return Math.floor(days / view.DAYS_PER_WEEK);
+  }
+
+  /**
+   * 取第 index 个复用节点，没有就新建并放进 parent。
+   * @param {Array<HTMLElement>} pool 节点池
+   * @param {number} index 下标
+   * @param {HTMLElement} parent 父节点
+   * @param {string} className 类名
+   * @return {HTMLElement} 节点
+   */
+  function reuseGridNode(pool, index, parent, className) {
+    let node = pool[index];
+    if (!node || node.parentNode !== parent) {
+      node = el('div', className);
+      parent.appendChild(node);
+      pool[index] = node;
+    }
+    node.hidden = false;
+    return node;
+  }
+
+  /** @param {Array<HTMLElement>} pool 节点池 @param {number} from 从这个下标起的节点都隐藏 */
+  function hideGridNodes(pool, from) {
+    for (let i = from; i < pool.length; i++) {
+      if (pool[i]) {
+        pool[i].hidden = true;
+      }
+    }
+  }
+
+  /**
+   * 显示出来的周日表头后面的「→」：周日的加班 / 调休计入下一周的统计（R10、A1）。
+   * 周一不标：周一和后面的周二同属一个表头周和统计周（UX4-5，主人选 a）。
+   * @param {Date} d 日期
+   * @return {string} HTML，不是周日时为空串
+   */
+  function weekNextMarker(d) {
+    if (d.getDay() !== UX.WEEK_NEXT_WEEKDAY) {
+      return '';
+    }
+    return '<span class="wk-next" title="' + esc(UXT.WEEK_NEXT_TIP) + '">' + esc(UXT.WEEK_NEXT_MARK) + '</span>';
+  }
+</script>

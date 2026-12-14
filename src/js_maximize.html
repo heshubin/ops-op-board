@@ -1,0 +1,135 @@
+<!--
+  时间轴最大化（体验升级第 11 项，方案见 workflow-ux/plan.md 第 2 节）：
+  - 进入：工具栏最右边的「⛶ 最大化」。页面内最大化（隐藏页头、标签页、待排期，周卡片折叠，筛选条移进时间轴上方），
+    同时请求浏览器原生全屏；被拒绝时只做页面内最大化，不报错；
+  - 退出：「退出最大化」按钮；按 Esc（小卡片或信息栏开着时第一下 Esc 先关它们：原生全屏时浏览器会同时退出全屏，
+    页面内最大化保留，再按一次 Esc 退出）；切到其他标签页时也自动退出；
+  - 最大化时工具栏照常有分组、缩放、跳转、显示全部日期、图例，另外带上「更新于」和刷新按钮；
+  - 不记住是否最大化（原生全屏必须由点击触发，下次打开恢复不了）。
+  用重新赋值同名函数的方式接到工具栏上。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  const baseRenderToolbar = renderToolbar;
+
+  /** 最大化状态：是否开着、筛选条原来的位置 */
+  const MAX = { on: false, filterParent: null, filterNext: null };
+
+  /** 进入或退出最大化 */
+  function toggleMaximize() {
+    if (MAX.on) {
+      exitMaximize();
+    } else {
+      enterMaximize();
+    }
+  }
+
+  /** 进入最大化：先做页面内最大化，再请求原生全屏（必须在这次点击里调用） */
+  function enterMaximize() {
+    if (MAX.on) {
+      return;
+    }
+    MAX.on = true;
+    TL.teamOpenInMax = false;
+    closeItemCard();
+    document.body.classList.add('tl-max');
+    const bar = document.getElementById('filterbar');
+    MAX.filterParent = bar.parentNode;
+    MAX.filterNext = bar.nextSibling;
+    const view = document.getElementById('view-timeline');
+    view.insertBefore(bar, view.firstChild);
+    const root = document.documentElement;
+    if (document.fullscreenEnabled && root.requestFullscreen) {
+      root.requestFullscreen().catch(function (err) {
+        // 浏览器不允许全屏时只做页面内最大化
+        console.warn('原生全屏被拒绝，只做页面内最大化', err);
+      });
+    }
+    afterMaximizeChanged();
+  }
+
+  /** 退出最大化：筛选条放回原位，退出原生全屏，周卡片恢复用户原来的折叠状态 */
+  function exitMaximize() {
+    if (!MAX.on) {
+      return;
+    }
+    MAX.on = false;
+    document.body.classList.remove('tl-max');
+    const bar = document.getElementById('filterbar');
+    if (MAX.filterParent) {
+      MAX.filterParent.insertBefore(bar, MAX.filterNext);
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function (err) { console.warn('退出原生全屏失败', err); });
+    }
+    afterMaximizeChanged();
+  }
+
+  /** 进出最大化后：重画工具栏和周卡片，等布局稳定后校正时间轴宽高 */
+  function afterMaximizeChanged() {
+    if (!OB.data || !TL.timeline) {
+      return;
+    }
+    renderToolbar();
+    renderTeamStrip();
+    // 最大化时页头隐藏，信息栏从窗口顶部开始；退出后回到页头下方
+    placeDrawerBelowHeader();
+    requestAnimationFrame(function () {
+      TL.timeline.redraw();
+      fitTimelineHeight();
+    });
+  }
+
+  /** 同一次 Esc 既被 keydown 用来关一层、又让浏览器退出全屏时，两件事相隔的最长时间（毫秒） */
+  const ESC_FULLSCREEN_WINDOW_MS = 500;
+
+  /**
+   * 原生全屏被浏览器退出（按 Esc、切标签页）时：
+   * - 这次 Esc 已经关掉了小卡片或信息栏，或者它们还开着（浏览器没把 Esc 交给页面），就只关最上面一层，
+   *   保留页面内最大化，和「Esc 先关卡片、再关信息栏、最后退出最大化」的顺序一致；
+   * - 否则同步退出最大化。
+   * 进入全屏后窗口变大，校正高度。
+   */
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && MAX.on) {
+      const escClosedLayer = Date.now() - ESC_STATE.layerClosedAt < ESC_FULLSCREEN_WINDOW_MS;
+      if (!document.hidden && (escClosedLayer || closeTopLayer())) {
+        afterMaximizeChanged();
+        return;
+      }
+      exitMaximize();
+      return;
+    }
+    afterMaximizeChanged();
+  });
+
+  /**
+   * 工具栏：原来的内容，最右边加「⛶ 最大化 / 退出最大化」；最大化时页头隐藏，把「更新于」和刷新按钮也放进来。
+   * @return {void}
+   */
+  renderToolbar = function () {
+    baseRenderToolbar();
+    const T = OB.T;
+    const bar = document.getElementById('tl-toolbar');
+    if (MAX.on) {
+      const updated = el('span', 'updated-inline js-updated', updatedLabel());
+      const refresh = el('button', 'btn btn-small js-refresh', T.REFRESH);
+      refresh.type = 'button';
+      refresh.title = T.AUTO_REFRESH;
+      refresh.classList.toggle('is-spinning', QUIET.updating);
+      refresh.onclick = function () { refreshQuietly(true); };
+      append(bar, [updated, refresh]);
+    }
+    const button = el('button', 'btn btn-small btn-max' + (MAX.on ? ' on' : ''), MAX.on ? T.EXIT_MAXIMIZE : undefined);
+    if (!MAX.on) {
+      // 工具栏放不下时只显示「⛶」，和「图例」一起留在第一行（fitToolbar）
+      append(button, [el('span', 'lbl-long', T.MAXIMIZE), el('span', 'lbl-short', T.MAXIMIZE_SHORT)]);
+    }
+    button.type = 'button';
+    button.title = MAX.on ? T.EXIT_MAXIMIZE_HINT : T.MAXIMIZE_HINT;
+    button.onclick = toggleMaximize;
+    bar.appendChild(button);
+    fitToolbar();
+  };
+</script>

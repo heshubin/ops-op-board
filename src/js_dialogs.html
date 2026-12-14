@@ -1,0 +1,387 @@
+<!--
+  需求详情信息栏（§6.3、§8.5、§9，体验升级第 8 项）：双击条块、小卡片里的「打开详情」或状态看板卡片打开。
+  宽约 420 像素，时间轴相应变窄。上半部分是字段（状态、确认截止、计划开始、预计发布、Tech Owner），按权限可改；
+  下半部分是排期明细（js_schedule_edit.html）。整张表单只有底部一个「保存」：改过的字段标「● 已改」，
+  保存后只在改过的字段上闪「已保存」，信息栏不整体重画。Esc 或关闭按钮关闭，有未保存的改动时先确认。
+  @author William.He
+  @date 2026-12-02
+-->
+<script>
+  /** 信息栏状态：当前需求（用编号和是否已归档定位，行号在排序后会变）、字段定义、底部按钮、是否正在保存 */
+  // rebase：保存时服务端报了冲突，下一次后台更新把改过字段的「原值」换成表格里的新值（用户已看到冲突提示）
+  const DR = { number: '', closed: false, id: '', defs: [], saveButton: null, discardButton: null, busy: false, rebase: false };
+
+  /**
+   * 打开信息栏（双击条块、小卡片「打开详情」、状态看板卡片、铃铛）。
+   * 已经打开的就是这条需求时不重画，保留没保存的改动；要换成另一条需求而当前有未保存的改动时，先确认再换。
+   * @param {string} itemId 看板条目 id
+   * @return {void}
+   */
+  function openDrawer(itemId) {
+    const item = OB.itemsById[itemId];
+    if (!item) {
+      return;
+    }
+    if (drawerShowing(item)) {
+      focusPanel(document.getElementById('drawer'));
+      return;
+    }
+    if (!DR.id || !drawerDirty()) {
+      showDrawerFor(item);
+      return;
+    }
+    confirmModal(WT.DISCARD_SWITCH_CONFIRM).then(function (ok) {
+      if (ok) {
+        showDrawerFor(item);
+      }
+    });
+  }
+
+  /** @param {Object} item 条目 @return {boolean} 信息栏是否已经开着这条需求 */
+  function drawerShowing(item) {
+    if (!DR.id || document.getElementById('drawer').hidden) {
+      return false;
+    }
+    return DR.id === item.id || (!!DR.number && DR.number === item.number && DR.closed === item.closed);
+  }
+
+  /** @param {Object} item 条目：换成这条需求并画信息栏 */
+  function showDrawerFor(item) {
+    DR.number = item.number;
+    DR.closed = item.closed;
+    DR.id = item.id;
+    DR.rebase = false;
+    renderDrawer();
+  }
+
+  /** 关闭信息栏（不检查改动） */
+  function closeDrawer() {
+    DR.number = '';
+    DR.id = '';
+    DR.defs = [];
+    const drawer = document.getElementById('drawer');
+    drawer.hidden = true;
+    drawer.innerHTML = '';
+    setDrawerLayout(false);
+  }
+
+  /** 关闭按钮和 Esc 走这里：有未保存的改动时先确认 */
+  function requestCloseDrawer() {
+    if (!drawerDirty()) {
+      closeDrawer();
+      return;
+    }
+    confirmModal(WT.DISCARD_CONFIRM).then(function (ok) {
+      if (ok) {
+        closeDrawer();
+      }
+    });
+  }
+
+  /**
+   * 信息栏开关时，时间轴让出右边的位置，不再被盖住；然后校正时间轴宽高。
+   * @param {boolean} open 是否打开
+   * @return {void}
+   */
+  function setDrawerLayout(open) {
+    const changed = document.body.classList.contains('drawer-open') !== open;
+    document.body.classList.toggle('drawer-open', open);
+    if (open) {
+      placeDrawerBelowHeader();
+    }
+    if (changed && TL.timeline) {
+      fitToolbar();
+      TL.timeline.redraw();
+      fitTimelineHeight();
+    }
+  }
+
+  /**
+   * 信息栏从页头下方开始，不盖住页头右侧的铃铛、「更新于」/「正在更新…」和「刷新」（第 3 轮 R2-7）；
+   * 页头滚出窗口或最大化隐藏页头时贴到窗口顶部。打开信息栏、页面滚动、窗口缩放、进出最大化时调用。
+   * @return {void}
+   */
+  function placeDrawerBelowHeader() {
+    const drawer = document.getElementById('drawer');
+    const bar = document.querySelector('.topbar');
+    if (!drawer || drawer.hidden) {
+      return;
+    }
+    const bottom = bar && bar.offsetParent !== null ? bar.getBoundingClientRect().bottom : 0;
+    drawer.style.top = Math.max(Math.round(bottom), 0) + 'px';
+  }
+
+  window.addEventListener('scroll', placeDrawerBelowHeader, { passive: true });
+  window.addEventListener('resize', placeDrawerBelowHeader);
+
+  /** 画信息栏：标题、基本信息、可改字段、排期明细、移回按钮、底部操作栏。「放弃改动」也走这里 */
+  function renderDrawer() {
+    const item = OB.itemsById[DR.id];
+    const drawer = document.getElementById('drawer');
+    if (!item) {
+      closeDrawer();
+      return;
+    }
+    drawer.innerHTML = '';
+    const body = el('div', 'drawer-body');
+    const info = drawerInfo(item);
+    info.dataset.section = 'info';
+    append(body, [el('h3', '', WT.DETAIL_TITLE), info, el('h3', '', WT.EDIT_TITLE), drawerFields(item)]);
+    if (!item.closed && can(WR.ACTIONS.EDIT_SCHEDULE) && item.number) {
+      const editor = renderScheduleEditor(item);
+      editor.dataset.section = 'schedule';
+      // 标题旁的「● 已改」/「已保存」由 refreshScheduleMark、flashScheduleSaved 维护（第 3 轮 R2-4）
+      append(body, [append(el('h3', 'sched-title'), [WT.SCHEDULE_TITLE, el('span', 'chg')]), editor]);
+    } else {
+      SE.dirty = false;
+    }
+    if (!item.closed && can(WR.ACTIONS.MOVE_BACK) && item.section === OB.ui.SECTION_KEY.WAITING_POOL) {
+      body.appendChild(moveBackButton(item));
+    }
+    append(drawer, [drawerHead(item), body, drawerFoot(item)]);
+    drawer.hidden = false;
+    setDrawerLayout(true);
+    updateDrawerSaveBar();
+    focusPanel(drawer);
+  }
+
+  /** @param {Object} item 条目 @return {HTMLElement} 信息栏标题栏：OP 号、状态、完整需求名、关闭按钮 */
+  function drawerHead(item) {
+    const close = el('button', 'btn btn-small', WT.DRAWER_CLOSE);
+    close.type = 'button';
+    close.onclick = requestCloseDrawer;
+    const title = el('div', 'ttl');
+    append(title, [append(el('div', 'row1'), [item.isAdhoc ? el('span', 'pill adhoc', OB.T.ADHOC) : null, ' ', opNode(item), ' ',
+      statusPill(item), item.closed ? el('span', 'pill muted', OB.T.CLOSED_TAG) : null]), el('div', 'nm', item.name)]);
+    return append(el('div', 'drawer-head'), [title, close]);
+  }
+
+  /** @param {Object} item 条目 @return {HTMLElement} 只读信息：Function、Project Owner、Priority、分区、编号、Comment */
+  function drawerInfo(item) {
+    const T = OB.T;
+    const section = item.closed ? T.CLOSED_TAG : (OB.ui.SECTIONS[item.section] || T.NONE_TEXT);
+    const rows = [
+      [T.NUMBER, item.number || T.NONE_TEXT], ['Function', item.func || T.NONE_TEXT], [T.OWNER, item.owner || T.NONE_TEXT],
+      [T.PRIORITY, isNil(item.priority) ? (item.priorityText || T.NONE_TEXT) : item.priority], [T.SECTION, section],
+      [T.MAN_DAYS, item.manDays || T.NONE_TEXT], [T.COMMENT, item.comment || T.NONE_TEXT]
+    ];
+    const grid = el('div', 'info-grid');
+    rows.forEach(function (pair) {
+      append(grid, [el('div', 'k', pair[0]), el('div', 'v', pair[1])]);
+    });
+    return grid;
+  }
+
+  /**
+   * 字段在条目里的当前值。
+   * @param {Object} item 条目
+   * @param {string} key WR.FIELD_KEYS 之一
+   * @return {string} 值
+   */
+  function drawerFieldValue(item, key) {
+    const keys = WR.FIELD_KEYS;
+    const map = {};
+    map[keys.STATUS] = item.status;
+    map[keys.CONFIRM_DUE] = item.confirmDue;
+    map[keys.PLAN_START] = item.planStart;
+    map[keys.ETA] = item.effectiveEta;
+    map[keys.TECH_OWNER] = item.techOwner;
+    return map[key] || '';
+  }
+
+  /**
+   * 可改字段区：每个字段一行，没有权限的字段输入框不可用；一个都改不了时提示只有查看权限。
+   * @param {Object} item 条目
+   * @return {HTMLElement} 字段区
+   */
+  function drawerFields(item) {
+    const box = el('div');
+    const keys = WR.FIELD_KEYS;
+    const acts = WR.ACTIONS;
+    const editable = !item.closed && !!item.number;
+    const defs = [
+      { key: keys.STATUS, label: OB.T.STATUS, type: 'select', allowed: editable && can(acts.EDIT_STATUS) },
+      { key: keys.CONFIRM_DUE, label: OB.T.CONFIRM_DUE, type: 'date',
+        allowed: editable && item.canEditConfirmDue, hint: can(acts.EDIT_STATUS) ? '' : WT.CONFIRM_DUE_BIZ_HINT },
+      { key: keys.PLAN_START, label: OB.T.PLAN_START, type: 'date', allowed: editable && can(acts.EDIT_PLAN_START) },
+      { key: keys.ETA, label: WT.RELEASE_DATE, type: 'date', allowed: editable && can(acts.EDIT_ETA), hint: WT.RELEASE_HINT },
+      { key: keys.TECH_OWNER, label: OB.T.TECH, type: 'text',
+        allowed: editable && can(acts.EDIT_TECH_OWNER) && !item.hasDetails, hint: item.hasDetails ? WT.TECH_LOCKED : WT.TECH_HINT }
+    ];
+    DR.defs = defs;
+    let anyAllowed = false;
+    defs.forEach(function (def) {
+      def.value = drawerFieldValue(item, def.key);
+      anyAllowed = anyAllowed || def.allowed;
+      box.appendChild(fieldRow(def));
+    });
+    if (!anyAllowed) {
+      box.insertBefore(el('div', 'notice', WT.READ_ONLY), box.firstChild);
+    }
+    return box;
+  }
+
+  /**
+   * 一个字段的编辑行：标签（改过时后面标「● 已改」）、输入框、提示。没有单独的保存按钮。
+   * @param {{key: string, label: string, type: string, value: string, allowed: boolean, hint: string}} def 字段定义（就地记下 row、input）
+   * @return {HTMLElement} 行
+   */
+  function fieldRow(def) {
+    const row = el('div', 'frow');
+    row.dataset.field = def.key;
+    const input = fieldInput(def);
+    input.disabled = !def.allowed;
+    const mark = el('span', 'chg');
+    const label = append(el('div', 'lb'), [def.label, mark]);
+    const onEdit = function () {
+      row.classList.remove('saved');
+      refreshFieldMark(def);
+      updateDrawerSaveBar();
+    };
+    input.oninput = onEdit;
+    input.onchange = onEdit;
+    // 信息栏开着时别人改了这个字段：在这里写出表格里的新值（patchDrawer 设置 def.remote）
+    const remote = el('div', 'hint remote-hint');
+    remote.hidden = true;
+    append(row, [label, input, remote]);
+    if (def.hint) {
+      row.appendChild(el('div', 'hint', def.hint));
+    }
+    def.row = row;
+    def.input = input;
+    def.mark = mark;
+    def.remoteNode = remote;
+    def.remote = null;
+    def.rebased = false;
+    return row;
+  }
+
+  /** @param {Object} def 字段定义 @return {boolean} 输入框的值和打开时（或上次保存后）的值不同 */
+  function fieldDirty(def) {
+    return !!def.allowed && !!def.input && (def.input.value || '') !== (def.value || '');
+  }
+
+  /** @param {Object} def 字段定义：按是否改过更新行的标记 */
+  function refreshFieldMark(def) {
+    const dirty = fieldDirty(def);
+    def.row.classList.toggle('dirty', dirty);
+    if (!def.row.classList.contains('saved')) {
+      def.mark.textContent = dirty ? WT.CHANGED : '';
+    }
+    if (def.remoteNode) {
+      const show = dirty && !isNil(def.remote);
+      const shown = def.type === 'date' ? fmtOrDash(def.remote) : (def.remote || OB.T.NONE_TEXT);
+      def.remoteNode.hidden = !show;
+      def.remoteNode.textContent = show ? WT.REMOTE_CHANGED + shown + (def.rebased ? WT.REMOTE_REBASED : WT.REMOTE_PENDING) : '';
+    }
+  }
+
+  /** @return {boolean} 信息栏里有没有没保存的改动（字段或排期明细） */
+  function drawerDirty() {
+    return DR.defs.some(fieldDirty) || (!!SE.dirty && SE.number === DR.number);
+  }
+
+  /** @param {Object} def 字段定义 @return {HTMLElement} 输入框：状态下拉、日期、文字 */
+  function fieldInput(def) {
+    if (def.type === 'select') {
+      const select = el('select');
+      // 状态选项和新增表单同一来源：OP List 状态列的下拉规则，读不到时用 WR.STATUS_OPTIONS（js_add_form fieldOptionsOf）
+      const rule = fieldOptionsOf(WR.OPTION_KEYS.STATUS);
+      const options = rule.fromRule ? rule.values : WR.STATUS_OPTIONS;
+      if (options.indexOf(def.value) < 0) {
+        select.appendChild(new Option(def.value || OB.T.NONE_TEXT, def.value));
+      }
+      options.forEach(function (text) { select.appendChild(new Option(text, text)); });
+      select.value = def.value;
+      return select;
+    }
+    const input = el('input');
+    input.type = def.type === 'date' ? 'date' : 'text';
+    input.value = def.value || '';
+    if (def.type === 'text') {
+      input.setAttribute('list', 'people-list');
+      input.maxLength = WR.LIMITS.TEXT_LENGTH;
+      renderPeopleList();
+    }
+    return input;
+  }
+
+  /** 人名候选（Tech Owner、新增表单共用）：配置页里的全部人 */
+  function renderPeopleList() {
+    let list = document.getElementById('people-list');
+    if (!list) {
+      list = el('datalist');
+      list.id = 'people-list';
+      document.body.appendChild(list);
+    }
+    list.innerHTML = '';
+    OB.data.people.forEach(function (p) { list.appendChild(new Option(p.fullName || p.name, p.name)); });
+    // 分组名也是候选（第三轮 D25）：显示「全组（5 人）」，写进表格的是组名
+    (OB.data.groups || []).forEach(function (g) {
+      list.appendChild(new Option(g.name + OB.T.PAREN_L + g.members.length + OB.ui.UX3.TEXT.PERSONS_SUFFIX + OB.T.PAREN_R, g.name));
+    });
+  }
+
+  /**
+   * 底部固定的操作栏：「保存」「放弃改动」。只读的需求没有操作栏。
+   * @param {Object} item 条目
+   * @return {?HTMLElement} 操作栏
+   */
+  function drawerFoot(item) {
+    const canSchedule = !item.closed && can(WR.ACTIONS.EDIT_SCHEDULE) && !!item.number;
+    if (!DR.defs.some(function (def) { return def.allowed; }) && !canSchedule) {
+      DR.saveButton = null;
+      DR.discardButton = null;
+      return null;
+    }
+    const save = el('button', 'btn btn-primary', WT.SAVE);
+    save.type = 'button';
+    save.onclick = saveDrawer;
+    const discard = el('button', 'btn', WT.DISCARD);
+    discard.type = 'button';
+    discard.onclick = function () { renderDrawer(); };
+    DR.saveButton = save;
+    DR.discardButton = discard;
+    DR.saveHint = el('span', 'hint', WT.SAVE_HINT);
+    return append(el('div', 'drawer-foot'), [DR.saveHint, discard, save]);
+  }
+
+  /** 没有改动或正在保存时「保存」不可点；保存期间左边的说明换成进度（时间轴已先显示新内容，正在写表格） */
+  function updateDrawerSaveBar() {
+    if (!DR.saveButton) {
+      return;
+    }
+    const dirty = drawerDirty();
+    DR.saveButton.disabled = DR.busy || !dirty;
+    DR.discardButton.disabled = DR.busy || !dirty;
+    DR.saveButton.textContent = DR.busy ? WT.SAVE_BUSY : WT.SAVE;
+    DR.saveHint.textContent = DR.busy ? WT.SAVE_PROGRESS : WT.SAVE_HINT;
+    DR.saveHint.classList.toggle('is-busy', DR.busy);
+  }
+
+  /** @param {string} statusText 状态文字 @return {boolean} 会不会归档到 Closed OP（6.已完成、7.已取消） */
+  function statusArchives(statusText) {
+    const column = OB.ui.STATUS_COLUMNS.find(function (col) { return col.text === statusText; });
+    return !!column && WR.ARCHIVE_KINDS.indexOf(column.kind) >= 0;
+  }
+
+  /** @param {Object} item Waiting Pool 里的条目 @return {HTMLElement} 「移回 Developing」按钮（D20，管理员） */
+  function moveBackButton(item) {
+    const wrap = el('div', 'sched-bar');
+    const button = el('button', 'btn btn-primary', WT.MOVE_BACK);
+    button.type = 'button';
+    button.onclick = function () {
+      confirmModal(WT.MOVE_BACK_CONFIRM).then(function (ok) {
+        if (!ok) {
+          return null;
+        }
+        return callServer('apiMoveBack', item.number).then(function () {
+          showToast(WT.MOVED_BACK);
+          return reloadBoard(true);
+        });
+      }).catch(writeFailed);
+    };
+    wrap.appendChild(button);
+    return wrap;
+  }
+</script>

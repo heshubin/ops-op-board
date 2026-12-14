@@ -1,0 +1,55 @@
+<!--
+  时间轴工具栏「ⓘ」改成可点开的使用说明（第三轮 U10）：滚动和缩放、单击 / 双击条块、拖动、
+  每周分隔线和统计周（R10）、管理员点日期表头标记放假调休、默认显示范围。再点一次、点外面或按 Esc 收起。
+  用重新赋值 renderToolbar 的方式接在 js_maximize.html 之后。
+  @author William.He
+  @date 2026-12-08
+-->
+<script>
+  const helpBaseRenderToolbar = renderToolbar;
+
+  /**
+   * 工具栏：原来的内容 + 「ⓘ」可以点开使用说明。
+   * @return {void}
+   */
+  renderToolbar = function () {
+    helpBaseRenderToolbar();
+    const icon = document.querySelector('#tl-toolbar .info-icon');
+    if (!icon) {
+      return;
+    }
+    icon.classList.add('is-link');
+    icon.title = UXT.HELP_TITLE;
+    icon.onclick = function (event) {
+      event.stopPropagation();
+      toggleTimelineHelp(icon);
+    };
+  };
+
+  /**
+   * 打开或收起使用说明，贴在「ⓘ」下方，不超出窗口右边。
+   * @param {HTMLElement} icon 「ⓘ」
+   * @return {void}
+   */
+  function toggleTimelineHelp(icon) {
+    const old = document.getElementById('tl-help');
+    if (old) {
+      old.remove();
+      return;
+    }
+    closeFloatingPops();
+    const box = el('div', 'tl-help');
+    box.id = 'tl-help';
+    const list = el('ul');
+    UXT.HELP_LINES.forEach(function (line) { list.appendChild(el('li', '', line)); });
+    const close = el('button', 'btn btn-small', UXT.CLOSE);
+    close.type = 'button';
+    close.onclick = function () { box.remove(); };
+    append(box, [append(el('h4'), [el('span', '', UXT.HELP_TITLE), close]), list]);
+    document.body.appendChild(box);
+    const rect = icon.getBoundingClientRect();
+    const width = box.getBoundingClientRect().width;
+    box.style.top = (rect.bottom + UX.POP_OFFSET_PX) + CSS_PX;
+    box.style.left = Math.max(UX.POP_EDGE_PX, Math.min(rect.left, window.innerWidth - width - UX.POP_EDGE_PX)) + CSS_PX;
+  }
+</script>

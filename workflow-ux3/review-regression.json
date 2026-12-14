@@ -1,0 +1,60 @@
+{
+  "approved": false,
+  "findings": [
+    {
+      "id": "N1",
+      "severity": "needs-change",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux3\\impl-log.md",
+      "lines": "第 0 步：开工核对",
+      "title": "开工核对只比对了 1 个线上文件，线上 HEAD 在 v18 之后的两次修改可能被推送覆盖",
+      "detail": "plan 第 4 节第 0 步要求逐字比对 25 个线上文件，有差异就用 warning 问主人。实现只比对了 js_api，其余文件没比对就用 merge:true 推送了本地全文。impl-log 说项目修改时间 2026-12-08T09:49Z「和 v18 部署时间吻合」，但 setup.md 记的 v18 是 2026-12-03T00:10Z，且 setup 时已看到 Modified=2026-12-08T06:18Z。所以 HEAD 在 12-08 中国时间 14:18 和 17:49 被改过、都没有建版本；17:49 与 801 排期明细被改的 17:50:21 几乎同时。如果这些是主人或上一个 workflow 的编辑器改动，现在已丢失，v19–v21 都不包含。",
+      "action": "改正 impl-log 里这句说明；汇总步骤用 warning 问主人 12-08 14:18、17:49 是否在 Apps Script 编辑器里改过代码、17:50 是否改过 801。主人确认没有就关闭；有的话按主人提供的内容补回，再建版本更新「Ops Board 测试」。"
+    },
+    {
+      "id": "N2",
+      "severity": "needs-change",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\verification\\decision-traceability.md",
+      "lines": "170, 173, 179, 180",
+      "title": "对照表第 9 节的证据把 T5、T6 写反了",
+      "detail": "test-report 里 T5 是表头标记（U10），T6 是显示范围（D27、R31、R32）。对照表把 D27、R31、R32 写成 T5，把 U10 写成 T6，按对照表找证据会找到别的测试项。",
+      "action": "D27 改为「test-report T6、T8」，U10 改为「T5」，R31、R32 改为「T6」。"
+    },
+    {
+      "id": "S1",
+      "severity": "suggestion",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\src\\js_kanban.html",
+      "lines": "128-162",
+      "title": "状态看板拖卡片的新流程（UX3-6）没有实测",
+      "detail": "onCardDropped 改成先改本地状态并重画，失败时退回。代码读下来正确，但 test-report 只测了时间轴拖动。",
+      "action": "下一轮回归拖一次 [TEST] 卡片到另一列，并测一次保存失败退回。"
+    },
+    {
+      "id": "S2",
+      "severity": "suggestion",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux3\\test-report.md",
+      "lines": "T9 拖动",
+      "title": "拖动保存耗时只有 1 个样本",
+      "detail": "本轮是 10.3 s，上轮中位约 6.3 s。保存路径代码没改，大概率是网络波动，但 1 个样本不足以说明速度没有退化。",
+      "action": "下一轮测 3–5 次，记最小、中位、最大值。"
+    },
+    {
+      "id": "S3",
+      "severity": "suggestion",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\src\\js_api.html",
+      "lines": "47-55",
+      "title": "后台刷新失败时冲突提示也说「已刷新」",
+      "detail": "refreshQuietly 内部吞掉了错误，返回的 Promise 总是成功，所以 notifyConflict 刷新失败时也会提示「已刷新」。",
+      "action": "按 QUIET.failed 决定提示文字。"
+    },
+    {
+      "id": "S4",
+      "severity": "suggestion",
+      "file": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux3\\test-report.md",
+      "lines": "第 3 节第 1 条",
+      "title": "测试中不明的「手动排序」",
+      "detail": "代码里只有页头按钮会调用 apiSortNow，应是测试脚本误点。数据没有变化，日志行已删。",
+      "action": "下一轮测试脚本避开页头按钮的坐标，或者在点击前确认目标元素。"
+    }
+  ],
+  "reviewDoc": "d:\\code\\kiroWP\\docs\\active\\ops-op-board\\workflow-ux3\\review-regression.md"
+}

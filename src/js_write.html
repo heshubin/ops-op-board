@@ -1,0 +1,135 @@
+<!--
+  写回公共部分（§8.2、§8.5、§9、§11）：动作权限（只决定显示哪些按钮，真正的检查在服务端）、保存字段、
+  页头操作按钮（新增需求、手动排序、批量处理终态）。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /** 写回常量和文字 */
+  const WR = OB.ui.WRITE;
+  const WT = OB.ui.WRITE_TEXT;
+
+  /**
+   * 访问者能不能做某个动作（按角色，业务「只改自己需求」由条目的 canEditConfirmDue 另外给出）。
+   * @param {string} action ACTIONS 之一
+   * @return {boolean} 角色允许时为 true
+   */
+  function can(action) {
+    return OB.visitor.actions.indexOf(action) >= 0;
+  }
+
+  /**
+   * 写失败时的提示：冲突已经由 callServer 提示并刷新，这里只处理其他错误（无权限、数据不合法等）。
+   * @param {Object} err callServer reject 的错误
+   * @return {void}
+   */
+  function writeFailed(err) {
+    if (!err || err.code === OB.ui.ERROR_CODES.CONFLICT) {
+      return;
+    }
+    showToast(err.code === OB.ui.ERROR_CODES.FORBIDDEN ? WT.FORBIDDEN : (err.message || OB.T.LOAD_FAILED), true);
+  }
+
+  /**
+   * 改一个字段并刷新看板。
+   * @param {Object} item 看板条目
+   * @param {string} fieldKey WR.FIELD_KEYS 之一
+   * @param {string} oldValue 打开看板时读到的旧值
+   * @param {string} newValue 新值
+   * @return {Promise<Object>} 服务端结果
+   */
+  function saveField(item, fieldKey, oldValue, newValue) {
+    return callServer('apiUpdateField', item.number, fieldKey, oldValue, newValue, '').then(function (result) {
+      showToast(result.archived ? WT.ARCHIVED : (result.movedToPool ? WT.MOVED_POOL : WT.SAVED));
+      // 写完就返回，看板数据在后台静默更新，不等它（U6）
+      reloadBoard(true);
+      return result;
+    }).catch(function (err) {
+      writeFailed(err);
+      throw err;
+    });
+  }
+
+  /**
+   * 页头操作按钮：新增需求、手动排序、批量处理终态，各自按权限显示。
+   * @return {void}
+   */
+  function renderHeaderActions() {
+    const box = document.getElementById('hdr-actions');
+    box.innerHTML = '';
+    const defs = [
+      [WR.ACTIONS.ADD_ITEM, WT.ADD_ITEM, openAddForm],
+      [WR.ACTIONS.SORT_NOW, WT.SORT_NOW, runSortNow],
+      [WR.ACTIONS.BATCH_TERMINAL, WT.BATCH, runBatchTerminal]
+    ];
+    defs.forEach(function (def) {
+      if (!can(def[0])) {
+        return;
+      }
+      const button = el('button', 'btn btn-header', def[1]);
+      button.type = 'button';
+      button.onclick = def[2];
+      box.appendChild(button);
+    });
+  }
+
+  /** 手动排序（D2，管理员）：排完提示移入和移动了几条 */
+  function runSortNow() {
+    setLoading(true);
+    callServer('apiSortNow').then(function (result) {
+      setLoading(false);
+      showToast(WT.SORT_DONE + result.movedIn + WT.SORT_MOVED + result.moved + WT.SORT_SUFFIX);
+      // 排序写完就去掉遮罩，新顺序在后台更新（U6）
+      reloadBoard(true);
+    }).catch(writeFailed).then(function () { setLoading(false); });
+  }
+
+  /**
+   * 批量处理终态（管理员）：先预览清单，确认后才真正执行。
+   * @return {void}
+   */
+  function runBatchTerminal() {
+    callServer('apiBatchTerminal', true).then(function (preview) {
+      if (!preview.archive.length && !preview.hold.length) {
+        showToast(WT.BATCH_EMPTY);
+        return null;
+      }
+      return confirmModal(batchPreviewText(preview)).then(function (ok) {
+        return ok ? executeBatchTerminal() : null;
+      });
+    }).catch(writeFailed);
+  }
+
+  /**
+   * 预览清单的文字：每条一行「编号 名称（状态）」。
+   * @param {Object} preview apiBatchTerminal(true) 的结果
+   * @return {string} 多行文字
+   */
+  function batchPreviewText(preview) {
+    const lines = [WT.BATCH_PREVIEW];
+    const addGroup = function (title, list) {
+      if (!list.length) {
+        return;
+      }
+      lines.push('', title + OB.T.PAREN_L + list.length + OB.T.PAREN_R);
+      list.forEach(function (row) {
+        lines.push(row.number + ' ' + row.name + OB.T.PAREN_L + row.status + OB.T.PAREN_R);
+      });
+    };
+    addGroup(WT.BATCH_ARCHIVE, preview.archive);
+    addGroup(WT.BATCH_HOLD, preview.hold);
+    lines.push('', WT.BATCH_CONFIRM);
+    return lines.join('\n');
+  }
+
+  /** 真正执行批量处理，完成后提示归档、移动、失败的条数并刷新 */
+  function executeBatchTerminal() {
+    setLoading(true);
+    return callServer('apiBatchTerminal', false).then(function (result) {
+      setLoading(false);
+      showToast(WT.BATCH_DONE + result.archived.length + WT.BATCH_HELD + result.held.length +
+        WT.BATCH_ERRORS + result.errors.length + WT.SORT_SUFFIX, result.errors.length > 0);
+      reloadBoard(true);
+    }).catch(writeFailed).then(function () { setLoading(false); });
+  }
+</script>

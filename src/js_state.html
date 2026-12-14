@@ -1,0 +1,248 @@
+<!--
+  视图状态和工具：当前标签页、分组方式、筛选条件、周卡片折叠存在浏览器本地（localStorage，不含敏感数据）；
+  时间范围只在本次打开期间保留在内存里，打开看板按「设置 → 显示范围」（第三轮 R32）；
+  日期工具一律按日历日期建本地 Date(y, m-1, d)，「今天」用服务端给的中国日期；共用筛选条。
+  @author William.He
+  @date 2026-12-01
+-->
+<script>
+  /** 当前视图状态。window 存 yyyy-MM-dd */
+  const VS = {
+    tab: OB.ui.VIEW.TABS[0],
+    group: OB.ui.VIEW.GROUP_MODES.PERSON,
+    window: null,
+    filters: { owner: '', tech: '', func: '', kind: OB.ui.VIEW.KIND_FILTERS.ALL, adhocOnly: false },
+    showAllDates: false,
+    showAll: false,
+    // 周卡片是否折叠（体验升级第 9 项）；最大化时强制折叠但不写进这里。
+    // teamChoice：用户自己点过折叠开关。没点过时窗口矮就自动折叠（见 teamStripCollapsed）
+    teamCollapsed: false,
+    teamChoice: false,
+    storageAvailable: true
+  };
+
+  /**
+   * 从 localStorage 读上次的视图。只接受认得的取值，读不到或格式不对时用默认视图。
+   * @return {void}
+   */
+  function loadViewState() {
+    let saved = null;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(OB.ui.VIEW.STORAGE_KEY) || 'null');
+    } catch (err) {
+      // 浏览器禁止本地存储（或数据损坏）时，本次只用默认视图，也不再尝试写入
+      VS.storageAvailable = false;
+    }
+    if (!saved || typeof saved !== 'object') {
+      return;
+    }
+    const view = OB.ui.VIEW;
+    if (view.TABS.indexOf(saved.tab) >= 0) { VS.tab = saved.tab; }
+    if (saved.group === view.GROUP_MODES.PERSON || saved.group === view.GROUP_MODES.REQ) { VS.group = saved.group; }
+    // 时间范围不再从浏览器恢复（R32）：打开看板一律按「设置 → 显示范围」，旧版本存的 window 忽略
+    const f = saved.filters || {};
+    ['owner', 'tech', 'func'].forEach(function (key) { VS.filters[key] = typeof f[key] === 'string' ? f[key] : ''; });
+    const kinds = Object.keys(view.KIND_FILTERS).map(function (k) { return view.KIND_FILTERS[k]; });
+    VS.filters.kind = kinds.indexOf(f.kind) >= 0 ? f.kind : view.KIND_FILTERS.ALL;
+    VS.filters.adhocOnly = f.adhocOnly === true;
+    VS.showAllDates = saved.showAllDates === true;
+    VS.showAll = saved.showAll === true && OB.visitor.isAdmin;
+    VS.teamCollapsed = saved.teamCollapsed === true;
+    VS.teamChoice = saved.teamChoice === true;
+  }
+
+  /**
+   * 把视图写进 localStorage。
+   * @return {void}
+   */
+  function saveViewState() {
+    if (!VS.storageAvailable) {
+      return;
+    }
+    // 范围（VS.window）只留在内存里，不存进浏览器（R32）；分组、筛选、周卡片折叠仍存
+    const snapshot = { tab: VS.tab, group: VS.group, filters: VS.filters,
+      showAllDates: VS.showAllDates, showAll: VS.showAll, teamCollapsed: VS.teamCollapsed, teamChoice: VS.teamChoice };
+    try {
+      window.localStorage.setItem(OB.ui.VIEW.STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (err) {
+      // 存储已满或被禁止：之后不再写，视图仍然正常工作
+      VS.storageAvailable = false;
+    }
+  }
+
+  /**
+   * 空值判断。google.script.run 传回来时值为 null 的字段会变成 undefined，两种都按「没有值」处理。
+   * @param {*} value 值
+   * @return {boolean} null 或 undefined 时为 true
+   */
+  function isNil(value) {
+    return value === null || value === undefined;
+  }
+
+  /** @param {*} value 值 @return {boolean} 是不是 yyyy-MM-dd */
+  function isIsoDate(value) {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  }
+
+  /** @param {number} n 数字 @return {string} 两位数 */
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  /**
+   * yyyy-MM-dd → 本地日期（按日历日期，不受浏览器时区影响）。
+   * @param {string} iso 日期
+   * @param {number=} hour 小时
+   * @return {Date} 本地日期
+   */
+  function isoToDate(iso, hour) {
+    const p = iso.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], hour || 0);
+  }
+
+  /** @param {Date} d 本地日期 @return {string} yyyy-MM-dd */
+  function dateToIso(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  /** @param {Date} d 本地日期 @param {number} n 天数 @return {Date} 当天 0 点加 n 天 */
+  function addDays(d, n) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  }
+
+  /**
+   * 某天所在周的周二（R10：周日、周一算到下一个周二那周）。
+   * @param {Date} d 本地日期
+   * @return {Date} 周二 0 点
+   */
+  function weekStartOf(d) {
+    const view = OB.ui.VIEW;
+    const offset = (d.getDay() - view.WEEK_START_WEEKDAY + view.DAYS_PER_WEEK) % view.DAYS_PER_WEEK;
+    return offset > view.WORK_WEEK_LAST_OFFSET ? addDays(d, view.DAYS_PER_WEEK - offset) : addDays(d, -offset);
+  }
+
+  /** @param {string} iso 日期 @return {string} M/d，空值返回空串 */
+  function fmtMd(iso) {
+    if (!iso) {
+      return '';
+    }
+    const p = iso.split('-');
+    return Number(p[1]) + '/' + Number(p[2]);
+  }
+
+  /** @param {string} iso 日期 @return {string} M/d（周几） */
+  function fmtMdw(iso) {
+    return iso ? fmtMd(iso) + OB.T.PAREN_L + OB.ui.WEEKDAYS[isoToDate(iso).getDay()] + OB.T.PAREN_R : '';
+  }
+
+  /** @param {string} iso 日期 @return {string} M/d，空值显示破折号 */
+  function fmtOrDash(iso) {
+    return iso ? fmtMd(iso) : OB.T.NONE_TEXT;
+  }
+
+  /** @return {boolean} 是否有任何筛选条件 */
+  function anyFilterActive() {
+    const f = VS.filters;
+    return !!(f.owner || f.tech || f.func || f.adhocOnly || f.kind !== OB.ui.VIEW.KIND_FILTERS.ALL);
+  }
+
+  /**
+   * 条目是否满足筛选条件（§8.5）：Project Owner、Tech Owner（按泳道）、Function、业务需求或技术工作、Adhoc。
+   * @param {Object} item 看板条目
+   * @return {boolean} 满足时为 true
+   */
+  function itemPasses(item) {
+    const f = VS.filters;
+    const kinds = OB.ui.VIEW.KIND_FILTERS;
+    if (f.owner && item.owner.toLowerCase() !== f.owner.toLowerCase()) { return false; }
+    if (f.func && item.func !== f.func) { return false; }
+    if (f.kind === kinds.BIZ && item.isTech) { return false; }
+    if (f.kind === kinds.TECH && !item.isTech) { return false; }
+    if (f.adhocOnly && !item.isAdhoc) { return false; }
+    if (!f.tech) { return true; }
+    return item.lanes.some(function (lane) { return lane.key === f.tech; }) ||
+      item.segments.some(function (seg) { return seg.lane === f.tech; });
+  }
+
+  /** @return {Array<Object>} 满足筛选条件的条目 */
+  function filteredItems() {
+    return OB.data ? OB.data.items.filter(itemPasses) : [];
+  }
+
+  /**
+   * 共用筛选条（时间轴、状态看板、风险清单都按它过滤）。选项来自当前数据。
+   * @param {function(): void} onChange 筛选改变后的回调
+   * @return {void}
+   */
+  function renderFilterBar(onChange) {
+    const T = OB.T;
+    const bar = document.getElementById('filterbar');
+    bar.innerHTML = '';
+    const items = OB.data.items;
+    const unique = function (values) {
+      return values.filter(function (v, i) { return v && values.indexOf(v) === i; }).sort(function (a, b) { return a.localeCompare(b); });
+    };
+    const owners = unique(items.map(function (item) { return item.owner; }));
+    const funcs = unique(items.map(function (item) { return item.func; }));
+    const techs = OB.data.lanes.map(function (lane) { return [lane.key, lane.label]; });
+    const kinds = OB.ui.VIEW.KIND_FILTERS;
+    append(bar, [
+      selectField(T.FILTER_OWNER, 'owner', owners.map(function (o) { return [o, o]; }), onChange),
+      selectField(T.FILTER_TECH, 'tech', techs, onChange),
+      selectField(T.FILTER_FUNC, 'func', funcs.map(function (o) { return [o, o]; }), onChange),
+      selectField(T.FILTER_KIND, 'kind', [[kinds.BIZ, T.FILTER_BIZ], [kinds.TECH, T.FILTER_TECH_WORK]], onChange, kinds.ALL),
+      checkField(T.FILTER_ADHOC, VS.filters.adhocOnly, function (on) { VS.filters.adhocOnly = on; onChange(); }),
+      el('span', 'spacer')
+    ]);
+    if (anyFilterActive()) {
+      const clear = el('button', 'btn', T.FILTER_CLEAR);
+      clear.type = 'button';
+      clear.onclick = function () {
+        VS.filters = { owner: '', tech: '', func: '', kind: kinds.ALL, adhocOnly: false };
+        onChange();
+      };
+      bar.appendChild(clear);
+    }
+  }
+
+  /**
+   * 一个下拉筛选项。
+   * @param {string} label 标签
+   * @param {string} key VS.filters 的键
+   * @param {Array<Array<string>>} options [值, 文字]
+   * @param {function(): void} onChange 回调
+   * @param {string=} allValue 「全部」对应的值，默认空串
+   * @return {HTMLElement} 元素
+   */
+  function selectField(label, key, options, onChange, allValue) {
+    const wrap = el('label', '', label);
+    const select = el('select');
+    const all = allValue === undefined ? '' : allValue;
+    select.appendChild(new Option(OB.T.FILTER_ALL, all));
+    options.forEach(function (pair) { select.appendChild(new Option(pair[1], pair[0])); });
+    select.value = VS.filters[key] || all;
+    select.onchange = function () {
+      VS.filters[key] = select.value;
+      onChange();
+    };
+    wrap.appendChild(select);
+    return wrap;
+  }
+
+  /**
+   * 一个勾选开关。
+   * @param {string} label 文字
+   * @param {boolean} checked 当前值
+   * @param {function(boolean): void} onToggle 回调
+   * @return {HTMLElement} 元素
+   */
+  function checkField(label, checked, onToggle) {
+    const wrap = el('label', 'switch');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = checked;
+    box.onchange = function () { onToggle(box.checked); };
+    append(wrap, [box, label]);
+    return wrap;
+  }
+</script>
