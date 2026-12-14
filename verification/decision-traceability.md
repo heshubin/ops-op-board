@@ -190,3 +190,18 @@
 | D28（线上复验） | 拖到别人泳道换人时同步发布日；信息栏同时手改发布日则以手填为准 | 未改代码，只验证 | test-report T6、T7（明细、Tech Owner、计划开始、N/O、日志、toast 全部核对） |
 | R28（线上复验） | 人员表防护 | 未改代码，只验证 | test-report T4、T5：两位管理员时删另一位允许；删自己/降级自己分别提示「不能删除自己」「不能把自己改成非管理员」；只剩一个管理员时提示「保存后至少要有一个管理员」 |
 | 清理 | `MailAuthTest.js` 无引用，已删除（v27 起线上不再有） | — | `rounds/round-1/impl-log.md` 第 1、6 节 |
+
+## 11. 第五轮：接手后 Round 2（2026-12-15，部署 v28 → v29）
+
+本轮不新增决策，只收尾 Round 1 留下的非阻塞建议。所有条目都以原有决策为准，不改设计。
+
+| 项 | 内容 | 代码位置 | 证据 |
+|---|---|---|---|
+| R2-1 | 拖动保存/撤销后，悬浮卡里的「有效 ETA」「明细日期」「人天」跟着变；v28 的「先隐藏」在鼠标不动时会重现旧内容，v29 改为就地换 `innerHTML` | `js_schedule_edit.html` `refreshSegmentTooltip`（`tooltipHtml` 重算 title + `TL.itemSet.update` + 可见卡的 `innerHTML`），`saveScheduleQuiet` 成功时调用 | `rounds/round-2/test-report.md` T1、T2，截图 `r2-07`、`r2-05` |
+| R2-2 / R1-1 | 信息栏同时手改「预计发布」时，toast 的「明细结束晚于有效 ETA」用**写入后**的 ETA 重算（D28 的 `manualRelease` 特例不变） | `ScheduleWrite.js` `manualReleaseEta_`；`DrawerWrite.js` `saveDrawerLocked_`（写完字段后覆盖 `scheduleResult.warning`） | test-report T3、T4，截图 `r2-08`、`r2-09` |
+| R2-3 | 撤销把 N 清空时（原状态 N、O 都为空），发布日旗标立即从时间轴移除，不等后台刷新 | `js_schedule_edit.html` `refreshReleaseFlag`（`effectiveEta` 为空时 `TL.itemSet.remove`） | test-report T5，截图 `r2-10`、`r2-11` |
+| R1-2 | 拖动落点吸附回原位时提示「位置没有变化」，不发请求、不进「保存中」 | `js_schedule_edit.html` `onSegmentMove`；`ConstantsUiWrite.js` `WT.DRAG_UNCHANGED` | test-report T6，截图 `r2-12` |
+| R1-3 | 只剩一个管理员时，删自己/降级自己提示的是「不能删除自己 / 不能把自己改成非管理员」（R28 的两种保护都保留，`NEED_ADMIN` 仍兜底） | `PeopleAdmin.js` `validatePeopleInvariants_`（自身检查提前） | test-report T7（失败请求不写表，人员表仍 25 人） |
+| R2-6 | `maintenanceSyncRelease` / `debugReleaseMismatch` 的运行顺序与备份要求写进交接文档 | `handover/01-看板功能说明.md` 第 11 节第 9 条 | 文档核对 |
+| R2-7 | 写进变更日志的原因不再带决策号：只改一次性维护同步这一条；已写入的第 146 行保持不动 | `ScheduleEtaSync.js` `RELEASE_MAINTENANCE_REASON` | 代码核对 |
+| R2-4 / R1-4 | r2-19 的时间轴空白在「改默认范围 → 保存 → 新开页面」两次都没复现；同时记录了一个既有行为：`VS.window` 存浏览器，重开页面先按上次范围 | 未改代码 | test-report T8，截图 `r2-13`、`r2-14`，`rounds/round-2/review.md` 第 5 节 |
