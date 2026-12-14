@@ -61,10 +61,28 @@
     });
     WEEK_GRID.dayPx = axisDayWidth(labels);
     labels.forEach(function (label) {
-      const near = new Date(util.toTime(label.x + AXIS_PROBE_PX).valueOf());
-      const day = new Date(near.getFullYear(), near.getMonth(), near.getDate());
-      writeAxisLabel(label.node, day, step.scale);
+      const day = axisLabelDay(label.node);
+      if (day) {
+        writeAxisLabel(label.node, day, step.scale);
+      }
     });
+  }
+
+  /**
+   * 一个日期标签对应的那一天：vis 用 transform 把标签摆在当天格子的左边缘，往右挪 1 像素再换回时间，
+   * 避开隐藏段的接缝和浮点误差。表头标记的点击（js_header_mark 的 clickedAxisDay）也用它，
+   * 保证「点到哪段文字就是哪一天」——周日「日 13→」比格子宽、溢到周一上时，按点击位置换算会落到周一（K1）。
+   * @param {HTMLElement} node 标签节点
+   * @return {?Date} 那一天；没有 transform（vis 用来量字宽的节点）或时间轴还没建好时为空
+   */
+  function axisLabelDay(node) {
+    const util = TL.timeline && TL.timeline.body && TL.timeline.body.util;
+    const match = AXIS_LABEL_X.exec((node && node.style.transform) || '');
+    if (!match || !util) {
+      return null;
+    }
+    const near = new Date(util.toTime(parseFloat(match[1]) + AXIS_PROBE_PX).valueOf());
+    return new Date(near.getFullYear(), near.getMonth(), near.getDate());
   }
 
   /**

@@ -5,6 +5,8 @@
   - 点了以后先在本地加上并重画表头和背景（不整体 setData，不闪），表头马上显示状态字「假」「班」「加」「请」「?」，
     保存中的加虚线下划线；再调 apiSaveCalendar，用返回的日历换上本地数据，后台再更新负载；失败时撤回并提示原因；
   - 日期表头文字（minorLabel）在这里统一生成：本周加粗、放假划线、上班换底色、状态字、周日周一的「→」（js_week_grid）。
+  - 点中的是哪一天按点中的日期标签算（K1）：周日「日 13→」比格子宽、溢到周一格子上时，按点击位置换算会落到周一，
+    所以先用点中的标签自己的位置换算，点空白处才用 vis 按位置算的时间。
   @author William.He
   @date 2026-12-08
 -->
@@ -90,6 +92,7 @@
 
   /**
    * vis 单击：点在日期表头（axis）上、而且是管理员时，弹出标记菜单。拖动松手后的那次单击不处理。
+   * 日期按点中的那个日期标签算（K1）：周日「日 13→」比格子宽、溢到周一上时，vis 按点击位置换算会落到周一。
    * @param {Object} props vis 点击事件
    * @return {void}
    */
@@ -103,7 +106,34 @@
     const event = props.event || {};
     const src = event.srcEvent || event;
     const center = event.center || { x: src.clientX, y: src.clientY };
-    openCalendarPop(dateToIso(new Date(props.time.valueOf())), center.x, center.y);
+    const day = clickedAxisDay(src) || new Date(props.time.valueOf());
+    openCalendarPop(dateToIso(day), center.x, center.y);
+  }
+
+  /**
+   * 点中的那个日期标签是哪一天（K1）：只认我们自己写的日期标签（vis-minor），换算复用 js_week_grid 的 axisLabelDay；
+   * 点在标签框的空白处、格子空白处、月份等其它标签上时返回空，交给 vis 按位置算出来的时间。
+   * @param {Event} src 原始 DOM 事件
+   * @return {?Date} 那一天
+   */
+  function clickedAxisDay(src) {
+    const target = src && src.target;
+    const label = target && target.closest ? target.closest('#timeline .vis-time-axis .vis-text.vis-minor') : null;
+    return label && insideLabelText(label, src.clientX) ? axisLabelDay(label) : null;
+  }
+
+  /**
+   * 横坐标是否落在标签的文字上（而不是标签框里的空白）：vis 每两天才写一个日期标签，标签框占两格、文字只占左边一段，
+   * 周日「日 13→」的文字因此会压到周一格子上（K1）。只有点在文字上才算这一天，点空白处仍按格子算。
+   * @param {HTMLElement} label 标签节点
+   * @param {number} x 点击的横坐标（窗口坐标）
+   * @return {boolean} 在文字上为 true
+   */
+  function insideLabelText(label, x) {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const rect = range.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right;
   }
 
   /** @return {boolean} 关掉表头菜单和帮助（Esc 用，js_card closeTopLayer）；有可关的为 true */
