@@ -113,7 +113,7 @@ function isWorkday_(iso, email) {
 
 /**
  * 一周的全部日子：周二到周六，加上归到这一周的前面的周日、周一（R10）。
- * 周日、周一默认休息，只有调休上班或加班时才会算上班。
+ * 周日、周一默认休息，只有调休上班或加班时才算上班。
  *
  * @param {string} weekStart 这一周的周二
  * @return {Array<string>} 7 天，按日期升序

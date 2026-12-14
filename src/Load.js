@@ -187,7 +187,7 @@ function roundLoadDays_(days) {
  * @param {?Object} cell 累加结果，这周没有排期时为空
  * @param {number} reserveRatio 插单预留比例
  * @param {string} display LOAD_DISPLAY 之一
- * @return {Object} avail、days、pct、level、adhoc、reserve、squeezed
+ * @return {Object} avail、days、pct、level、adhoc、reserve、squeezed、parts
  */
 function personWeekLoad_(person, weekStart, cell, reserveRatio, display) {
   const avail = availableDays_(person.email, weekStart);
