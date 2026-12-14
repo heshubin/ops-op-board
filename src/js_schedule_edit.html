@@ -351,7 +351,9 @@
     const moved = { start: dateToIso(start), end: dateToIso(addDays(end, -1)), person: lane ? personValue(lane.label) : row.person };
     TL.suppressClickUntil = Date.now() + OB.ui.VIEW.DRAG_CLICK_SUPPRESS_MS;
     if (moved.start === row.start && moved.end === row.end && moved.person === row.person) {
+      // 落点吸附回原位：不发请求，但要告诉主人「位置没有变化」，否则分不清拖动失败和没位移（R1-2）
       callback(null);
+      showToast(WT.DRAG_UNCHANGED);
       return;
     }
     // prevRelease：拖动前的发布日期，保存时作为冲突检查的原值，撤销时原样写回（D28）
@@ -381,6 +383,29 @@
     const current = TL.itemSet && TL.itemSet.get(id);
     if (current && item.effectiveEta) {
       TL.itemSet.update(markerVisItem(item, TL_MARK.FLAG, item.effectiveEta, { id: id, group: current.group }));
+    } else if (current) {
+      // 撤销后发布日期为空时旗标要一起消失，不能只等下一次后台刷新（R2-3）
+      TL.itemSet.remove(id);
+    }
+  }
+
+  /**
+   * 保存成功后重算这一段的悬停内容：段、发布日期、人天都变了，不重算会一直显示拖动前的值（R2-1）。
+   * 已经弹出的悬浮卡不会因数据更新重画，所以直接把它的内容换成新的。
+   * @param {Object} item 条目
+   * @param {string} visId 被拖那一段的 vis 条目 id
+   * @return {void}
+   */
+  function refreshSegmentTooltip(item, visId) {
+    const current = TL.itemSet && TL.itemSet.get(visId);
+    if (!current || !current.seg) {
+      return;
+    }
+    const title = tooltipHtml(item, current.seg);
+    TL.itemSet.update({ id: visId, title: title });
+    const tip = document.querySelector('.vis-tooltip');
+    if (tip && getComputedStyle(tip).display !== 'none') {
+      tip.innerHTML = title;
     }
   }
 
@@ -448,6 +473,7 @@
       applyScheduleResult(item, rows, result);
       applyReleaseLocally(item, result.release);
       refreshReleaseFlag(item);
+      refreshSegmentTooltip(item, ctx.visId);
       setSegmentSaving(ctx.visId, false);
       endQuietSave();
       showScheduleSavedToast(item, ctx, result);
