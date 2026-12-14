@@ -244,11 +244,9 @@ function normalizePersonRow_(raw, existing) {
  * @return {void}
  */
 function validatePeopleInvariants_(visitor, list, table) {
-  if (!list.some(function (p) { return p.role === ROLES.ADMIN; })) {
-    throw invalidError_(PEOPLE_MESSAGES.NEED_ADMIN);
-  }
   const visitorParts = splitEmail_(visitor.email) || { local: '' };
   const self = table.rows.find(function (p) { return (splitEmail_(p.email) || {}).local === visitorParts.local; });
+  // 自身检查放在「至少一个管理员」之前：只剩一个管理员时删自己/降级自己，提示的应该是「不能删除自己」这一类（R1-3）
   if (self) {
     const after = list.find(function (p) { return !p.isNew && p.name === self.name; });
     if (!after) {
@@ -260,6 +258,9 @@ function validatePeopleInvariants_(visitor, list, table) {
     if (splitEmail_(after.email).local !== visitorParts.local) {
       throw invalidError_(PEOPLE_MESSAGES.SELF_EMAIL);
     }
+  }
+  if (!list.some(function (p) { return p.role === ROLES.ADMIN; })) {
+    throw invalidError_(PEOPLE_MESSAGES.NEED_ADMIN);
   }
   validatePeopleGroups_(list);
 }

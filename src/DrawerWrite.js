@@ -55,10 +55,11 @@ function saveDrawerLocked_(visitor, number, schedule, fields) {
   // 检查全部在写之前做：字段冲突按打开信息栏时的旧值和表格现在的值比较，和先后两次保存时一样
   const values = checkFieldChanges_(visitor, record, fields.list, lookup);
   const plan = schedule ? checkScheduleLocked_(aux, record, schedule.rows, schedule.version, lookup) : null;
+  let manualRelease = false;
   if (plan) {
     // 发布日期同步（D28）：同时手改了「预计发布」时以用户填的值为准，不自动同步（发布日期的冲突由字段旧值检查）；
     // 否则对照看板上的有效发布日期，别人改过就按冲突拒绝
-    const manualRelease = fields.list.some(function (change) { return change.spec.kind === WRITE_KIND.RELEASE; });
+    manualRelease = fields.list.some(function (change) { return change.spec.kind === WRITE_KIND.RELEASE; });
     plan.release = normalizeReleaseRequest_(manualRelease ? { skip: true } : schedule.release);
     if (!manualRelease) {
       checkReleaseLocked_(record, plan.release);
@@ -78,6 +79,10 @@ function saveDrawerLocked_(visitor, number, schedule, fields) {
     const written = writeFieldChanges_(model, record, changes, opts, fields.reason);
     logs = logs.concat(written.logs);
     result = written.result;
+  }
+  if (scheduleResult && manualRelease) {
+    // 手填的发布日期写完字段才生效，提示要按写入后的有效日期重算，否则用的是旧 ETA（R2-2）
+    scheduleResult.warning = scheduleWarning_(plan.clean, manualReleaseEta_(record, fields.list, changes.values));
   }
   appendChangeLog_(aux, logs);
   if (fields.list.length) {

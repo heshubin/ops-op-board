@@ -218,6 +218,24 @@ function scheduleWarning_(rows, eta) {
 }
 
 /**
+ * 信息栏同时手改「预计发布」时，写入后的有效发布日期（R2-2）：填了新日期就用它（写 N 还是写 O，有效值都是它）；
+ * 清空时按 releaseColumnKey_ 的规则回退到另一列或空。
+ *
+ * @param {Object} record 需求行记录（写字段前）
+ * @param {Array<Object>} list normalizeFieldChanges_ 的结果
+ * @param {Array<string>} values 整理后的新值，和 list 一一对应
+ * @return {string} 写入后的有效发布日期，没有时为空串
+ */
+function manualReleaseEta_(record, list, values) {
+  const index = list.findIndex(function (change) { return change.spec.kind === WRITE_KIND.RELEASE; });
+  const next = index < 0 ? '' : values[index];
+  if (next) {
+    return next;
+  }
+  return dateIso_(record, FIELD.ETA_UPDATED) ? dateIso_(record, FIELD.ETA) : '';
+}
+
+/**
  * 整组替换：先在末尾追加新行，再倒着删掉这个编号原来的行。
  *
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} aux 辅助表格

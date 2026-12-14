@@ -18,7 +18,7 @@ const RELEASE_SYNC_REASON = '排期明细结束日变化，同步发布日期';
 const RELEASE_RESTORE_REASON = '撤销拖动，发布日期恢复为拖动前的值';
 
 /** 一次性维护同步（编号 801 等）的日志原因 */
-const RELEASE_MAINTENANCE_REASON = '上线后一次性同步：排期明细结束日变化，同步发布日期（D28）';
+const RELEASE_MAINTENANCE_REASON = '上线后一次性同步：排期明细结束日变化，同步发布日期';
 
 /**
  * 撤销时按顺序写回的两列：预计发布时间（N）、更新发布时间（O）。放在函数里：FIELD 在 Constants.js 里定义。
