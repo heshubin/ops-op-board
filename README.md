@@ -3,7 +3,7 @@
 技术组和业务对接用的项目看板：Google Apps Script 网页应用，数据源是 Google Sheet「Ops Project List」。看板提供时间轴、状态看板、风险清单、例会视图，操作写回表格，并自动处理编号、排序、归档、延期顺延和提醒。
 
 - 作者：William He（william.he@yamibuy.com）
-- 当前部署：「Ops Board 测试」= Apps Script **v26**
+- 当前部署：「Ops Board 测试」= Apps Script **v27**（2026-12-15：修 K1、删除 MailAuthTest）
 - 数据源：测试副本（里面是真实数据）。接入正式表属于 P5，需要主人另行批准
 - 开发工具：Trae（2026-12-15 从 Kiro 交接过来）
 

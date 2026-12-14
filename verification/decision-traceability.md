@@ -179,3 +179,14 @@
 | R30 | 重新打开：状态 1–5、OP List 已有同编号拒绝、只删 Closed OP 这一行 A–R 单元格、不动透视表、写完排序 | `ArchivedWrite.js` `reopenArchivedLocked_`、`writeReopenedRow_`（`deleteCells(SpreadsheetApp.Dimension.ROWS)`） | test-report T7：透视表合计 441 → 442 → 441 |
 | R31 | 四个显示范围参数，缺失或越界用默认，第一次保存时追加参数行 | `ViewSettings.js` `viewParam_`、`normalizeViewSettings_`、`writeOrAppendConfigParam_`；第 2 轮：`apiSaveViewSettings` 把配置页还没有的参数行也写上，第一次保存后 4 个参数都在配置页（UX4-8） | test-report T6 |
 | R32 | 打开和「今天」按设置，本次打开期间保留手动范围，范围不再存浏览器 | `js_timeline.html` `ensureTimeline`、`navigate`；`js_state.html` `loadViewState`、`saveViewState` | impl-log 冒烟：重新载入和新标签页打开都是 12/1–1/2（设置 1 / 3），localStorage 里没有 window；test-report T6，截图 ux3-17、18、18b |
+
+## 10. 第四轮：接手后 Round 1（2026-12-15，部署 v27）
+
+本轮不新增决策，只做三件事：修 U10 的点击缺陷 K1、把两句注释对齐线上、删掉 `MailAuthTest.js`。
+
+| 项 | 内容 | 代码位置 | 证据 |
+|---|---|---|---|
+| K1（U10 的缺陷修复） | 勾「显示全部日期」时周日标签「日 13→」比格子宽、溢到周一上，点文字中间打开的是周一。改为按**点中的日期标签**算日期，点标签框空白/格子空白仍按位置算 | `js_header_mark.html` `clickedAxisDay`、`insideLabelText`、`onHeaderClick`；`js_week_grid.html` `axisLabelDay`（`restoreAxisLabelMarkup` 共用） | `rounds/round-1/test-report.md` T1–T3，截图 `k1-01`、`k1-02`、`r1-01`～`r1-04` |
+| D28（线上复验） | 拖到别人泳道换人时同步发布日；信息栏同时手改发布日则以手填为准 | 未改代码，只验证 | test-report T6、T7（明细、Tech Owner、计划开始、N/O、日志、toast 全部核对） |
+| R28（线上复验） | 人员表防护 | 未改代码，只验证 | test-report T4、T5：两位管理员时删另一位允许；删自己/降级自己分别提示「不能删除自己」「不能把自己改成非管理员」；只剩一个管理员时提示「保存后至少要有一个管理员」 |
+| 清理 | `MailAuthTest.js` 无引用，已删除（v27 起线上不再有） | — | `rounds/round-1/impl-log.md` 第 1、6 节 |
