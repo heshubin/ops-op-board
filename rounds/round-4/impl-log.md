@@ -43,3 +43,13 @@
 2. 页头初版用整条黑→红渐变，主人否决（见 plan 第 9 节），v32 收敛成白底 + 3px 细条。
 3. Apps Script 页面刷新有缓存：`clasp deploy` 之后第一张截图仍拿到旧样式，`page.reload()` 并等 iframe 出现 `.topbar` 之后才是新版本。走查截图必须重新加载再拍。
 4. Playwright 的 iframe 是跨源嵌套，`page.screenshot` 能拍到，但选择器要按 frame 找 `.topbar` 所在的那一层（本页第 3 个 frame）。
+
+## 5. v33：logo 改用亚米官方文件
+
+- 来源：主人提供的 `Yami Logo.png`（5387×2137，透明底）与 `Yami Logo Stacked.png`（2141×2859）。
+- 处理：用 `rounds/round-4/screens/make-logo.ps1`（System.Drawing）读 alpha 通道找内容边界，裁出左侧圆形图标 2137×2133，双三次缩到 **96×96**（显示 34px，2 倍清晰度），存 `logo-mark.png`（2.1 KB），再转 base64 写进 `css_brand.html` 的 `:root { --logo-img: url("data:image/png;base64,…"); }`。
+- 使用处：`.brand-mark`（34px，页头）和 `.tl-empty::before`（20px，空状态），共用同一个变量，CSS 里只存一份 base64。
+- `index.html`：`.brand-mark` 里的手画 `<svg>` 删掉，只留空 `<span class="brand-mark" aria-hidden="true"></span>`；`YAMI 亚米`、`#hdr-title`、`#hdr-env` 不变。
+- 为什么不直接用横版整图（图标 + 字标）：整图缩到 34px 高时，字标里的「亚米」只有几个像素宽，糊成一团；文字用 HTML 字体渲染更清楚。若以后要换成整图，把 `--logo-img` 换成 80px 高的横版裁图即可。
+- 踩坑：PowerShell 脚本里有中文注释时，PS 5.1 按 ANSI 读会把后续行吞掉，循环变量全成了空值；改成纯 ASCII 注释后正常。另外源图是透明底，判「有内容」要按 alpha，不能只看 RGB。
+- 版本：`clasp push` → `clasp version "v33: 页头改用官方 logo 图标"` → 部署到测试部署 **@33**。

@@ -221,15 +221,16 @@
 | 弹窗底部位置与文案 | 日历操作区移到「已有例外」之后，「关闭」改「取消」 | `js_admin_calendar.html` | U6，截图 `r3-05` |
 | 工具栏尺寸 | 「清除筛选」改小号，与图例/最大化一致 | `js_state.html` | U12，截图 `r3-11` |
 
-## 13. 第七轮：接手后 Round 4（2026-12-15，部署 v32）——U13 品牌视觉
+## 13. 第七轮：接手后 Round 4（2026-12-15，部署 v33）——U13 品牌视觉
 
 本轮新增一条视觉规范（不改变 D1–D28 / U1–U12 的业务决策）：
 
-**U13 亚米品牌视觉**：标识用品牌红圆「y.」+ 「YAMI 亚米」字标；品牌红 `--brand #e60012` 只用于 logo、页头 3px 细条、当前标签、主按钮；危险动作用 `--danger #a61b1b`；`--red #e5484d` 继续专管逾期/风险/今天线；页头白底（内部工具，不用大面积红）；动效时长 `--t-fast .15s`、缓动 `--ease`，并支持 `prefers-reduced-motion`。
+**U13 亚米品牌视觉**：标识用**亚米官方 logo 图标**（官方 PNG 裁成 96×96 内联为 `--logo-img`）+ 「YAMI 亚米」字标；品牌红 `--brand #e60012` 只用于 logo、页头 3px 细条、当前标签、主按钮；危险动作用 `--danger #a61b1b`；`--red #e5484d` 继续专管逾期/风险/今天线；页头白底（内部工具，不用大面积红）；动效时长 `--t-fast .15s`、缓动 `--ease`，并支持 `prefers-reduced-motion`。
 
 | 项 | 落地 | 代码位置 | 证据 |
 |---|---|---|---|
-| 页头品牌化 | 白底 + 顶部 3px 品牌红细条；红圆「y.」34px + YAMI 亚米字标，原标题降为副标题 | `index.html`、`css_main.html`、`css_brand.html` | 截图 `r4-13`（1440）、`r4-15`（1024） |
+| 页头品牌化 | 白底 + 顶部 3px 品牌红细条；官方 logo 图标 34px + YAMI 亚米字标，原标题降为副标题 | `index.html`、`css_main.html`、`css_brand.html` | 截图 `r4-23`（1440）、`r4-25`（1024） |
+| 官方 logo 内联 | 横版官方 PNG 裁出圆标 96×96（2.1 KB）转 base64，存 `:root --logo-img`；页头 34px、空状态 20px 共用；不引外链 | `css_brand.html`、`index.html` | 截图 `r4-23`、`r4-26`；`.brand-mark` computed 为 base64 PNG |
 | 红色收敛（主人反馈后） | v31 整条黑→红渐变被否，v32 改白底；页头按钮、铃铛改白底描边；分段/最大化选中改深蓝 | `css_main.html`、`css_admin.html`、`rounds/round-4/plan.md` 第 9 节 | 对比 `r4-02`（v31）与 `r4-13`（v32） |
 | 品牌色 token | `--brand`/`--brand-dark`/`--brand-tint`/`--brand-ink`/`--danger`/`--ease`/`--t-fast` | `css_main.html` `:root` | computed：`.btn-primary` = `rgb(230,0,18)`，`--red` 未变 |
 | 动效 | 按钮/卡片/条块过渡 0.15s、卡片悬停抬升 1px、logo 入场 `brand-in`、空状态小标记浮动，减弱动效偏好时全关 | `css_brand.html` | `.btn` transition-property 四项，`animation-name: brand-in` |
