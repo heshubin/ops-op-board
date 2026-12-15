@@ -220,3 +220,18 @@
 | 主按钮位置 | 小卡片改「关闭｜打开详情」；铃铛「移回 Developing」放到最右；例会只留一个主按钮 | `js_card.html`、`js_admin_panels.html`、`js_meeting.html` | U8、U11；铃铛无数据，仅代码核对 |
 | 弹窗底部位置与文案 | 日历操作区移到「已有例外」之后，「关闭」改「取消」 | `js_admin_calendar.html` | U6，截图 `r3-05` |
 | 工具栏尺寸 | 「清除筛选」改小号，与图例/最大化一致 | `js_state.html` | U12，截图 `r3-11` |
+
+## 13. 第七轮：接手后 Round 4（2026-12-15，部署 v32）——U13 品牌视觉
+
+本轮新增一条视觉规范（不改变 D1–D28 / U1–U12 的业务决策）：
+
+**U13 亚米品牌视觉**：标识用品牌红圆「y.」+ 「YAMI 亚米」字标；品牌红 `--brand #e60012` 只用于 logo、页头 3px 细条、当前标签、主按钮；危险动作用 `--danger #a61b1b`；`--red #e5484d` 继续专管逾期/风险/今天线；页头白底（内部工具，不用大面积红）；动效时长 `--t-fast .15s`、缓动 `--ease`，并支持 `prefers-reduced-motion`。
+
+| 项 | 落地 | 代码位置 | 证据 |
+|---|---|---|---|
+| 页头品牌化 | 白底 + 顶部 3px 品牌红细条；红圆「y.」34px + YAMI 亚米字标，原标题降为副标题 | `index.html`、`css_main.html`、`css_brand.html` | 截图 `r4-13`（1440）、`r4-15`（1024） |
+| 红色收敛（主人反馈后） | v31 整条黑→红渐变被否，v32 改白底；页头按钮、铃铛改白底描边；分段/最大化选中改深蓝 | `css_main.html`、`css_admin.html`、`rounds/round-4/plan.md` 第 9 节 | 对比 `r4-02`（v31）与 `r4-13`（v32） |
+| 品牌色 token | `--brand`/`--brand-dark`/`--brand-tint`/`--brand-ink`/`--danger`/`--ease`/`--t-fast` | `css_main.html` `:root` | computed：`.btn-primary` = `rgb(230,0,18)`，`--red` 未变 |
+| 动效 | 按钮/卡片/条块过渡 0.15s、卡片悬停抬升 1px、logo 入场 `brand-in`、空状态小标记浮动，减弱动效偏好时全关 | `css_brand.html` | `.btn` transition-property 四项，`animation-name: brand-in` |
+| 空状态 | 文字前 20px「y.」小标记 + 2px 浮动 | `css_brand.html` `.tl-empty::before` | 截图 `r4-16` |
+| 窄屏页头 | ≤1180px 折两行，避免「中国时间」竖排（v31 时 1024 宽页头 237px） | `css_brand.html` `@media (max-width: 1180px)` | 截图 `r4-15`，页头 116px |
