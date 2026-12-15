@@ -45,8 +45,9 @@
   .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 4px 12px; cursor: pointer;
     min-height: var(--btn-h); min-width: var(--btn-min-w); line-height: 1.35; }
   .btn:hover { border-color: #c5cfe2; background: #f8faff; }
-  .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-  .btn-primary:hover { background: var(--brand-dark); }
+  /* 主按钮保持原来的蓝底（U13）：品牌红只放在 logo、页头细条和当前标签上 */
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #2f5fc4; }
   .btn-header { background: #fff; border-color: var(--line); color: var(--ink); }
   .btn-header:hover { background: #f8faff; border-color: #c5cfe2; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
