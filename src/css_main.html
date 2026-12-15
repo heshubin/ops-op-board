@@ -10,6 +10,12 @@
     --radius: 10px; --shadow: 0 1px 3px rgba(15, 23, 42, .07);
     /* 按钮规范：一组按钮的间距、常用高度、主按钮最小宽度（U12，全站统一） */
     --btn-gap: 10px; --btn-h: 30px; --btn-h-small: 26px; --btn-min-w: 64px;
+    /* 亚米品牌色（U13）：品牌红只在页头和主按钮上用，--danger 是危险动作的深砖红，
+       --red 继续专管逾期、风险、今天线这些语义红，三种红按用途分开 */
+    --brand: #e60012; --brand-dark: #c00010; --brand-tint: #fff2f3; --brand-ink: #17171a;
+    --danger: #a61b1b;
+    /* 动效统一口径（U13）：过渡时长和缓动只在这里定义，减弱动效偏好时全部关掉 */
+    --ease: cubic-bezier(.2, .7, .3, 1); --t-fast: .15s;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
@@ -20,37 +26,39 @@
   [hidden] { display: none !important; }
 
   /* 页头 */
-  .topbar { display: flex; align-items: center; gap: 18px; padding: 8px 24px; color: #fff;
-    background: linear-gradient(90deg, var(--navy), var(--blue)); }
+  /* 页头：白底 + 顶部 3px 品牌红细条（U13）；内部工具每天长时间看，红色只留在标识和主操作上 */
+  .topbar { position: relative; display: flex; align-items: center; gap: 18px; padding: 9px 24px; color: var(--ink);
+    background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+  .topbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--brand); }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
-  .env-badge { font-size: 11px; padding: 1px 8px; border-radius: 9px; background: rgba(255, 255, 255, .22); }
+  .env-badge { font-size: 11px; padding: 1px 8px; border-radius: 9px; background: #fff3dc; color: #9a6200; }
   .hdr-meta { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
-  .hdr-note { font-size: 12px; opacity: .9; }
-  .hdr-chip { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: rgba(255, 255, 255, .16); }
+  .hdr-note { font-size: 12px; color: var(--sub); }
+  .hdr-chip { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: var(--soft); color: #4b5a78; }
   .hdr-right { display: flex; align-items: center; gap: 12px; }
   .visitor { font-weight: 600; }
-  .visitor small { font-weight: 500; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: rgba(255, 255, 255, .22); }
-  .updated { font-size: 11px; opacity: .8; }
+  .visitor small { font-weight: 500; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: #eef2f9; color: #4b5a78; }
+  .updated { font-size: 11px; color: var(--sub); }
 
   /* 按钮 */
   .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 4px 12px; cursor: pointer;
     min-height: var(--btn-h); min-width: var(--btn-min-w); line-height: 1.35; }
   .btn:hover { border-color: #c5cfe2; background: #f8faff; }
-  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .btn-primary:hover { background: #2f5fc4; }
-  .btn-header { background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .45); color: #fff; }
-  .btn-header:hover { background: rgba(255, 255, 255, .28); }
+  .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .btn-header { background: #fff; border-color: var(--line); color: var(--ink); }
+  .btn-header:hover { background: #f8faff; border-color: #c5cfe2; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
   .seg button { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--line); }
   .seg button:last-child { border-right: 0; }
-  .seg button.on { background: var(--blue); color: #fff; }
+  .seg button.on { background: var(--navy); color: #fff; }
 
   /* 标签页和筛选条 */
   .tabs { display: flex; gap: 4px; padding: 6px 24px 0; background: #fff; border-bottom: 1px solid var(--line); }
   .tab { border: 0; background: transparent; padding: 8px 16px; cursor: pointer; color: var(--sub); font-weight: 600;
     border-bottom: 3px solid transparent; }
-  .tab.on { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab.on { color: var(--brand); border-bottom-color: var(--brand); }
   .tab .count { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--soft); color: var(--sub); }
   .tab .count.alert { background: #fdecec; color: var(--red); }
   .filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 6px 24px; background: #fff;
@@ -62,7 +70,7 @@
   .filterbar .spacer { flex: 1; }
 
   main { padding: 10px 24px 28px; }
-  .card { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid #eceff5; border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 14px; }
   .card h2 { margin: 0 0 4px; font-size: 15px; }
   .hint, .view-hint { color: var(--sub); font-size: 12px; }
   .view-hint { margin: 2px 0 10px; }
@@ -90,7 +98,7 @@
   .toolbar.is-compact { gap: 6px 8px; }
   /* 小卡片和信息栏打开时会拿到键盘焦点（Esc 才能关），不画焦点框 */
   .item-card:focus, .drawer:focus { outline: none; }
-  .btn-max.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-max.on { background: var(--navy); border-color: var(--navy); color: #fff; }
   .js-refresh.is-spinning::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px;
     border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
 
@@ -183,7 +191,7 @@
   .plan-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; }
   .plan-table th, .plan-table td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
   .plan-table th { background: var(--soft); color: var(--sub); font-weight: 600; text-align: left; }
-  .plan-table th.cur { background: #fff1f1; color: var(--red); }
+  .plan-table th.cur { background: var(--brand-tint); color: var(--red); }
   .plan-table td.person { width: 170px; font-weight: 600; background: #fbfcfe; }
   .chip { display: block; border-left: 3px solid var(--grey); background: var(--soft); border-radius: 5px; padding: 3px 7px;
     margin-bottom: 4px; font-size: 12px; line-height: 1.35; word-break: break-word; }
@@ -205,7 +213,7 @@
   .modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--btn-gap); margin-top: var(--btn-gap); }
   .loading-mask { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center;
     justify-content: center; background: rgba(244, 246, 251, .72); z-index: 40; color: var(--sub); }
-  .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #d5deef; border-top-color: var(--blue);
+  .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #d5deef; border-top-color: var(--brand);
     animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -221,8 +229,8 @@
   .vis-panel.vis-bottom .vis-time-axis .vis-text.vis-major { visibility: hidden; }
   .vis-time-axis .vis-grid.vis-minor { border-color: #eef1f7; }
   .vis-time-axis .vis-grid.vis-major { border-color: #d5dbe7; }
-  .cur-week-band { position: absolute; top: 0; bottom: 0; background: #fff1f1; border-left: 1px solid #f5c2c4;
-    border-right: 1px solid #f5c2c4; pointer-events: none; z-index: 0; }
+  .cur-week-band { position: absolute; top: 0; bottom: 0; background: var(--brand-tint); border-left: 1px solid rgba(230, 0, 18, .22);
+    border-right: 1px solid rgba(230, 0, 18, .22); pointer-events: none; z-index: 0; }
   .vis-panel.vis-top .vis-time-axis { position: relative; z-index: 1; }
 
   /* 今天：红色虚线，标签在线的底部（底部时间轴那一行），不遮挡条块 */
@@ -231,8 +239,8 @@
     border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
 
   /* 未来 4 周计划窗口 */
-  .vis-item.vis-background.bg-plan { background: rgba(58, 111, 216, .03); border-left: 1px solid rgba(58, 111, 216, .2);
-    border-right: 1px solid rgba(58, 111, 216, .2); }
+  .vis-item.vis-background.bg-plan { background: rgba(230, 0, 18, .03); border-left: 1px solid rgba(230, 0, 18, .2);
+    border-right: 1px solid rgba(230, 0, 18, .2); }
 
   /* 条块：颜色 = 状态；1/2 虚线、3/4/5 实线、6/7/8 灰色。
      文字裁剪在条块以内，过长省略，不再叠到相邻条块上（第 10 项）；点状标记的文字仍写在旁边（Q3） */
@@ -264,7 +272,7 @@
   .vis-timeline .vis-item.bar-dashed { border-style: dashed; background: #fff; }
   .vis-timeline .vis-item.bar-solid { border-style: solid; }
   .vis-timeline .vis-item.bar-grey { border-style: solid; border-color: #b8bfcc; background: #e8ebf0; color: #6b7280; }
-  .vis-item.vis-selected { box-shadow: 0 0 0 2px rgba(58, 111, 216, .35); }
+  .vis-item.vis-selected { box-shadow: 0 0 0 2px rgba(230, 0, 18, .3); }
   .vis-item.is-hl { box-shadow: 0 0 0 3px rgba(229, 72, 77, .35); z-index: 5; }
   .vis-item.has-risk { box-shadow: inset 3px 0 0 var(--red); }
   .vis-item.vis-point { border: 0; background: transparent; }

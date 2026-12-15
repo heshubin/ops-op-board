@@ -38,7 +38,7 @@
   .ld.ld-days b { color: var(--navy); }
   .ld.ld-empty b { color: #b6bfd0; font-weight: 500; }
   .ld.has-squeeze::after { content: "⚠"; font-size: 9px; color: var(--red); line-height: 9px; }
-  .ld:hover { box-shadow: 0 0 0 2px rgba(58, 111, 216, .25); }
+  .ld:hover { box-shadow: 0 0 0 2px rgba(230, 0, 18, .22); }
 
   /* ===== 团队汇总条 ===== */
   .team-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; }
@@ -46,7 +46,7 @@
   /* 周卡片收紧行高和内边距，给时间轴多留高度（体验升级第 9 项） */
   .team-cell { flex: 0 0 auto; min-width: 168px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 3px 10px;
     box-shadow: var(--shadow); font-size: 11.5px; line-height: 1.3; }
-  .team-cell.cur { border-color: #f5c2c4; background: #fffafa; }
+  .team-cell.cur { border-color: #f3c3c7; background: var(--brand-tint); }
   .team-cell h4 { margin: 0 0 2px; font-size: 12px; color: var(--navy); display: flex; justify-content: space-between; }
   .team-cell .row { display: flex; justify-content: space-between; gap: 10px; color: var(--sub); }
   .team-cell .row b { color: var(--ink); }
@@ -76,12 +76,12 @@
 
   /* ===== 铃铛和提醒面板 ===== */
   .hdr-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px;
-    border: 1px solid rgba(255, 255, 255, .45); border-radius: 8px; background: rgba(255, 255, 255, .15); color: #fff; cursor: pointer; padding: 0; }
-  .hdr-bell:hover { background: rgba(255, 255, 255, .28); }
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; padding: 0; }
+  .hdr-bell:hover { background: #f8faff; border-color: #c5cfe2; }
   .hdr-bell svg { width: 17px; height: 17px; fill: currentColor; }
   .hdr-bell .badge { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
     background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; box-sizing: border-box;
-    border: 2px solid #2b59b8; }
+    border: 2px solid #fff; }
   .bell-panel { position: fixed; top: 58px; right: 18px; width: min(460px, 94vw); max-height: calc(100vh - 80px); overflow-y: auto;
     background: #fff; border-radius: 12px; box-shadow: 0 12px 34px rgba(15, 23, 42, .28); z-index: 46; padding: 12px 14px; }
   .bell-panel h3 { margin: 0 0 8px; font-size: 14px; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }

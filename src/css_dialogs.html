@@ -21,7 +21,7 @@
   .drawer-foot { display: flex; align-items: center; gap: var(--btn-gap); padding: 10px 18px; border-top: 1px solid var(--line); background: #fff; }
   .drawer-foot .hint { flex: 1; }
   .drawer-head { display: flex; align-items: flex-start; gap: var(--btn-gap); padding: 14px 18px; border-bottom: 1px solid var(--line);
-    background: linear-gradient(90deg, #f3f6fc, #fff); }
+    background: linear-gradient(90deg, var(--brand-tint), #fff); }
   .drawer-head .ttl { flex: 1; min-width: 0; }
   .drawer-head .ttl .nm { font-size: 15px; font-weight: 700; line-height: 1.4; word-break: break-word; margin-top: 3px; }
   .drawer-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 28px; }
@@ -75,7 +75,8 @@
   .sched-total { margin-left: auto; color: var(--sub); }
   /* 小号按钮只降高度和字号，不继承主按钮的最小宽度，避免行内按钮被撑宽 */
   .btn-small { padding: 1px 8px; font-size: 12px; min-height: var(--btn-h-small); min-width: 0; line-height: 1.35; }
-  .btn-danger { color: var(--red); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: #fdf3f3; border-color: #e0b4b4; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
 
   /* 新增表单 */
