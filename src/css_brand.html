@@ -5,9 +5,10 @@
   @date 2026-12-15
 -->
 <style>
-  /* ===== 页头品牌区：品牌红圆「y.」+ YAMI 亚米字标 + 原标题降为副标题 ===== */
-  .brand-mark { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; }
-  .brand-mark svg { display: block; width: 34px; height: 34px; }
+  /* 官方 logo：用亚米提供的 PNG（去掉四周留白、缩到 96×96），转成 data URI 内联，不依赖外链；
+     页头标识和空状态小标记共用这一份（U13） */
+  :root { --logo-img: url("data:image/png;base64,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"); }
+  .brand-mark { flex: 0 0 auto; display: block; width: 34px; height: 34px; background: var(--logo-img) no-repeat center / contain; }
   .brand-text { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
   .brand-word { font-size: 13px; font-weight: 800; letter-spacing: .16em; }
   .brand-word i { font-style: normal; font-weight: 700; font-size: 12px; letter-spacing: .08em; margin-left: 3px; }
@@ -27,11 +28,10 @@
   .filterbar select:focus-visible, .form-grid input:focus-visible, .form-grid select:focus-visible {
     outline: 2px solid rgba(230, 0, 18, .35); outline-offset: 1px; }
 
-  /* ===== 空状态：文字前面一个「y.」小标记，慢速上下浮动 ===== */
+  /* ===== 空状态：文字前面一个官方 logo 小标记，慢速上下浮动 ===== */
   .tl-empty { font-weight: 600; }
   .tl-empty::before { content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 8px; vertical-align: -5px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e60012'/%3E%3Ctext x='19' y='29' font-family='Segoe UI,Arial,sans-serif' font-size='27' font-weight='800' fill='%23fff' text-anchor='middle'%3Ey.%3C/text%3E%3C/svg%3E")
-    no-repeat center / contain; animation: empty-float 3.2s var(--ease) infinite; }
+    background: var(--logo-img) no-repeat center / contain; animation: empty-float 3.2s var(--ease) infinite; }
   @keyframes empty-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 
   /* ===== 窄屏页头：1024 一带放不下一行，折成两行，避免中国时间被挤成竖排 ===== */
