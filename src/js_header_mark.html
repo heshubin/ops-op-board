@@ -196,7 +196,9 @@
       closeFloatingPops();
       openCalendarDialog(iso);
     };
-    append(pop, [el('h4', '', fmtMdw(iso)), existingMarksNode(iso), allRow, personRow, note, status,
+    // 标题右侧给一个「关闭」按钮（和工具栏使用说明的浮层一样），不用只能点外面或按 Esc
+    const close = popButton(UXT.CLOSE, closeFloatingPops);
+    append(pop, [append(el('h4'), [el('span', '', fmtMdw(iso)), close]), existingMarksNode(iso), allRow, personRow, note, status,
       append(el('div', 'pop-row'), [batch]), el('div', 'hint', UXT.POP_HIDDEN_HINT)]);
   }
 
