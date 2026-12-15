@@ -234,6 +234,7 @@
 | 页头名称简化（v34） | 副标题由「Ops × Tech 项目看板」改为「Ops × Tech 看板」；浏览器标签与邮件前缀不改 | `ConstantsUi.js` `BOARD_NAME` | 页面实测 `#hdr-title`，截图 `r4-27` |
 | 主按钮回退蓝色（v36） | `.btn-primary` 由品牌红改回 `--blue #3a6fd8`；红色按钮观感不好 | `css_main.html` `.btn-primary` | 截图 `r4-29`，computed `rgb(58, 111, 216)` |
 | 计划窗口底色回退（v35） | `.bg-plan` 由品牌红 3% 改回淡蓝灰 3% | `css_main.html` `.bg-plan` | 截图 `r4-28`，computed `rgba(58,111,216,.03)` |
+| 日期表头逐日显示（v37） | vis `maxMinorChars` 7→4（每格最小宽度 49px→28px，匹配「三 15」），4 周/2 周逐日显示；8 周仍自动隔天 | `ConstantsUi.js` `AXIS_MAX_MINOR_CHARS`、`js_timeline.html` `timelineOptions` | 截图 `r4-30`，`step=1` |
 | 红色收敛（主人反馈后） | v31 整条黑→红渐变被否，v32 改白底；页头按钮、铃铛改白底描边；分段/最大化选中改深蓝 | `css_main.html`、`css_admin.html`、`rounds/round-4/plan.md` 第 9 节 | 对比 `r4-02`（v31）与 `r4-13`（v32） |
 | 品牌色 token | `--brand`/`--brand-dark`/`--brand-tint`/`--brand-ink`/`--danger`/`--ease`/`--t-fast` | `css_main.html` `:root` | computed：`.btn-primary` = `rgb(230,0,18)`，`--red` 未变 |
 | 动效 | 按钮/卡片/条块过渡 0.15s、卡片悬停抬升 1px、logo 入场 `brand-in`、空状态小标记浮动，减弱动效偏好时全关 | `css_brand.html` | `.btn` transition-property 四项，`animation-name: brand-in` |
