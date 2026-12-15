@@ -231,6 +231,7 @@
 |---|---|---|---|
 | 页头品牌化 | 白底 + 顶部 3px 品牌红细条；官方 logo 图标 34px + YAMI 亚米字标，原标题降为副标题 | `index.html`、`css_main.html`、`css_brand.html` | 截图 `r4-23`（1440）、`r4-25`（1024） |
 | 官方 logo 内联 | 横版官方 PNG 裁出圆标 96×96（2.1 KB）转 base64，存 `:root --logo-img`；页头 34px、空状态 20px 共用；不引外链 | `css_brand.html`、`index.html` | 截图 `r4-23`、`r4-26`；`.brand-mark` computed 为 base64 PNG |
+| 页头名称简化（v34） | 副标题由「Ops × Tech 项目看板」改为「Ops × Tech 看板」；浏览器标签与邮件前缀不改 | `ConstantsUi.js` `BOARD_NAME` | 页面实测 `#hdr-title`，截图 `r4-27` |
 | 红色收敛（主人反馈后） | v31 整条黑→红渐变被否，v32 改白底；页头按钮、铃铛改白底描边；分段/最大化选中改深蓝 | `css_main.html`、`css_admin.html`、`rounds/round-4/plan.md` 第 9 节 | 对比 `r4-02`（v31）与 `r4-13`（v32） |
 | 品牌色 token | `--brand`/`--brand-dark`/`--brand-tint`/`--brand-ink`/`--danger`/`--ease`/`--t-fast` | `css_main.html` `:root` | computed：`.btn-primary` = `rgb(230,0,18)`，`--red` 未变 |
 | 动效 | 按钮/卡片/条块过渡 0.15s、卡片悬停抬升 1px、logo 入场 `brand-in`、空状态小标记浮动，减弱动效偏好时全关 | `css_brand.html` | `.btn` transition-property 四项，`animation-name: brand-in` |
