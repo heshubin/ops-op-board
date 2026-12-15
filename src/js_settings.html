@@ -45,7 +45,8 @@
       return;
     }
     const ctx = { token: modal.token, settings: cachedSettings(), panes: {}, dirty: {}, tabButtons: {},
-      body: el('div', 'set-body'), status: el('div', 'set-status') };
+      body: el('div', 'set-body'), status: el('div', 'set-status'), saveByTab: {}, saveCurrent: null,
+      currentTab: SETTINGS.tab, saveButton: null };
     const bar = el('div', 'set-tabs');
     settingsTabs().forEach(function (def) {
       const button = el('button', 'set-tab', def.label);
@@ -57,8 +58,17 @@
     const close = el('button', 'btn', UXT.CLOSE);
     close.type = 'button';
     close.onclick = closeFormModal;
+    // 保存统一放在弹窗底部，和关闭同一行（次要操作在左、主要操作在右）；当前页没有保存动作时隐藏
+    ctx.saveButton = el('button', 'btn btn-primary', UXT.SAVE);
+    ctx.saveButton.type = 'button';
+    ctx.saveButton.hidden = true;
+    ctx.saveButton.onclick = function () {
+      if (ctx.saveCurrent) {
+        ctx.saveCurrent();
+      }
+    };
     modal.mask.appendChild(append(el('div', 'form-box wide set-box'), [el('h2', '', UXT.SETTINGS_TITLE), bar, ctx.status, ctx.body,
-      append(el('div', 'form-actions'), [close])]));
+      append(el('div', 'form-actions'), [close, ctx.saveButton])]));
     showSettingsTab(ctx, SETTINGS.tab);
     setSettingsStatus(ctx, ctx.settings ? UXT.LOADING_FRESH : UXT.LOADING_FIRST, false);
     callServer('apiGetSettings').then(function (fresh) {
@@ -96,6 +106,7 @@
    */
   function showSettingsTab(ctx, key) {
     SETTINGS.tab = key;
+    ctx.currentTab = key;
     Object.keys(ctx.tabButtons).forEach(function (k) { ctx.tabButtons[k].classList.toggle('on', k === key); });
     if (!ctx.panes[key]) {
       const pane = el('div', 'set-pane');
@@ -107,6 +118,19 @@
       renderSettingsPane(ctx, key);
     }
     Object.keys(ctx.panes).forEach(function (k) { ctx.panes[k].hidden = k !== key; });
+    ctx.saveCurrent = ctx.saveByTab[key] || null;
+    syncSettingsSave(ctx);
+  }
+
+  /**
+   * 按当前页有没有保存动作，显示或隐藏底部「保存」；初始化时按钮先藏起来，避免闪一下。
+   * @param {Object} ctx 弹窗上下文
+   * @return {void}
+   */
+  function syncSettingsSave(ctx) {
+    if (ctx.saveButton) {
+      ctx.saveButton.hidden = !ctx.saveCurrent;
+    }
   }
 
   /**
@@ -119,6 +143,7 @@
     const pane = ctx.panes[key];
     pane.innerHTML = '';
     ctx.dirty[key] = false;
+    ctx.saveByTab[key] = null;
     if (!ctx.settings) {
       pane.appendChild(el('div', 'hint', UXT.LOADING_FIRST));
       return;
@@ -145,6 +170,9 @@
         pane.insertBefore(el('div', 'notice set-fresh', UXT.FRESH_CHANGED), pane.firstChild);
       }
     });
+    // 刚重画过的当前页换了保存函数，底部按钮跟着换；其他页重画不影响当前页
+    ctx.saveCurrent = ctx.saveByTab[ctx.currentTab] || null;
+    syncSettingsSave(ctx);
   }
 
   /**
@@ -180,20 +208,22 @@
     frequency.addEventListener('change', syncWeekday);
     syncWeekday();
     const error = el('div', 'form-error');
-    const save = settingsSaveButton(function () {
-      return callServer('apiSaveSettings', { frequency: frequency.value, weekday: weekday.value, hour: Number(hour.value) })
-        .then(function (result) {
-          mergeSettings(ctx, result);
-          ctx.dirty[UX.TAB_KEYS.MAIL] = false;
-          showToast(ADT.SETTINGS_SAVED);
-        });
-    }, error);
+    ctx.saveByTab[UX.TAB_KEYS.MAIL] = function () {
+      runSettingsSave(ctx, error, function () {
+        return callServer('apiSaveSettings', { frequency: frequency.value, weekday: weekday.value, hour: Number(hour.value) })
+          .then(function (result) {
+            mergeSettings(ctx, result);
+            ctx.dirty[UX.TAB_KEYS.MAIL] = false;
+            showToast(ADT.SETTINGS_SAVED);
+          });
+      });
+    };
     const grid = el('div', 'form-grid three');
     append(grid, [labelled(ADT.SETTINGS_FREQUENCY, frequency), labelled(ADT.SETTINGS_WEEKDAY, weekday), labelled(ADT.SETTINGS_HOUR, hour),
       el('div', 'full field-note', ADT.SETTINGS_RECIPIENTS + OB.T.COLON + (s.recipients || []).join(OB.T.LIST_JOINER) + OB.T.SEPARATOR +
         ADT.SETTINGS_LAST + OB.T.COLON + (s.lastPeriod || ADT.SETTINGS_NONE)),
       el('div', 'full field-note', ADT.SETTINGS_TEST_NOTE)]);
-    append(pane, [el('p', 'dlg-hint', ADT.SETTINGS_HINT), grid, error, append(el('div', 'form-actions'), [save])]);
+    append(pane, [el('p', 'dlg-hint', ADT.SETTINGS_HINT), grid, error]);
   }
 
   /**
@@ -212,28 +242,29 @@
       meetingFuture: weekSelect(R.FUTURE_MIN, R.FUTURE_MAX, view.meetingFuture)
     };
     const error = el('div', 'form-error');
-    const save = settingsSaveButton(function () {
-      const input = {};
-      Object.keys(inputs).forEach(function (key) { input[key] = Number(inputs[key].value); });
-      return callServer('apiSaveViewSettings', input).then(function (result) {
-        mergeSettings(ctx, { view: result.view });
-        if (OB.data) {
-          OB.data.viewDefaults = result.view;
-        }
-        ctx.dirty[UX.TAB_KEYS.VIEW] = false;
-        showToast(UXT.VIEW_SAVED);
-        if (typeof renderMeetingHead === 'function' && OB.data) {
-          renderMeetingHead();
-        }
-        // 现读表格重建快照，新打开的页面不用等每分钟的定时任务（UX4-2）；不调 setWindow，本页范围不变（R32）
-        refreshQuietly(true);
+    ctx.saveByTab[UX.TAB_KEYS.VIEW] = function () {
+      runSettingsSave(ctx, error, function () {
+        const input = {};
+        Object.keys(inputs).forEach(function (key) { input[key] = Number(inputs[key].value); });
+        return callServer('apiSaveViewSettings', input).then(function (result) {
+          mergeSettings(ctx, { view: result.view });
+          if (OB.data) {
+            OB.data.viewDefaults = result.view;
+          }
+          ctx.dirty[UX.TAB_KEYS.VIEW] = false;
+          showToast(UXT.VIEW_SAVED);
+          if (typeof renderMeetingHead === 'function' && OB.data) {
+            renderMeetingHead();
+          }
+          // 现读表格重建快照，新打开的页面不用等每分钟的定时任务（UX4-2）；不调 setWindow，本页范围不变（R32）
+          refreshQuietly(true);
+        });
       });
-    }, error);
+    };
     const daily = append(el('div', 'form-grid'), [labelled(UXT.VIEW_PAST, inputs.past), labelled(UXT.VIEW_FUTURE, inputs.future)]);
     const meeting = append(el('div', 'form-grid'), [labelled(UXT.VIEW_PAST, inputs.meetingPast),
       labelled(UXT.VIEW_FUTURE, inputs.meetingFuture)]);
-    append(pane, [el('p', 'dlg-hint', UXT.VIEW_HINT), el('h3', '', UXT.VIEW_DAILY), daily, el('h3', '', UXT.VIEW_MEETING), meeting,
-      error, append(el('div', 'form-actions'), [save])]);
+    append(pane, [el('p', 'dlg-hint', UXT.VIEW_HINT), el('h3', '', UXT.VIEW_DAILY), daily, el('h3', '', UXT.VIEW_MEETING), meeting, error]);
   }
 
   /**
@@ -256,26 +287,23 @@
   }
 
   /**
-   * 「保存」按钮：点了先清错误、禁用按钮，work 失败时把原因写进 error。
-   * @param {function(): Promise<*>} work 保存
+   * 底部「保存」的点击处理：先清错误、禁用按钮，work 失败时把原因写进当前页的 error。
+   * @param {Object} ctx 弹窗上下文
    * @param {HTMLElement} error 错误提示位置
-   * @return {HTMLButtonElement} 按钮
+   * @param {function(): Promise<*>} work 保存
+   * @return {void}
    */
-  function settingsSaveButton(work, error) {
-    const button = el('button', 'btn btn-primary', UXT.SAVE);
-    button.type = 'button';
-    button.onclick = function () {
-      error.textContent = '';
-      button.disabled = true;
-      button.textContent = UXT.SAVING;
-      work().catch(function (err) {
-        error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
-      }).then(function () {
-        button.disabled = false;
-        button.textContent = UXT.SAVE;
-      });
-    };
-    return button;
+  function runSettingsSave(ctx, error, work) {
+    const button = ctx.saveButton;
+    error.textContent = '';
+    button.disabled = true;
+    button.textContent = UXT.SAVING;
+    work().catch(function (err) {
+      error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
+    }).then(function () {
+      button.disabled = false;
+      button.textContent = UXT.SAVE;
+    });
   }
 
   /**

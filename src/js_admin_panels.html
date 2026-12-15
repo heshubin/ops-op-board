@@ -109,10 +109,11 @@
     }
     const actions = el('div', 'ract');
     actions.appendChild(bellButton(ADT.BELL_VIEW, function () { viewReminderItem(reminder); }));
+    actions.appendChild(bellButton(ADT.BELL_RESOLVE, function () { resolveReminder(reminder, ADT.BELL_DONE); }));
+    // 主操作放最右（全站统一：次要在左、主要要右）
     if (isPool) {
       actions.appendChild(bellButton(ADT.BELL_MOVE_BACK, function () { moveBackFromReminder(reminder); }, true));
     }
-    actions.appendChild(bellButton(ADT.BELL_RESOLVE, function () { resolveReminder(reminder, ADT.BELL_DONE); }));
     node.appendChild(actions);
     return node;
   }

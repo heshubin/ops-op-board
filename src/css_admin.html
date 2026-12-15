@@ -73,7 +73,6 @@
   .delay-box .line { margin: 3px 0; }
   .delay-box .late { color: var(--red); font-weight: 700; }
   .delay-box .muted { color: var(--sub); }
-  .delay-box .sched-bar { margin-top: 8px; }
 
   /* ===== 铃铛和提醒面板 ===== */
   .hdr-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px;
@@ -97,7 +96,7 @@
   .rem.done .rtype { background: #e6e9f0; color: var(--sub); }
   .rem .rtime { color: var(--sub); font-size: 11px; }
   .rem .rbody { margin: 5px 0; word-break: break-word; }
-  .rem .ract { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rem .ract { display: flex; gap: var(--btn-gap); flex-wrap: wrap; align-items: center; }
 
   /* ===== 对话框（日历、延期、设置、负载明细） ===== */
   .form-box.wide { width: min(760px, 96vw); }

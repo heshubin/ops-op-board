@@ -114,7 +114,7 @@
     const close = el('button', 'btn btn-small', WT.DRAWER_CLOSE);
     close.type = 'button';
     close.onclick = closeItemCard;
-    return append(el('div', 'card-actions'), [open, close]);
+    return append(el('div', 'card-actions'), [close, open]);
   }
 
   /** 在卡片外面按下鼠标就关掉（包括开始拖另一个条块）；单击条块时随后的 click 会弹出新的卡片 */

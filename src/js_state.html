@@ -195,7 +195,7 @@
       el('span', 'spacer')
     ]);
     if (anyFilterActive()) {
-      const clear = el('button', 'btn', T.FILTER_CLEAR);
+      const clear = el('button', 'btn btn-small', T.FILTER_CLEAR);
       clear.type = 'button';
       clear.onclick = function () {
         VS.filters = { owner: '', tech: '', func: '', kind: kinds.ALL, adhocOnly: false };

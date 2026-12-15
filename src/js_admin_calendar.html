@@ -201,7 +201,7 @@
     const inputs = calendarFormInputs(startIso || OB.data.today);
     const error = el('div', 'form-error');
     const list = el('div', 'cal-list');
-    const close = el('button', 'btn', ADT.CLOSE);
+    const close = el('button', 'btn', OB.T.CONFIRM_CANCEL);
     close.type = 'button';
     close.onclick = closeFormModal;
     const add = el('button', 'btn btn-primary', ADT.CAL_ADD);
@@ -210,8 +210,9 @@
     const grid = el('div', 'form-grid three');
     append(grid, [labelled(ADT.CAL_TYPE, inputs.type), labelled(ADT.CAL_PERSON, inputs.person), labelled(ADT.CAL_START, inputs.start),
       labelled(ADT.CAL_END, inputs.end), labelled(ADT.CAL_NOTE, inputs.note, 'full')]);
+    // 操作区放在「已有例外」列表之后，作为弹窗真正的底部按钮行（次要取消在左、主要添加在右）
     const box = append(el('div', 'form-box wide'), [el('h2', '', ADT.CAL_TITLE), el('p', 'dlg-hint', ADT.CAL_HINT + ' ' + ADT.CAL_RIGHT_CLICK),
-      grid, error, append(el('div', 'form-actions'), [close, add]), list]);
+      grid, error, list, append(el('div', 'form-actions'), [close, add])]);
     mask.appendChild(box);
     renderCalendarList(list);
   }

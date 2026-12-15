@@ -8,6 +8,8 @@
     --bg: #f4f6fb; --card: #fff; --ink: #1f2a44; --sub: #6b7a99; --line: #e3e8f2; --soft: #f3f6fc;
     --blue: #3a6fd8; --navy: #1f3b73; --red: #e5484d; --amber: #e08a00; --green: #2f9e5b; --grey: #8a94a6;
     --radius: 10px; --shadow: 0 1px 3px rgba(15, 23, 42, .07);
+    /* 按钮规范：一组按钮的间距、常用高度、主按钮最小宽度（U12，全站统一） */
+    --btn-gap: 10px; --btn-h: 30px; --btn-h-small: 26px; --btn-min-w: 64px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
@@ -32,7 +34,8 @@
   .updated { font-size: 11px; opacity: .8; }
 
   /* 按钮 */
-  .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 4px 12px; cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 4px 12px; cursor: pointer;
+    min-height: var(--btn-h); min-width: var(--btn-min-w); line-height: 1.35; }
   .btn:hover { border-color: #c5cfe2; background: #f8faff; }
   .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   .btn-primary:hover { background: #2f5fc4; }
@@ -199,7 +202,7 @@
     justify-content: center; z-index: 60; }
   .modal-box { background: #fff; border-radius: 12px; padding: 20px 22px; width: min(460px, 92vw); box-shadow: 0 10px 30px rgba(15, 23, 42, .25); }
   .modal-text { margin: 0 0 16px; line-height: 1.6; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--btn-gap); margin-top: var(--btn-gap); }
   .loading-mask { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center;
     justify-content: center; background: rgba(244, 246, 251, .72); z-index: 40; color: var(--sub); }
   .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #d5deef; border-top-color: var(--blue);

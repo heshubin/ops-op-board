@@ -46,7 +46,8 @@
       el('div', 'muted', T.MEETING_BASELINE_NONE);
     append(head, [info, el('span', 'grow'), meetingReviewButton()]);
     if (OB.visitor.isAdmin) {
-      const button = el('button', 'btn btn-primary', T.MEETING_SAVE);
+      // 一组里只留一个主按钮（例会回顾），保存基线用次级样式
+      const button = el('button', 'btn', T.MEETING_SAVE);
       button.type = 'button';
       button.onclick = saveBaseline;
       head.appendChild(button);

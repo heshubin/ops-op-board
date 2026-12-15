@@ -25,17 +25,15 @@
         return Object.assign({}, p, { origName: p.name, origLocal: emailLocal(p.email), self: emailLocal(p.email) === selfLocal });
       }),
       tableBox: el('div', 'scroll people-scroll'),
-      error: el('div', 'form-error'),
-      save: null
+      error: el('div', 'form-error')
     };
     const add = el('button', 'btn', UXT.ADD_PERSON);
     add.type = 'button';
     add.onclick = function () { addPersonRow(state); };
-    state.save = el('button', 'btn btn-primary', UXT.SAVE);
-    state.save.type = 'button';
-    state.save.onclick = function () { submitPeople(state); };
-    append(pane, [el('p', 'dlg-hint', UXT.PEOPLE_HINT), groupsSummary(s.groups || []), state.tableBox, state.error,
-      append(el('div', 'form-actions'), [add, state.save])]);
+    // 页面内只留「添加人员」这类内容操作；「保存」统一放到弹窗底部，与关闭同一行
+    ctx.saveByTab[UX.TAB_KEYS.PEOPLE] = function () { submitPeople(state); };
+    append(pane, [el('p', 'dlg-hint', UXT.PEOPLE_HINT), groupsSummary(s.groups || []), append(el('div', 'sched-bar'), [add]),
+      state.tableBox, state.error]);
     renderPeopleTable(state);
   }
 
@@ -229,7 +227,6 @@
   function showPeopleProblem(state, problem) {
     state.tableBox.querySelectorAll('.bad').forEach(function (node) { node.classList.remove('bad'); });
     state.error.textContent = problem ? problem.message : '';
-    state.save.disabled = !!problem;
     if (!problem || problem.index < 0) {
       return;
     }
@@ -256,11 +253,14 @@
     });
     const ctx = state.ctx;
     const key = UX.TAB_KEYS.PEOPLE;
-    state.save.disabled = true;
-    state.save.textContent = UXT.SAVING;
+    const btn = ctx.saveButton;
+    btn.disabled = true;
+    btn.textContent = UXT.SAVING;
     callServer('apiSavePeople', { rows: rows, version: state.version }).then(function (result) {
       afterPeopleSaved(ctx, result);
       renderSettingsPane(ctx, key);
+      btn.disabled = false;
+      btn.textContent = UXT.SAVE;
       showToast(result.changed ? UXT.PEOPLE_SAVED : UXT.PEOPLE_NO_CHANGE);
       if (result.changed) {
         refreshQuietly(true);
@@ -271,10 +271,12 @@
         afterPeopleSaved(ctx, latest);
         renderSettingsPane(ctx, key);
         ctx.panes[key].querySelector('.form-error').textContent = err.message;
+        btn.disabled = false;
+        btn.textContent = UXT.SAVE;
         return;
       }
-      state.save.disabled = false;
-      state.save.textContent = UXT.SAVE;
+      btn.disabled = false;
+      btn.textContent = UXT.SAVE;
       state.error.textContent = err && err.message ? err.message : OB.T.LOAD_FAILED;
     });
   }
