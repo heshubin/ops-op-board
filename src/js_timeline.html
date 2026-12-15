@@ -177,6 +177,7 @@
       // 悬停提示延时出现：鼠标移上去马上按下拖动时不会弹出来挡住目标日期（R2-6）
       tooltip: { followMouse: true, overflowMethod: 'cap', delay: view.TOOLTIP_DELAY_MS },
       format: { minorLabels: minorLabel, majorLabels: majorLabel },
+      maxMinorChars: view.AXIS_MAX_MINOR_CHARS,
       hiddenDates: hiddenDatesFor(win),
       height: timelineMaxHeight() + CSS_PX,
       maxHeight: timelineMaxHeight()

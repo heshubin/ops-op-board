@@ -118,6 +118,10 @@ function uiViewSettings_() {
     ZOOM_MIN_DAYS: 5,
     ZOOM_MAX_DAYS: 400,
     JUMP_PAD_DAYS: 2,
+    // 时间轴日期表头每格至少要放下的「字宽数」：vis 的 maxMinorChars，乘以「0」的字宽（约 7px）算每格最小宽度。
+    // 默认 7（约 49px）对我们「三 15」这种带中文星期的表头太宽，会在格子够放时也隔一天显示；
+    // 取 4（约 28px）刚好是「三 15」的宽度，格子放不下时 vis 仍会自动隔天显示（U13）
+    AXIS_MAX_MINOR_CHARS: 4,
     // 旗标、菱形、点画在当天中午，落在这一天格子的中间
     MARKER_HOUR: 12,
     // 每分钟问一次快照版本号（U4）；快照过时超过 1 分钟还没重建，就强制现读一次
