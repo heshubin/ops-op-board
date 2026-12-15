@@ -205,3 +205,18 @@
 | R2-6 | `maintenanceSyncRelease` / `debugReleaseMismatch` 的运行顺序与备份要求写进交接文档 | `handover/01-看板功能说明.md` 第 11 节第 9 条 | 文档核对 |
 | R2-7 | 写进变更日志的原因不再带决策号：只改一次性维护同步这一条；已写入的第 146 行保持不动 | `ScheduleEtaSync.js` `RELEASE_MAINTENANCE_REASON` | 代码核对 |
 | R2-4 / R1-4 | r2-19 的时间轴空白在「改默认范围 → 保存 → 新开页面」两次都没复现；同时记录了一个既有行为：`VS.window` 存浏览器，重开页面先按上次范围 | 未改代码 | test-report T8，截图 `r2-13`、`r2-14`，`rounds/round-2/review.md` 第 5 节 |
+
+## 12. 第六轮：接手后 Round 3（2026-12-15，部署 v30）——U12 按钮规范
+
+本轮新增一条 UI 规范（不改变 D1–D28 / U1–U11 的业务决策）：
+
+**U12 按钮与操作区**：一组按钮里次要操作在左、主要操作在右，一组最多一个主按钮；弹窗底部只用一个 `.form-actions` 操作区；间距统一 `--btn-gap: 10px`；主按钮最小 64×30、小号按钮高 26；修改型弹窗用「取消」，只读弹窗用「关闭」。
+
+| 项 | 落地 | 代码位置 | 证据 |
+|---|---|---|---|
+| 设置弹窗保存/关闭竖排 | 三页保存收进弹窗底部，同一行「关闭｜保存」；数据源页没有保存动作时隐藏 | `js_settings.html`（`saveByTab`/`saveCurrent`/`syncSettingsSave`/`runSettingsSave`）、`js_people_admin.html` | `rounds/round-3/test-report.md` U1–U5、U14，截图 `r3-01`～`r3-04`、`r3-12` |
+| 操作区容器与间距 | `.modal-actions` 合并到 `.form-actions`；`.drawer-foot`/`.card-actions`/`.sched-bar`/`.hdr-actions`/`.ract`/`.act`/`.drawer-head` 统一用 `--btn-gap` | `css_main.html`、`css_dialogs.html`、`css_admin.html`、`css_ux3.html` | U5–U10 的量值 |
+| 尺寸不统一、文案切换跳宽 | `.btn` 30 高、最小 64 宽；`.btn-small` 26 高、不设最小宽；「保存中…」不跳宽 | `css_main.html:35`、`css_dialogs.html:76` | U9、U13（保存中仍 64 宽） |
+| 主按钮位置 | 小卡片改「关闭｜打开详情」；铃铛「移回 Developing」放到最右；例会只留一个主按钮 | `js_card.html`、`js_admin_panels.html`、`js_meeting.html` | U8、U11；铃铛无数据，仅代码核对 |
+| 弹窗底部位置与文案 | 日历操作区移到「已有例外」之后，「关闭」改「取消」 | `js_admin_calendar.html` | U6，截图 `r3-05` |
+| 工具栏尺寸 | 「清除筛选」改小号，与图例/最大化一致 | `js_state.html` | U12，截图 `r3-11` |
