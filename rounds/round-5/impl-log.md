@@ -32,8 +32,22 @@
    - 变更日志 `A240:G700` 最后一条仍是 `2026-12-15 12:35:35 | 687 | 更新发布时间`，本轮 0 写入。
    - 本轮未触碰例会基线、未扩大发邮动作；期间只出现一条 Round 5 之前的汇总邮件记录（2026-12-15 09:51 定时任务发给 william.he@yamibuy.com）。
 
-## 备忘（未改动）
+## 备忘（Round 5 走查时未改动）
 
-- 空状态 `.tl-empty` 在 0 条筛选结果时位于 `#timeline` 下方，1440×950 首屏要向下滚约 100px 才看到；本轮未修，记入报告。
-- 日期表头菜单打开后，点击图表区域空白不会关闭；点筛选条空白、Esc、「关闭」按钮可关闭。本轮未修，记入报告。
+- 空状态 `.tl-empty` 在 0 条筛选结果时位于 `#timeline` 下方，1440×950 首屏要向下滚约 100px 才看到。
+- 日期表头菜单打开后，点击图表区域空白不会关闭；点筛选条空白、Esc、「关闭」按钮可关闭。
 - 回归开工前测试副本的排期明细已是 3 行（比 handover 旧基线多 687 一行，变更日志 2026-12-15 12:35:35 记录），不是本轮产生；需主人确认。
+
+## 6. 主人确认后的体验修复（v41）
+
+- 2026-12-16 主人确认先修上面两条体验问题；未改业务数据，未动正式表。
+- 改动文件 3 个：
+  - `src/js_timeline.html`：`renderTimeline` 里按 `noItems` 给 `.tl-card` 加/去 `tl-card-empty` 类；重新有数据时先移除类再 `setData`，保证 vis 按正确宽度重算。
+  - `src/css_main.html`：`.tl-card.tl-card-empty #timeline { display: none; }`，`.tl-card.tl-card-empty .tl-empty { padding: 88px 30px; }`。
+  - `src/js_header_mark.html`：菜单外点击的 `mousedown` 监听改为**捕获阶段**（`addEventListener(..., true)`），避免图表区域被 vis 拦掉冒泡。
+- 发布：推送前重新 `clasp clone` 比对，线上与本地差异只有这 3 个文件。`clasp push` → `clasp version` 生成版本 **41**（版本列表里同时存在同描述版本 40，疑为重复创建；测试部署指向 **@41**）→ `clasp deploy -i AKfycbx... -V 41`；「PD 看板 应用」仍是 @1。
+- 复测（Playwright，测试部署 @41）：
+  - 1440×950 筛选 Claire + 3PL（0 条）：`#timeline` display none，`.tl-empty` 位置 y=270、h=196，在首屏内可见（`fix01-empty.png`）；清筛选后恢复 11 条，卡片类移除、条块宽度正常（`fix02-restored.png`）。
+  - 1024×768 同筛选：空状态 y=332、h=196 可见，无横向溢出（`fix04-1024-empty.png`）；清筛选恢复 11 条。
+  - 日期表头菜单：打开后对图表区域派发 `mousedown` 即关闭；点菜单内部保持打开；Esc、点筛选条空白仍关闭（`fix03-date-menu.png`）。
+  - 变更日志最后一条仍是 `2026-12-15 12:35:35（687）`，本轮复测 0 写入。

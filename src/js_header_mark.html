@@ -78,7 +78,8 @@
     if (!HM.bound && TL.timeline) {
       HM.bound = true;
       TL.timeline.on('click', onHeaderClick);
-      // 用 mousedown 判断「点在菜单外面」：vis 的单击在松手时触发，之后浏览器还会发一次 click，用 click 会把刚打开的菜单关掉
+      // 用 mousedown 判断「点在菜单外面」：vis 的单击在松手时触发，之后浏览器还会发一次 click，用 click 会把刚打开的菜单关掉；
+      // 用捕获阶段监听，避免点图表空白时被 vis 拦掉冒泡
       document.addEventListener('mousedown', function (event) {
         ['cal-pop', 'tl-help'].forEach(function (id) {
           const node = document.getElementById(id);
@@ -86,7 +87,7 @@
             node.remove();
           }
         });
-      });
+      }, true);
     }
   };
 

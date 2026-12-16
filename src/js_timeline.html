@@ -318,6 +318,13 @@
   function renderTimeline() {
     ensureTimeline();
     const items = filteredItems();
+    const empty = document.getElementById('tl-empty');
+    const card = empty.closest('.tl-card');
+    const noItems = items.length === 0;
+    // 空状态要收起时间轴网格；重新有数据时先恢复显示，vis 才能按正确宽度重算
+    if (!noItems) {
+      card.classList.remove('tl-card-empty');
+    }
     TL.edgeInfo = {};
     TL.laneSpans = {};
     TL.mode = VS.group;
@@ -335,9 +342,9 @@
     TL.itemSet = new vis.DataSet(model.items);
     TL.timeline.setData({ groups: TL.groupSet, items: TL.itemSet });
     restoreHoverSelection();
-    const empty = document.getElementById('tl-empty');
+    card.classList.toggle('tl-card-empty', noItems);
     empty.textContent = OB.T.FILTER_EMPTY;
-    empty.hidden = items.length > 0;
+    empty.hidden = !noItems;
     renderToolbar();
     renderLegend();
     renderPending(items);

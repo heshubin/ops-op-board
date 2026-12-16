@@ -84,7 +84,10 @@
     white-space: nowrap; flex: 0 0 auto; }
   #view-timeline { position: relative; }
   .tl-card { padding: 6px 6px 8px; margin-bottom: 10px; }
+  /* 筛选后没有条目前收起时间轴网格，让空状态提示留在首屏（Round 5） */
+  .tl-card.tl-card-empty #timeline { display: none; }
   .tl-empty { padding: 30px; text-align: center; color: var(--sub); }
+  .tl-card.tl-card-empty .tl-empty { padding: 88px 30px; }
   .toolbar .info-icon { cursor: help; font-size: 15px; }
   .legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 8px 8px 0; color: var(--sub); font-size: 12px; }
   /* 图例收进工具栏的「图例」按钮（第 9 项） */
