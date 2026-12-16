@@ -145,7 +145,8 @@
 
 ### 12.3 测试数据清理与恢复
 
-- 测试期间看板 `apiUpdateField` 触发 `sortDevelopment_` 重排了 Developing 部分真实行顺序；已用备份 `1rNwoLY6vYuYRNRWmgqKXVHufZCxRzA7tvyByV2J1dRQ` 的 OP List 复制恢复为新 sheet（当前 sheetId `747652391`，旧 sheet 已删除），A1:Q120 与备份逐行比对 `diffs 0`。
+- 测试期间看板 `apiUpdateField` 触发 `sortDevelopment_` 重排了 Developing 部分真实行顺序；已用备份 `1rNwoLY6vYuYRNRWmgqKXVHufZCxRzA7tvyByV2J1dRQ` 的 OP List 复制恢复为新 sheet（旧 sheet 已删除），A1:Q120 与备份逐行比对 `diffs 0`。
+- **2026-12-17 03:29 复验（缓冲段拖动 → OP List）**：复验前备份测试副本 `1F4D1MDv_Cj-d8uBfhg4hz2Ed4pjnNHTTO1O9Dst8Xa0`、辅助表格 `1iH3t6vKrSVM4k-cciiMvGUjrOBjWgspkiWwvU_aPOuM`；新建 `[TEST]` 9999（OP List 第 114 行，Jun 12/01–12/12，预计发布 12/18）。在按人视图把 9999 缓冲段（4 天）右端从 12/18 拖到 12/17：看板即时 `effectiveEta=2026-12-17`、`buffer` 变 12/13–12/17（3 天），约 6 秒后 toast「已保存，发布日期同步为 12/17」。表格核对：OP List 9999 行「预计发布时间」仍为 `12/18/2026`、「更新发布时间」已写为 `12/17/2026`；「排期明细」未改（仍是 Jun 2026-12-01~2026-12-12、10 天）；「变更日志」第 336 行：`2026-12-17 03:29:23 | william.he@yamibuy.com | 9999 | 更新发布时间 | （空） | 12/17/2026 | 看板`。排序另写日志 337–344 并重排 Developing。清理：OP List 再次用备份复制页恢复（sheetId `367135904`，旧 sheet 已删除），A1:Q340 与备份 `diffs 0`；排期明细第 7 行清空、变更日志 336 行起清空；刷新看板 `has9999=false`、801 缓冲仍 12/13–12/18（4 天）、0 error。
 - 辅助表格：排期明细 9999 行已清空（回到 843/801/854 三行），测试期变更日志已清空（回到 335 行）。
 - 最终刷新：页面无 9999，801 buffer 正常（`{start:'2026-12-13', end:'2026-12-18', workdays:4}`），控制台 0 error、0 page error；正式表全程只读、未写入、未装触发器；未发邮件。
 - 发布：测试部署 @43；「PD 看板 应用」仍 @1。
