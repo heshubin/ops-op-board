@@ -75,6 +75,7 @@ function uiWriteTexts_() {
     BATCH_ERRORS: ' 条，失败 ', BATCH_CONFIRM: '确认执行吗？', DETAIL_AFTER_PREFIX: '提示：',
     OLD_VALUE: '原值', NEW_VALUE: '新值',
     SAVING: '保存中', UNDO: '撤销', UNDONE: '已撤销', DRAG_SAVED: '排期已保存', DRAG_UNCHANGED: '位置没有变化',
+    ETA_DRAG_BEFORE_END: '发布日不能早于排期明细结束日',
     OPEN_DETAIL: '打开详情', SEGMENT: '这一段',
     CHANGED: '● 已改', SAVED_FIELD: '已保存', DISCARD: '放弃改动', DISCARD_CONFIRM: '有未保存的改动，确定关闭吗？',
     DISCARD_SWITCH_CONFIRM: '有未保存的改动，确定放弃这些改动并打开另一条需求吗？',

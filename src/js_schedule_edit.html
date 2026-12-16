@@ -323,6 +323,7 @@
     item.segments = ordered.concat(item.segments.filter(function (seg) {
       return !used.has(seg.id) && seg.kind === OB.ui.SEGMENT_KIND.RANGE;
     }));
+    applyBufferLocally(item);
   }
 
   /**
@@ -333,6 +334,10 @@
    * @return {void}
    */
   function onSegmentMove(vis, callback) {
+    if (vis.role === TL_ROLE.BUFFER) {
+      onBufferMove(vis, callback);
+      return;
+    }
     const item = OB.itemsById[vis.itemId];
     const original = TL.itemSet.get(vis.id);
     const rows = item && vis.seg && item.number ? rowsFromItem(item) : [];
@@ -356,9 +361,9 @@
       showToast(WT.DRAG_UNCHANGED);
       return;
     }
-    // prevRelease：拖动前的发布日期，保存时作为冲突检查的原值，撤销时原样写回（D28）
+    // prevRelease：拖动前的发布日期，保存时作为冲突检查的原值，撤销时原样写回（D28）；prevBuffer 用于失败/撤销时恢复缓冲段
     const ctx = { visId: vis.id, original: original, prevRows: rowsFromItem(item), prevSegments: cloneSegments(item),
-      prevRelease: releaseOf(item), restore: null, undo: false };
+      prevRelease: releaseOf(item), prevBuffer: item.buffer ? Object.assign({}, item.buffer) : null, restore: null, undo: false };
     row.start = moved.start;
     row.end = moved.end;
     row.person = moved.person;
@@ -367,10 +372,77 @@
     vis.className = savingClass(original.className, true);
     callback(vis);
     moveSegmentLocally(item, vis, lane);
-    // 发布日期跟着明细最晚结束日在本地一起更新，旗标马上移过去（D28）
+    // 发布日期跟着明细最晚结束日在本地一起更新（D28/D29：已有更晚 ETA 保留为缓冲）；缓冲段和旗标马上跟着变
     applyReleaseLocally(item, localReleaseSync(item, rows));
+    applyBufferLocally(item, rows);
     refreshReleaseFlag(item);
+    refreshBufferVis(item);
     saveScheduleQuiet(item, rows, ctx);
+  }
+
+  /**
+   * 拖动缓冲段右端改发布日（D29）：起点固定，只取右端对应的 ETA；不能早于明细最晚结束日。
+   * 松手后本地立即更新释放 ETA、缓冲段和旗标，再调 apiUpdateField(ETA) 保存；失败退回。
+   * @param {Object} vis 拖动后的缓冲段 vis 条目
+   * @param {function(Object): void} callback vis 回调：传条目 = 接受新位置，传 null = 退回
+   * @return {void}
+   */
+  function onBufferMove(vis, callback) {
+    const item = OB.itemsById[vis.itemId];
+    const original = TL.itemSet.get(vis.id);
+    if (!item || !original || !item.buffer || !item.number || !item.details || !item.details.length) {
+      callback(null);
+      return;
+    }
+    const lastEnd = item.details.reduce(function (max, row) { return row.end > max ? row.end : max; }, '');
+    const newEta = dateToIso(addDays(vis.end, -1));
+    if (!newEta || newEta < lastEnd) {
+      callback(null);
+      showToast(WT.ETA_DRAG_BEFORE_END, true);
+      return;
+    }
+    if (newEta === item.effectiveEta) {
+      callback(null);
+      showToast(WT.DRAG_UNCHANGED);
+      return;
+    }
+    TL.suppressClickUntil = Date.now() + OB.ui.VIEW.DRAG_CLICK_SUPPRESS_MS;
+    const prevRelease = releaseOf(item);
+    const prevBuffer = Object.assign({}, item.buffer);
+    const staysBuffer = newEta > lastEnd;
+    if (staysBuffer) {
+      vis.start = original.start;
+      vis.end = addDays(isoToDate(newEta), 1);
+    }
+    callback(staysBuffer ? vis : null);
+    applyReleaseLocally(item, localEtaRelease(item, newEta));
+    applyBufferLocally(item);
+    renderActiveView();
+    saveBufferEtaQuiet(item, newEta, prevRelease, prevBuffer);
+  }
+
+  /**
+   * 缓冲段改 ETA 的后台保存：走通用的 apiUpdateField(ETA)，带旧 ETA 做冲突检查；成功后静默刷新。
+   * @param {Object} item 条目
+   * @param {string} newEta 新的有效发布日期
+   * @param {{eta: string, etaUpdated: string, effectiveEta: string}} prevRelease 拖动前的发布日期
+   * @param {Object} prevBuffer 拖动前的缓冲段
+   * @return {void}
+   */
+  function saveBufferEtaQuiet(item, newEta, prevRelease, prevBuffer) {
+    beginQuietSave();
+    callServer('apiUpdateField', item.number, WR.FIELD_KEYS.ETA, prevRelease.effectiveEta, newEta, '').then(function () {
+      endQuietSave();
+      showToast(OB.ui.UX3.TEXT.RELEASE_SYNCED + fmtMd(newEta));
+      refreshQuietly(true);
+    }).catch(function (err) {
+      endQuietSave();
+      applyReleaseLocally(item, prevRelease);
+      item.buffer = Object.assign({}, prevBuffer);
+      renderActiveView();
+      writeFailed(err);
+      flushPendingData();
+    });
   }
 
   /**
@@ -472,7 +544,9 @@
     callServer('apiSaveSchedule', item.number, schedulePayload(rows), item.detailVersion || '', release).then(function (result) {
       applyScheduleResult(item, rows, result);
       applyReleaseLocally(item, result.release);
+      applyBufferLocally(item);
       refreshReleaseFlag(item);
+      refreshBufferVis(item);
       refreshSegmentTooltip(item, ctx.visId);
       setSegmentSaving(ctx.visId, false);
       endQuietSave();
@@ -516,7 +590,9 @@
   function revertMove(item, ctx) {
     item.segments = ctx.prevSegments;
     applyReleaseLocally(item, ctx.prevRelease);
+    item.buffer = ctx.prevBuffer ? Object.assign({}, ctx.prevBuffer) : null;
     refreshReleaseFlag(item);
+    refreshBufferVis(item);
     if (TL.itemSet && TL.itemSet.get(ctx.visId)) {
       TL.itemSet.update(Object.assign({}, ctx.original, { className: savingClass(ctx.original.className, false) }));
     }
@@ -536,10 +612,13 @@
   function undoMove(item, ctx) {
     const current = TL.itemSet && TL.itemSet.get(ctx.visId);
     const undoCtx = { visId: ctx.visId, original: current || ctx.original, prevRows: rowsFromItem(item),
-      prevSegments: cloneSegments(item), prevRelease: releaseOf(item), restore: ctx.prevRelease, undo: true };
+      prevSegments: cloneSegments(item), prevRelease: releaseOf(item),
+      prevBuffer: item.buffer ? Object.assign({}, item.buffer) : null, restore: ctx.prevRelease, undo: true };
     item.segments = ctx.prevSegments.map(function (seg) { return Object.assign({}, seg); });
     applyReleaseLocally(item, ctx.prevRelease);
+    item.buffer = ctx.prevBuffer ? Object.assign({}, ctx.prevBuffer) : null;
     refreshReleaseFlag(item);
+    refreshBufferVis(item);
     if (current) {
       TL.itemSet.update(Object.assign({}, ctx.original, { className: savingClass(ctx.original.className, true) }));
     }

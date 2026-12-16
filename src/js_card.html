@@ -82,9 +82,17 @@
       append(grid, [el('div', 'k', pair[0]), el('div', 'v', pair[1])]);
     });
     const card = append(el('div', 'item-card'), [head, el('div', 'card-name', item.name), grid]);
-    if (seg && seg.kind === OB.ui.SEGMENT_KIND.RANGE) {
+    if (seg && seg.kind === OB.ui.SEGMENT_KIND.BUFFER) {
+      const parts = [fmtMd(seg.start) + T.RANGE_DASH + fmtMd(seg.end), seg.workdays + T.WORKDAYS, T.BUFFER_NOTE];
+      card.appendChild(el('div', 'card-seg', T.BUFFER + T.COLON + parts.join(T.SEPARATOR)));
+    } else if (seg && seg.kind === OB.ui.SEGMENT_KIND.RANGE) {
       const parts = [seg.laneLabel + ' ' + fmtMd(seg.start) + T.RANGE_DASH + fmtMd(seg.end), investText(seg.days)].filter(Boolean);
       card.appendChild(el('div', 'card-seg', WT.SEGMENT + T.COLON + parts.join(T.SEPARATOR)));
+    }
+    if (item.buffer && !(seg && seg.kind === OB.ui.SEGMENT_KIND.BUFFER)) {
+      const b = item.buffer;
+      const parts = [fmtMd(b.start) + T.RANGE_DASH + fmtMd(b.end), b.workdays + T.WORKDAYS, T.BUFFER_NOTE];
+      card.appendChild(el('div', 'card-seg', T.BUFFER + T.COLON + parts.join(T.SEPARATOR)));
     }
     const tags = el('div', 'card-tags');
     (typeof delayPills === 'function' ? delayPills(item) : []).forEach(function (pill) { tags.appendChild(pill); });

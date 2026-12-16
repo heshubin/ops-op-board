@@ -445,7 +445,7 @@ const DISPLAY_RULES = Object.freeze({
 const CLOSED_RECENT_PAST_WEEKS = 2;
 
 /** 时间轴上的段：时间段、只有发布日的旗标、只有开始日的点、已归档行的完成点（Q3） */
-const SEGMENT_KIND = Object.freeze({ RANGE: 'range', FLAG: 'flag', POINT: 'point', DONE: 'done' });
+const SEGMENT_KIND = Object.freeze({ RANGE: 'range', FLAG: 'flag', POINT: 'point', DONE: 'done', BUFFER: 'buffer' });
 
 /** 段的来源：默认推算或排期明细 */
 const SEGMENT_SOURCE = Object.freeze({ DEFAULT: 'default', DETAIL: 'detail' });

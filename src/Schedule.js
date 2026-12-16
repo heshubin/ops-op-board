@@ -248,3 +248,36 @@ function buildDetailPlan_(details, lookup, itemId) {
   });
   return { segments: segments, loadMode: LOAD_MODE.DETAIL, missing: [] };
 }
+
+/**
+ * 发布缓冲期（D29）：有排期明细且有效 ETA 晚于明细最晚结束日时，晚的这段只展示、不计入投入和负载。
+ * 只算工作日；缓冲天数按全员工作日历算（周二到周六 + 放假/调休）。至少有 1 个工作日才显示。
+ * 按人视图画在「最晚结束者」的泳道，所以这里记下最晚结束那段所在的泳道 key。
+ *
+ * @param {Array<Object>} segments 明细段
+ * @param {string} eta 有效 ETA
+ * @return {?{start: string, end: string, workdays: number, lane: string}} 缓冲期，没有时 null
+ */
+function buildReleaseBuffer_(segments, eta) {
+  if (!eta || !segments.length) {
+    return null;
+  }
+  let lastEnd = '';
+  let lane = '';
+  segments.forEach(function (seg) {
+    if (seg.kind !== SEGMENT_KIND.RANGE || seg.end <= lastEnd) {
+      return;
+    }
+    lastEnd = seg.end;
+    lane = seg.lane;
+  });
+  if (!lastEnd || lastEnd >= eta) {
+    return null;
+  }
+  const start = addDaysIso_(lastEnd, 1);
+  const workdays = countWorkdays_(start, eta);
+  if (workdays < 1) {
+    return null;
+  }
+  return { start: start, end: eta, workdays: workdays, lane: lane };
+}

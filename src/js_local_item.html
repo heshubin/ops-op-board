@@ -76,8 +76,9 @@
   }
 
   /**
-   * 本地推算明细改动后的发布日期（和 ScheduleEtaSync.js syncReleaseFromSchedule_ 同一规则，D28）：
-   * 新发布日期 = 明细最晚结束日；和有效发布日期不同时按 Q2 写：N、O 都空写 N，否则写 O、N 保留。
+   * 本地推算明细改动后的发布日期（和 ScheduleEtaSync.js syncReleaseFromSchedule_ 同一规则，D28/D29）：
+   * 新发布日期 = 明细最晚结束日，但已有更晚的 ETA（缓冲期）时保留；只有超过当前 ETA 或当前为空才同步。
+   * 和有效发布日期不同时按 Q2 写：N、O 都空写 N，否则写 O、N 保留。
    * @param {Object} item 条目（改动前）
    * @param {Array<Object>} rows 新的明细行
    * @return {{eta: string, etaUpdated: string, effectiveEta: string}} 同步后的发布日期
@@ -85,13 +86,109 @@
   function localReleaseSync(item, rows) {
     const current = releaseOf(item);
     const lastEnd = rows.reduce(function (max, row) { return row.end > max ? row.end : max; }, '');
-    if (!lastEnd || lastEnd === current.effectiveEta) {
+    if (!lastEnd || (current.effectiveEta && lastEnd <= current.effectiveEta)) {
       return current;
     }
     if (current.eta || current.etaUpdated) {
       return { eta: current.eta, etaUpdated: lastEnd, effectiveEta: lastEnd };
     }
     return { eta: lastEnd, etaUpdated: '', effectiveEta: lastEnd };
+  }
+
+  /**
+   * 本地日期改动发布日时按 Q2 写 N/O（和 localReleaseSync 的选列规则一致）。
+   * @param {Object} item 条目（改动前）
+   * @param {string} eta 新的有效发布日期
+   * @return {{eta: string, etaUpdated: string, effectiveEta: string}} 更新后的发布日期
+   */
+  function localEtaRelease(item, eta) {
+    const current = releaseOf(item);
+    if (!eta) {
+      return current;
+    }
+    if (current.eta || current.etaUpdated) {
+      return { eta: current.eta, etaUpdated: eta, effectiveEta: eta };
+    }
+    return { eta: eta, etaUpdated: '', effectiveEta: eta };
+  }
+
+  /** @param {string} startIso 开始 @param {string} endIso 结束 @return {number} 含首尾的全员工作日数（和 WorkCalendar.js countWorkdays_ 一致） */
+  function localCountWorkdays(startIso, endIso) {
+    const cal = (OB.data && OB.data.calendar) || {};
+    const offDays = cal.offDays || [];
+    const extraDays = cal.extraDays || [];
+    let count = 0;
+    const end = isoToDate(endIso);
+    for (let day = isoToDate(startIso); day <= end; day = addDays(day, 1)) {
+      const iso = dateToIso(day);
+      let works = OB.ui.VIEW.HIDDEN_WEEKDAYS.indexOf(day.getDay()) < 0;
+      if (offDays.indexOf(iso) >= 0) {
+        works = false;
+      }
+      if (extraDays.some(function (extra) { return extra.date === iso && extra.all; })) {
+        works = true;
+      }
+      if (works) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * 本地推算发布缓冲期（和服务端 Schedule.js buildReleaseBuffer_ 一致）：明细最晚结束日 < 有效 ETA 时，
+   * 从次日到 ETA 的工作日数作为缓冲天数；按人视图取最晚结束那段的泳道。
+   * @param {Object} item 条目
+   * @param {Array<Object>=} rows 新的明细行；不传时用 item.details
+   * @return {?{start: string, end: string, workdays: number, lane: string}} 缓冲期
+   */
+  function localBufferFor(item, rows) {
+    if (!item || item.closed || !item.effectiveEta) {
+      return null;
+    }
+    const list = rows && rows.length ? rows : item.details;
+    if (!list || !list.length) {
+      return null;
+    }
+    let lastEnd = '';
+    let laneKey = '';
+    if (rows && rows.length) {
+      rows.forEach(function (row) {
+        if (row.end > lastEnd) {
+          lastEnd = row.end;
+          laneKey = localLane(row.person).key;
+        }
+      });
+    } else {
+      list.forEach(function (detail) {
+        if (detail.end > lastEnd) {
+          lastEnd = detail.end;
+        }
+      });
+      const seg = (item.segments || []).find(function (s) {
+        return s.kind === OB.ui.SEGMENT_KIND.RANGE && s.source === OB.ui.SEGMENT_SOURCE.DETAIL && s.end === lastEnd;
+      }) || (item.segments || []).find(function (s) { return s.end === lastEnd; });
+      laneKey = seg ? seg.lane : ((item.buffer && item.buffer.lane) || '');
+    }
+    if (!lastEnd || lastEnd >= item.effectiveEta) {
+      return null;
+    }
+    const start = dateToIso(addDays(isoToDate(lastEnd), 1));
+    const workdays = localCountWorkdays(start, item.effectiveEta);
+    if (workdays < 1) {
+      return null;
+    }
+    return { start: start, end: item.effectiveEta, workdays: workdays, lane: laneKey };
+  }
+
+  /**
+   * 把本地缓冲期写回条目。
+   * @param {Object} item 条目
+   * @param {Array<Object>=} rows 新的明细行；不传时用 item.details
+   * @return {void}
+   */
+  function applyBufferLocally(item, rows) {
+    item.buffer = localBufferFor(item, rows);
   }
 
   /**
@@ -189,6 +286,7 @@
     } else if (item.planStart && item.effectiveEta) {
       rebuildDefaultSegments(item);
     }
+    applyBufferLocally(item);
   }
 
   /**

@@ -253,3 +253,17 @@
 | 数据不变量 | 回归前后 OP List/Closed OP/透视表 441+441/配置 25 人/排期明细逐值一致；变更日志无本轮写入 | D1–D2 |
 | 遗留与修复 | ①空状态提示在图表下方（需下滚）→ v41 用 `tl-card-empty` 隐藏网格，提示回到首屏；②日期菜单点图表空白不关闭 → v41 菜单外 `mousedown` 改捕获阶段；均复测通过。③排期明细多 687 一行 → 主人确认还原，先备份两表再清空排期明细 687 行与 OP List 687 的计划开始/更新发布时间，排期明细回到 2 行 | `rounds/round-5/review.md`、`rounds/round-5/test-report.md` §8、§9 |
 | 版本 | 测试部署 @41（`clasp version` 生成 41，另有同描述版本 40；PD 看板 应用 @1 未动） | `clasp deployments` |
+
+## 15. 第九轮：接手后 Round 5 补充（2026-12-17，部署 v43）——D29 发布缓冲期
+
+本轮新增决策 **D29 发布缓冲期**（并修订 D28 的同步方向）。设计文档顶部、D29、§6.4 与 `handover/01-看板功能说明.md` 都写明**排期同步是单向的（改排期明细 → 回写 OP List 发布日；直接改 OP List 发布日不反写排期明细）**。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| D29 缓冲期生成 | 未归档 + 有排期明细 + 有效 ETA 晚于明细最晚结束日，且间隔 ≥ 1 个工作日 → `item.buffer`（独立于 `item.segments`，不进负载/人天） | `Schedule.js` `buildReleaseBuffer_`、`BoardData.js` `buildItem_` |
+| 801 实际显示 | 明细 11/26–12/12（主人改），ETA 12/18 → 条块后接浅灰蓝斜纹「缓冲 4 天」延伸到 12/18，位于最晚结束者 Jun Qu 泳道；按需求视图画父行汇总条后 | `rounds/round-5/screens/buffer-801-default.png`、`buffer-801-req.png`、`buffer-801-final.png` |
+| 悬停卡 / 小卡片 / 图例 | 悬停提示「缓冲 12/13–12/18 · 4 个工作日 · 不计入投入，拖动右端可调整发布日」；小卡片有缓冲段；图例「缓冲期（不计投入）」 | `buffer-801-card.png`、`buffer-801-legend.png` |
+| 拖缓冲段右端改 ETA | [TEST] 9999：拖 12/18 → 12/17，本地有效 ETA 12/17、缓冲 3 天；OP List P 写入 12/17、O 保留 12/18；测试行已清 | `buffer-test-item.png`、`buffer-eta-dragged.png`、`rounds/round-5/test-report.md` §12 |
+| D28 修订（保留更晚 ETA） | 拖明细 +2 天到 12/14，ETA 保持 12/17，缓冲变 12/15–12/17；撤销恢复明细与缓冲；OP List N=12/3、P 仍 12/17 | `buffer-detail-moved.png`、`buffer-detail-undo.png` |
+| 数据安全 | 测试前备份两张表，测后 OP List 复制恢复 diffs 0、排期明细与日志清空；正式表未写入；未发邮件；PD 看板 应用 @1 未动 | `handover/02-当前状态与未完成事项.md` 第 1 节 |
+| 版本 | 测试部署 @43；`clasp push` → `clasp version` → `clasp deploy` 到固定部署 ID | `clasp deployments` |

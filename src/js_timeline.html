@@ -44,6 +44,9 @@
   /** 可拖条块的条目级 editable：能改时间、能换泳道，不能删除（时间轴上没有删除操作） */
   const DRAG_EDITABLE = { updateTime: true, updateGroup: true, remove: false };
 
+  /** 缓冲段只允许横向拖动改 ETA，不换泳道、不删除 */
+  const BUFFER_DRAG_EDITABLE = { updateTime: true, updateGroup: false, remove: false };
+
   /** 判断工具栏是否换行时，子元素上下位置的容差（像素） */
   const TOOLBAR_WRAP_TOLERANCE_PX = 4;
 
@@ -123,12 +126,15 @@
    * @return {void}
    */
   function selectDraggableOnHover(visId, over) {
-    // 程序化选中不受 selectable: false 限制，没有改排期权限时一律不选中，否则业务角色也能拖
-    if (!can(WR.ACTIONS.EDIT_SCHEDULE)) {
+    // 程序化选中不受 selectable: false 限制，没有对应权限时一律不选中，否则业务角色也能拖
+    if (!can(WR.ACTIONS.EDIT_SCHEDULE) && !can(WR.ACTIONS.EDIT_ETA)) {
       return;
     }
     const hovered = visId ? TL.itemSet.get(visId) : null;
     if (!hovered || !hovered.editable || TL.dragging) {
+      return;
+    }
+    if (hovered.role === TL_ROLE.BUFFER ? !can(WR.ACTIONS.EDIT_ETA) : !can(WR.ACTIONS.EDIT_SCHEDULE)) {
       return;
     }
     // 记下鼠标停在哪个条块上：后台更新换了数据后，renderTimeline 重新选中它，鼠标不动也能直接拖
@@ -144,7 +150,9 @@
   /** 换数据后恢复悬停选中（见 selectDraggableOnHover） */
   function restoreHoverSelection() {
     const hovered = TL.hoverVisId ? TL.itemSet.get(TL.hoverVisId) : null;
-    if (hovered && hovered.editable && can(WR.ACTIONS.EDIT_SCHEDULE)) {
+    const allowed = hovered && hovered.editable &&
+      (hovered.role === TL_ROLE.BUFFER ? can(WR.ACTIONS.EDIT_ETA) : can(WR.ACTIONS.EDIT_SCHEDULE));
+    if (allowed) {
       TL.timeline.setSelection([TL.hoverVisId]);
     }
   }
@@ -360,8 +368,15 @@
     const personMode = TL.mode === OB.ui.VIEW.GROUP_MODES.PERSON;
     // 业务角色不能改排期（WR-06）：条目级 editable 会覆盖全局设置，所以这里也要看角色
     const canDrag = can(WR.ACTIONS.EDIT_SCHEDULE);
+    const canEta = can(WR.ACTIONS.EDIT_ETA);
     visItems.forEach(function (vis) {
       const item = vis.itemId ? OB.itemsById[vis.itemId] : null;
+      if (vis.role === TL_ROLE.BUFFER) {
+        // 缓冲段只用来拖右端改 ETA；按人、按需求两种视图都可以拖
+        const okEta = canEta && !!item && !item.closed && !!item.number;
+        vis.editable = okEta ? Object.assign({}, BUFFER_DRAG_EDITABLE) : false;
+        return;
+      }
       const draggable = canDrag && personMode && !!item && vis.role === TL_ROLE.SEG && vis.type === TL_TYPE.RANGE &&
         !item.closed && !!item.number;
       // 写成对象并带 remove: false：vis 7.7.3 把条目级的布尔 true 展开成连删除一起打开，选中时会画出删除「✕」
@@ -735,6 +750,7 @@
     const glyph = function (cls, mark, text) { return append(el('span', cls), [el('span', 'glyph mk-glyph', mark), text]); };
     append(box, [
       swatch('dashed', T.LEGEND_UNCONFIRMED), swatch('solid', T.LEGEND_CONFIRMED), swatch('grey', T.LEGEND_GREY),
+      swatch('buffer', T.LEGEND_BUFFER),
       glyph('mk-confirm', T.DIAMOND, T.LEGEND_DIAMOND), glyph('mk-flag', T.FLAG, T.LEGEND_FLAG),
       append(el('span'), [el('span', 'today-sw'), T.LEGEND_TODAY + ' ' + fmtMdw(OB.data.today)]),
       append(el('span'), [el('span', 'pill adhoc', T.ADHOC), ' ' + T.LEGEND_ADHOC]),

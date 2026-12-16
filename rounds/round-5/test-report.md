@@ -120,3 +120,32 @@
 - 修复（[js_timeline.html](file:///d:/code/ops-op-board/src/js_timeline.html#L201-L206)）：改用文档坐标 `rect.top + (window.scrollY || document.documentElement.scrollTop || 0)`，再算 `innerHeight - top - gap`，页面滚动不影响高度。
 - 复测（测试部署 @42，1440×950）：滚动 350px 后触发 resize，`#timeline` 高度 652 → 652、文档高度 1216 → 1216，滚回顶部仍 652；截图 `grow-repro.png`（修复前撑到 919）、`grow-fixed-after-scroll.png`、`grow-fixed-top.png`。未写任何业务数据。
 - 发布：测试部署 @42；「PD 看板 应用」仍 @1。
+
+## 12. 发布缓冲期与拖动 ETA（2026-12-17，v43，D29）
+
+### 12.1 需求与设计（D29）
+
+- 场景一（默认）：预计/更新发布时间就是发布日，资源投入到发布日，现有逻辑不变。
+- 场景二（缓冲）：排期明细先做完（如 801 明细 12/12 结束），ETA 是 12/18；中间几天不投入，只是发布缓冲。
+- 规则：未归档 + 有排期明细 + 有效 ETA（更新发布时间优先，否则预计发布时间）晚于明细最晚结束日，且间隔 ≥ 1 个工作日 → 生成缓冲 `{start: 结束日次日, end: ETA, workdays, lane}`。
+- 四个已确认选项：①按人视图只画最晚结束者泳道，按需求视图画父行汇总条后；②存在缓冲时改排期明细保留更晚 ETA（只有新结束日 > 当前 ETA 才后推，D28 修订）；③浅灰蓝斜纹 +「缓冲 N 天」；④时间轴 + 悬停小卡 + 图例。
+- 代码：`Schedule.js` `buildReleaseBuffer_`、`BoardData.js` `buildItem_`（`item.buffer` 独立于 `item.segments`，不计入负载/人天）、`ScheduleEtaSync.js` `shouldSync = next && (!beforeEffective || next > beforeEffective)`；前端 `js_timeline_items.html`、`js_timeline.html`、`js_schedule_edit.html`、`js_local_item.html`、`js_card.html`、`css_main.html` 等。
+- 缓冲段可拖右端改 ETA：走 `apiUpdateField(item.number, ETA, oldEta, newEta, '')`；早于明细最晚结束日拒绝；`newEta === lastEnd` 时缓冲消失；历史快照无 `buffer` 字段需点「刷新」或等快照过期重建。
+- 文档：设计文档顶部显眼引用块 + D29 + §6.4 + §8.1；`handover/01-看板功能说明.md` 顶部显眼说明 + 规则表 + §5/§6；均写明「排期同步是单向的：改排期明细 → 回写 OP List 发布日，直接改 OP List 发布日不反写排期明细」。
+
+### 12.2 验证（测试部署 @43，测试副本）
+
+- 测试前备份：测试副本 `1rNwoLY6vYuYRNRWmgqKXVHufZCxRzA7tvyByV2J1dRQ`，辅助表格 `1oZAiT0jYgo1hwsfmXhHZnDLAZIfxD4ANaDWlRYl-ZA4`。
+- 801 实测（OP-38307，真实行只读）：条块 11/26–12/12，后接浅灰蓝斜纹「缓冲 4 天」延伸到 12/18，位于 Jun Qu 泳道；按需求视图父行汇总条后同样显示缓冲段，ETA 旗标在缓冲之后；悬停提示显示「缓冲 12/13–12/18 · 4 个工作日 · 不计入投入，拖动右端可调整发布日」；小卡片、图例显示缓冲说明。截图 `buffer-801-default.png`、`buffer-801-req.png`、`buffer-801-card.png`、`buffer-801-legend.png`、`buffer-801-final.png`。
+- [TEST] 9999 测试行（新建带 [TEST] 的测试数据，测完已清）：
+  - 拖缓冲段右端 12/18 → 12/17：本地 `effectiveEta=2026-12-17`，`buffer` 12/13–12/17 共 3 天；OP List O=12/18/2026 保留、P=12/17/2026 写入成功。截图 `buffer-test-item.png`、`buffer-eta-dragged.png`。
+  - 拖明细 +2 天到 12/14：ETA 保持 12/17（保留更晚 ETA），buffer 变 12/15–12/17 共 3 天，OP List N=12/3/2026、P 仍 12/17，toast「排期已保存 撤销」。截图 `buffer-detail-earlier.png`、`buffer-detail-moved.png`。
+  - 点撤销：明细恢复 12/01–12/12，buffer 恢复 12/13–12/17，toast「已撤销」，表格日志有撤销同步记录。截图 `buffer-detail-undo.png`。
+- 801 需求视图截图与上列截图均已逐张打开查看。
+
+### 12.3 测试数据清理与恢复
+
+- 测试期间看板 `apiUpdateField` 触发 `sortDevelopment_` 重排了 Developing 部分真实行顺序；已用备份 `1rNwoLY6vYuYRNRWmgqKXVHufZCxRzA7tvyByV2J1dRQ` 的 OP List 复制恢复为新 sheet（当前 sheetId `747652391`，旧 sheet 已删除），A1:Q120 与备份逐行比对 `diffs 0`。
+- 辅助表格：排期明细 9999 行已清空（回到 843/801/854 三行），测试期变更日志已清空（回到 335 行）。
+- 最终刷新：页面无 9999，801 buffer 正常（`{start:'2026-12-13', end:'2026-12-18', workdays:4}`），控制台 0 error、0 page error；正式表全程只读、未写入、未装触发器；未发邮件。
+- 发布：测试部署 @43；「PD 看板 应用」仍 @1。

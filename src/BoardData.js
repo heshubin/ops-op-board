@@ -182,6 +182,9 @@ function buildItem_(record, ctx, isClosed, links) {
   const doneDate = dateIso_(record, FIELD.DONE_DATE);
   const details = record.number && (!isClosed || doneDate) ? (ctx.details[record.number] || []) : [];
   const plan = details.length ? buildDetailPlan_(details, ctx.lookup, itemId) : buildDefaultPlan_(record, lanes, itemId);
+  const eta = effectiveEta_(record);
+  // 发布缓冲期（D29）：只在 OP List 的、有排期明细的需求上，ETA 晚于明细最晚结束日时展示
+  const buffer = !isClosed && details.length ? buildReleaseBuffer_(plan.segments, eta) : null;
   if (isClosed && doneDate && !plan.segments.length) {
     plan.segments = (lanes.length ? lanes : [unassignedLane_()]).map(function (lane, i) {
       const shape = { kind: SEGMENT_KIND.DONE, start: doneDate, end: doneDate };
@@ -216,9 +219,10 @@ function buildItem_(record, ctx, isClosed, links) {
     planStart: dateIso_(record, FIELD.PLAN_START),
     eta: dateIso_(record, FIELD.ETA),
     etaUpdated: dateIso_(record, FIELD.ETA_UPDATED),
-    effectiveEta: effectiveEta_(record),
+    effectiveEta: eta,
     doneDate: doneDate,
     segments: plan.segments,
+    buffer: buffer,
     loadMode: plan.loadMode,
     missing: plan.missing,
     hasDetails: details.length > 0,

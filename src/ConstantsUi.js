@@ -179,6 +179,7 @@ function uiTexts_() {
     FILTER_CLEAR: '清除筛选', FILTER_EMPTY: '没有符合筛选条件的需求',
     ADHOC: 'Adhoc', UNASSIGNED: '未分配', CAPACITY: '开发', TEMP: '临时投入', ADMIN: '管理员', UNKNOWN_PERSON: '不在配置页',
     DAYS: '天', INVEST: '投入', RELEASE: '发布', START: '开始', FROM: '起', CONFIRM_DUE: '确认截止', DONE: '完成',
+    BUFFER: '缓冲', LEGEND_BUFFER: '缓冲期（不计投入）', BUFFER_NOTE: '不计入投入，拖动右端可调整发布日',
     ESTIMATED_START: '开始按人天推算', ESTIMATED_END: '结束按人天推算', CYCLE_WEEK: 'W', THIS_WEEK: '本周',
     PLAN_WINDOW: '未来 4 周计划', PENDING: '待排期', PENDING_HINT: '在看板显示范围内、但还没有可以画上时间轴的日期（开发中 / 测试中没填日期，或基线后新增）',
     PRIORITY: 'Priority', STATUS: '状态', OWNER: 'Project Owner', TECH: 'Tech Owner', OP: 'OP 号', NAME: 'Project Name',

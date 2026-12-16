@@ -1,7 +1,8 @@
 /**
- * 排期明细改动后同步发布日期（D28，主人 2026-12-08 决定，推翻设计 §5.1「明细不自动改发布日期，只提示」）：
+ * 排期明细改动后同步发布日期（D28，主人 2026-12-08 决定；D29 2026-12-17 补充缓冲期规则）：
  * - 时间轴拖动、信息栏保存明细、「撤销」，只要改了排期明细，新发布日期 = 这条需求所有明细里最晚的结束日；
- *   和当前有效发布日期不同就写回 OP List，写哪一列按 Q2（releaseColumnKey_：N 空写 N，否则写 O、N 保留）；
+ *   但**已有更晚的有效发布日期（缓冲期）时保留不动**：只有新结束日晚于当前有效发布日期（或当前为空）才写回 OP List；
+ *   写哪一列按 Q2（releaseColumnKey_：N 空写 N，否则写 O、N 保留）；
  * - 和明细保存在同一次调用、同一把锁里：先检查（前端带来的有效发布日期和表格里的不同就按冲突拒绝），再写明细、发布日期、日志；
  * - 「撤销」带拖动前的 N、O 原值，原样写回（包括 O 原来为空）；
  * - 信息栏里同时改了「预计发布」字段时，以用户填的值为准，这次不自动同步。
@@ -84,7 +85,9 @@ function syncReleaseFromSchedule_(model, record, rows, request, ctx) {
     logs = restoreReleaseCells_(model, record, request.restore, ctx.opts);
   } else if (!request.skip) {
     const next = scheduleLastEnd_(rows);
-    if (next && next !== beforeEffective) {
+    // 有缓冲期（当前 ETA 晚于明细结束日）时保留已有较晚的 ETA；只有结束日超过 ETA（或 ETA 为空）才往后同步
+    const shouldSync = next && (!beforeEffective || next > beforeEffective);
+    if (shouldSync) {
       logs = [writeReleaseCell_(model, record, releaseColumnKey_(record, next), next, { opts: ctx.opts, reason: ctx.reason })];
     }
   }

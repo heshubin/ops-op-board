@@ -10,8 +10,8 @@
   /** 时间轴运行时状态 */
   const TL = { timeline: null, groupSet: null, itemSet: null, mode: '', edgeInfo: {}, laneSpans: {}, hiddenRange: null };
 
-  /** vis-timeline 条目角色：普通段、按需求父行的汇总条、按需求子行的段 */
-  const TL_ROLE = { SEG: 'seg', SUM: 'sum', CHILD: 'child' };
+  /** vis-timeline 条目角色：普通段、按需求父行的汇总条、按需求子行的段、发布缓冲段 */
+  const TL_ROLE = { SEG: 'seg', SUM: 'sum', CHILD: 'child', BUFFER: 'buffer' };
 
   /** 分组类别 */
   const TL_GROUP = { LANE: 'lane', REQ: 'req', CHILD: 'child' };
@@ -23,7 +23,7 @@
   const TL_TYPE = { RANGE: 'range', POINT: 'point', BACKGROUND: 'background' };
 
   /** vis 分组和条目的 id 前缀（只在页面内部用） */
-  const TL_ID = { REQ: 'req:', CHILD_SEP: '|', SUM: 'sum:', CONFIRM: 'mk:c:', FLAG: 'mk:f:', LANE_SEP: ':', PARENT_SUFFIX: ':p' };
+  const TL_ID = { REQ: 'req:', CHILD_SEP: '|', SUM: 'sum:', CONFIRM: 'mk:c:', FLAG: 'mk:f:', BUFFER: 'buf:', LANE_SEP: ':', PARENT_SUFFIX: ':p' };
 
   /**
    * 段的时间：时间段按 [开始 0 点, 结束次日 0 点)；旗标、点、完成点画在当天中午。
@@ -80,7 +80,10 @@
       T.TECH + ' ' + (item.techOwner || T.UNASSIGNED)].join(S)));
     lines.push(esc([T.CONFIRM_DUE + ' ' + fmtOrDash(item.confirmDue), T.PLAN_START + ' ' + fmtOrDash(item.planStart),
       T.ETA + ' ' + fmtOrDash(item.effectiveEta)].join(S)));
-    if (seg && seg.kind === OB.ui.SEGMENT_KIND.RANGE) {
+    if (seg && seg.kind === OB.ui.SEGMENT_KIND.BUFFER) {
+      lines.push(esc([T.BUFFER + ' ' + fmtMd(seg.start) + T.RANGE_DASH + fmtMd(seg.end),
+        seg.workdays + T.WORKDAYS, T.BUFFER_NOTE].join(S)));
+    } else if (seg && seg.kind === OB.ui.SEGMENT_KIND.RANGE) {
       const parts = [seg.laneLabel + ' ' + fmtMd(seg.start) + T.RANGE_DASH + fmtMd(seg.end), investText(seg.days),
         seg.estimatedStart ? T.ESTIMATED_START : '', seg.estimatedEnd ? T.ESTIMATED_END : ''];
       lines.push(esc(parts.filter(Boolean).join(S)));
@@ -144,6 +147,61 @@
   }
 
   /**
+   * 发布缓冲段（D29）：显示在开发条块后面的浅灰蓝斜纹段，不计入投入和负载；可拖动右端改 ETA。
+   * @param {Object} item 条目
+   * @param {Object} opts id、group、subgroup、subOrder
+   * @return {Object} vis 条目
+   */
+  function bufferVisItem(item, opts) {
+    const b = item.buffer;
+    const seg = { id: opts.id, kind: OB.ui.SEGMENT_KIND.BUFFER, start: b.start, end: b.end, workdays: b.workdays,
+      lane: b.lane, laneLabel: '', days: null };
+    return {
+      id: opts.id, group: opts.group, subgroup: opts.subgroup, subOrder: opts.subOrder,
+      start: isoToDate(b.start), end: addDays(isoToDate(b.end), 1), type: TL_TYPE.RANGE,
+      itemId: item.id, seg: seg, role: TL_ROLE.BUFFER,
+      className: 'bar-buffer req-' + item.id, title: tooltipHtml(item, seg)
+    };
+  }
+
+  /**
+   * 只更新这一条需求的缓冲段（拖动/保存后立即反馈，不整体重画时间轴）；没有缓冲时删除旧段。
+   * @param {Object} item 条目
+   * @return {void}
+   */
+  function refreshBufferVis(item) {
+    if (!TL.itemSet) {
+      return;
+    }
+    const all = TL.itemSet.get();
+    all.filter(function (vis) { return vis.itemId === item.id && vis.role === TL_ROLE.BUFFER; })
+      .forEach(function (vis) { TL.itemSet.remove(vis.id); });
+    if (!item.buffer) {
+      return;
+    }
+    let vis = null;
+    if (TL.mode === OB.ui.VIEW.GROUP_MODES.REQ) {
+      const parentId = TL_ID.REQ + item.id;
+      if (!TL.groupSet.get(parentId)) {
+        return;
+      }
+      vis = bufferVisItem(item, { id: TL_ID.BUFFER + item.id, group: parentId });
+    } else {
+      const lane = item.buffer.lane;
+      if (!lane || !TL.groupSet.get(lane)) {
+        return;
+      }
+      const sibling = all.find(function (v) { return v.itemId === item.id && v.role !== TL_ROLE.BUFFER; });
+      const base = sibling ? { subgroup: sibling.subgroup, subOrder: sibling.subOrder } : { subgroup: item.id, subOrder: 0 };
+      vis = bufferVisItem(item, Object.assign({ id: TL_ID.BUFFER + item.id + TL_ID.LANE_SEP + lane, group: lane }, base));
+    }
+    if (typeof markDraggableItems === 'function') {
+      markDraggableItems([vis]);
+    }
+    TL.itemSet.add(vis);
+  }
+
+  /**
    * @param {Object} item 条目
    * @param {string} iso 确认截止日期
    * @param {string=} laneKey 按人泳道（按需求父行不传，按所有时间段判断）
@@ -191,6 +249,11 @@
         track(seg.lane, item.id, seg.start, seg.end);
         visItems.push(segmentVisItem(item, seg, Object.assign({ group: seg.lane }, base)));
       });
+      if (item.buffer && byKey[item.buffer.lane]) {
+        track(item.buffer.lane, item.id, item.buffer.start, item.buffer.end);
+        visItems.push(bufferVisItem(item, Object.assign({
+          id: TL_ID.BUFFER + item.id + TL_ID.LANE_SEP + item.buffer.lane, group: item.buffer.lane }, base)));
+      }
       if (!item.confirmDue) {
         return;
       }
@@ -255,6 +318,9 @@
       const summary = { id: TL_ID.SUM + item.id, kind: OB.ui.SEGMENT_KIND.RANGE, start: start, end: end, lane: '', laneLabel: '', days: null };
       list.push(segmentVisItem(item, summary, { group: parentId, role: TL_ROLE.SUM }));
     }
+    if (item.buffer) {
+      list.push(bufferVisItem(item, { id: TL_ID.BUFFER + item.id, group: parentId }));
+    }
     const seen = {};
     item.segments.filter(function (seg) { return seg.kind !== OB.ui.SEGMENT_KIND.RANGE; }).forEach(function (seg) {
       if (!seen[seg.kind + seg.start]) {
@@ -296,6 +362,9 @@
    * @return {HTMLElement} 内容
    */
   function rangeContent(item, data) {
+    if (data.role === TL_ROLE.BUFFER) {
+      return bufferContent(item, data);
+    }
     const T = OB.T;
     const seg = data.seg;
     const node = el('div', 'it');
@@ -317,6 +386,19 @@
     const right = el('span', 'edge edge-r', T.EDGE_RIGHT);
     right.title = fmtMd(seg.end);
     node.appendChild(right);
+    return node;
+  }
+
+  /**
+   * 缓冲段的内容：写「缓冲 N 天」，不写 OP 号/需求名（左侧已有；悬停提示和小卡片有完整信息）。
+   * @param {Object} item 条目
+   * @param {Object} data vis 条目
+   * @return {HTMLElement} 内容
+   */
+  function bufferContent(item, data) {
+    const T = OB.T;
+    const node = el('div', 'it buf-it');
+    node.appendChild(el('span', 'buf-txt', T.BUFFER + ' ' + data.seg.workdays + ' ' + T.DAYS));
     return node;
   }
 

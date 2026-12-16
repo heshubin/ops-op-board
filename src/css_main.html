@@ -129,6 +129,7 @@
   .legend .sw.dashed { border: 2px dashed var(--amber); background: #fff; }
   .legend .sw.solid { border: 2px solid #1d5fd1; background: #d6e3fa; }
   .legend .sw.grey { border: 2px solid #b8bfcc; background: #e8ebf0; }
+  .legend .sw.buffer { border: 1px dashed #98a2b3; background: repeating-linear-gradient(45deg, #f5f7fa, #f5f7fa 3px, #dfe5ee 3px, #dfe5ee 6px); }
   .legend .glyph { font-size: 13px; margin-right: 4px; }
   .legend .today-sw { display: inline-block; width: 0; height: 12px; border-left: 2px dashed var(--red); margin: 0 6px -2px 4px; }
   .legend .hint { margin-left: auto; }
@@ -276,6 +277,11 @@
   .vis-timeline .vis-item.bar-dashed { border-style: dashed; background: #fff; }
   .vis-timeline .vis-item.bar-solid { border-style: solid; }
   .vis-timeline .vis-item.bar-grey { border-style: solid; border-color: #b8bfcc; background: #e8ebf0; color: #6b7280; }
+  /* 发布缓冲期（D29）：浅灰蓝斜纹 + 虚线框，不计入投入；只允许拖右端改 ETA */
+  .vis-timeline .vis-item.bar-buffer { border: 1px dashed #98a2b3; background: repeating-linear-gradient(45deg, #f5f7fa, #f5f7fa 4px, #e3e9f1 4px, #e3e9f1 8px); color: #475467; box-shadow: none; }
+  .vis-timeline .vis-item.bar-buffer .buf-it { font-size: 11px; font-weight: 600; color: #475467; }
+  .vis-timeline .vis-item.bar-buffer .vis-drag-left { display: none; }
+  .vis-timeline .vis-item.bar-buffer .vis-drag-right { cursor: ew-resize; }
   .vis-item.vis-selected { box-shadow: 0 0 0 2px rgba(230, 0, 18, .3); }
   .vis-item.is-hl { box-shadow: 0 0 0 3px rgba(229, 72, 77, .35); z-index: 5; }
   .vis-item.has-risk { box-shadow: inset 3px 0 0 var(--red); }
