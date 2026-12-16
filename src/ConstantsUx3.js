@@ -121,9 +121,8 @@ const CONFIG_CONFLICT_SCOPE = 'config';
 /** 人员表版本号里字段、行之间的分隔 */
 const PEOPLE_VERSION_SEPARATORS = Object.freeze({ FIELD: '|', ROW: ';' });
 
-/** 数据源页：表格链接的前缀和说明（D26：只显示，不能切换） */
+/** 数据源页：表格链接的前缀（D26：只显示，不能切换） */
 const SPREADSHEET_URL_PREFIX = 'https://docs.google.com/spreadsheets/d/';
-const SOURCE_SWITCH_NOTE = '切换到正式表属于 P5，需要单独实施';
 
 /**
  * 人员表里可选的角色（R28）。放在函数里：ROLES 在 Constants.js 里定义。

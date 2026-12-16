@@ -57,6 +57,26 @@ function digestDecision_(settings, now) {
 }
 
 /**
+ * 看板链接：优先读脚本属性 MAIL_BOARD_URL；测试环境没配时用测试部署链接，正式环境必须配置。
+ *
+ * @return {string} 看板链接
+ */
+function mailBoardUrl_() {
+  const configured = envProperty_(ENV_PROP_KEYS.MAIL_BOARD_URL);
+  if (configured) {
+    return configured;
+  }
+  if (isProdEnv_()) {
+    const deployedUrl = ScriptApp.getService().getUrl();
+    if (deployedUrl) {
+      return deployedUrl;
+    }
+    throw new Error('正式环境缺少脚本属性 MAIL_BOARD_URL，且 Web 应用尚未部署');
+  }
+  return MAIL_BOARD_URL;
+}
+
+/**
  * 收件人：配置页里的管理员，再经白名单过滤（R15）。
  *
  * @param {Array<Object>} people readConfigPeople_ 的结果
@@ -125,8 +145,9 @@ function renderDigestBody_(content) {
     });
     htmlParts.push('</ul>');
   });
-  textLines.push('', MAIL_TEXT.LINK_LABEL + MAIL_BOARD_URL);
-  htmlParts.push('<p><a href="' + escapeHtml_(MAIL_BOARD_URL) + '">' + escapeHtml_(MAIL_TEXT.LINK_LABEL) + '看板</a></p>');
+  const boardUrl = mailBoardUrl_();
+  textLines.push('', MAIL_TEXT.LINK_LABEL + boardUrl);
+  htmlParts.push('<p><a href="' + escapeHtml_(boardUrl) + '">' + escapeHtml_(MAIL_TEXT.LINK_LABEL) + '看板</a></p>');
   return { text: textLines.join('\n'), html: htmlParts.join('') };
 }
 
@@ -153,7 +174,8 @@ function sendDigest_(opts, force) {
   const board = computeBoard_();
   const content = buildDigestContent_(board);
   const body = renderDigestBody_(content);
-  const subject = MAIL_TEXT.SUBJECT_PREFIX + Utilities.formatDate(new Date(), CHINA_TIME_ZONE, MAIL_SUBJECT_TIME_FORMAT) +
+  const prefix = isProdEnv_() ? MAIL_TEXT.PROD_SUBJECT_PREFIX : MAIL_TEXT.SUBJECT_PREFIX;
+  const subject = prefix + Utilities.formatDate(new Date(), CHINA_TIME_ZONE, MAIL_SUBJECT_TIME_FORMAT) +
     MAIL_TEXT.TIME_SUFFIX;
   MailApp.sendEmail({ to: recipients.join(','), subject: subject, body: body.text, htmlBody: body.html });
   if (!force) {

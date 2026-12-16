@@ -6,25 +6,26 @@
 1. `handover/README.md`：交接入口
 2. `handover/01-看板功能说明.md`：功能、规则、代码结构、容易踩的坑
 3. `handover/02-当前状态与未完成事项.md`：当前版本和待办
-4. `2026-11-30-ops-op-board-design.md`：设计文档，决策 D1–D28。需求以它为准。补充规则在 `workflow/plan.md`（Q、R）、`workflow-ux/decisions.md`（U1–U7）、`workflow-ux3/plan.md`（U8–U11、R27–R32）
+4. `2026-11-30-ops-op-board-design.md`：设计文档，决策 D1–D30。需求以它为准。补充规则在 `workflow/plan.md`（Q、R）、`workflow-ux/decisions.md`（U1–U7）、`workflow-ux3/plan.md`（U8–U11、R27–R32）
 
 文档里没有写到的需求，或者和文档冲突的需求，先问主人，不要自己定。
 
 ## 数据安全（必须遵守）
-- 正式表 `1HrfnB-x6LtCPKlCRDkbl4qqhiawRpHg74E4e80r6SDo` 禁止读写，也禁止加触发器。接入正式表（P5）必须由主人另行批准。
-- 测试副本 `1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4` 和辅助表格 `1j2wSJ-TrIAzYgP4TG2TPue6zvESc2e0wpDuf1yOIPaU` 里是主人在用的真实数据。
+- **双项目隔离（P5，2026-12-17 上线）**：测试环境 = Apps Script 项目「PD Project Dashboard」`1T__...` + 测试副本 `1Twq...` + 测试辅助表格 `1j2w...`；正式环境 = Apps Script 项目「Ops Board 正式」`1KGq...` + 正式表 `1Hrfn...` + 正式辅助表格 `16L6...`。环境按脚本 ID 自动识别，只有正式项目 ID 进入 prod；测试项目永远禁止读写正式表，也不能给正式表加触发器。
+- 正式表 `1HrfnB-x6LtCPKlCRDkbl4qqhiawRpHg74E4e80r6SDo` 和正式辅助表格 `16L6YgW_3q_b0pBrjqwJub2Rk5Yd_-S1sodRja49PMMU` 现在是业务在用的正式数据：不在正式环境造测试数据；正式表结构/数据改动要先备份并征得主人确认。
+- 测试副本 `1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4` 和测试辅助表格 `1j2wSJ-TrIAzYgP4TG2TPue6zvESc2e0wpDuf1yOIPaU` 里是主人在用的真实数据（测试环境）。
   - 测试只能新建名字带 [TEST] 的行，不能改真实的需求行。
   - 开始测试前，先备份这两张表。测完删掉所有测试数据，再核对 OP List 和 Closed OP 的行数、透视表合计、配置页人员表，确认和备份一致。
   - 不要保存或清空例会基线，测试期间不要触发发邮件。
 - 不访问任何生产地址，例如 `https://centralapi.yamibuy.net/`、`https://central.yamibuy.net/`。
-- 汇总邮件只能发给 william.he@yamibuy.com。
+- 汇总邮件现阶段只能发给 william.he@yamibuy.com（白名单；改白名单需主人确认）。
 - 不要在代码、文档、规则里写入密钥、token、密码。clasp 和 MCP 的凭证只能放在本机用户目录。
 
 ## 发布（用 clasp）
-- 本地 `src/` 是唯一来源，对应 Apps Script 项目 `1T__5Fh_EXh6qlZsos_48W78pkuaIPQAiaY4_k5I_S8w6O_At8IWFd_SC`。
+- 本地 `src/` 是唯一来源，同一份代码部署两个项目：测试项目 `1T__5Fh_EXh6qlZsos_48W78pkuaIPQAiaY4_k5I_S8w6O_At8IWFd_SC`（`.clasp.json`），正式项目「Ops Board 正式」`1KGqMNoCBlORTDejhmj82IlaJGO6qXGOVZ_JUK_FuIOkEcDvdxRD8RCmj`（`.clasp.prod.json`）。
 - 推送前，先把线上代码 clone 到临时目录和本地对比；有差异就先问主人。
-- 发布分三步：`clasp push` → `clasp version "vNN: 说明"` → `clasp deploy -i AKfycbxedk4Dl0KtwjfggtngjBr1E7lhkPPLC6-cpOYitJoMGZID91yxJtu8vuk_olkuAiKV-A -V <版本号>`。然后用 `clasp deployments` 确认结果。
-- 不要新建部署，也不要动「PD 看板 应用」那个部署。
+- 开发/测试流程：`clasp push` → `clasp version "vNN: 说明"` → `clasp deploy -i AKfycbxedk4Dl0KtwjfggtngjBr1E7lhkPPLC6-cpOYitJoMGZID91yxJtu8vuk_olkuAiKV-A -V <版本号>` 更新测试部署 → 验证通过后 `clasp -P .clasp.prod.json push` → `clasp -P .clasp.prod.json version "vN: 说明"` → `clasp -P .clasp.prod.json deploy -i AKfycby28-7ZYtvmZRjNDSsFHQc4PTVwLBuClhQNZ2UnX7tIOyyy9QU7Ol8QXu4x5oQ34Ueh -V <版本号>` 更新正式部署。然后用 `clasp deployments` 确认结果。
+- 测试部署和正式部署的 ID 都固定，不要新建部署；也永远不要动「PD 看板 应用」那个部署。
 - 新增 OAuth 权限后，要告诉主人在编辑器里先选中哪个文件、哪个函数，再点「运行」。
 
 ## 编码约束

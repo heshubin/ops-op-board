@@ -15,7 +15,7 @@
  */
 function boardUiConstants_() {
   return {
-    ENV_BADGE: '测试',
+    ENV_BADGE: isProdEnv_() ? '' : '测试',
     BOARD_NAME: 'Ops × Tech 看板',
     STATUS_KIND: STATUS_KIND,
     BAR_STYLE: BAR_STYLE,

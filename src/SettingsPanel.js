@@ -37,8 +37,19 @@ function sourceInfo_(source, aux) {
     sourceUrl: SPREADSHEET_URL_PREFIX + SOURCE_SPREADSHEET_ID,
     auxName: aux.getName(),
     auxUrl: SPREADSHEET_URL_PREFIX + AUX_SPREADSHEET_ID,
-    note: SOURCE_SWITCH_NOTE
+    note: sourceInfoNote_()
   };
+}
+
+/**
+ * 数据源页的说明文字：按环境区分（D26 只显示，不提供切换）。
+ *
+ * @return {string} 说明
+ */
+function sourceInfoNote_() {
+  return isProdEnv_() ?
+    '正式环境：当前连接正式数据源和正式辅助表格（只读展示，不提供切换）' :
+    '测试环境：当前连接测试副本和测试辅助表格（只读展示，不提供切换）';
 }
 
 /**

@@ -1,32 +1,38 @@
 /**
- * 安全守卫：正式表拦截、管理员校验、编辑事件校验、统一打开数据源和辅助表格。
+ * 安全守卫：环境表格拦截、管理员校验、编辑事件校验、统一打开数据源和辅助表格。
  * 网页应用以 William 身份执行，任何访问者都能用 google.script.run 调用不以 _ 结尾的顶层函数，
- * 所以权限必须在服务端检查（设计 §4、R22）。
+ * 所以权限必须在服务端检查（设计 §4、R22）。P5 起按脚本属性 ENV 区分测试/正式环境。
  *
  * @author William.He
  * @date 2026-11-30
  */
 
 /**
- * 表格 ID 等于正式表时直接报错。所有打开、写入、建触发器之前都要调用（R15）。
+ * 环境表格守卫（P5）：
+ * - 测试环境永远禁止访问正式表（R15）；
+ * - 正式环境禁止访问测试副本和测试辅助表格。
+ * 所有打开、写入、建触发器之前都要调用。
  *
  * @param {string} spreadsheetId 要访问的表格 ID
  * @return {void}
  */
-function assertNotProduction_(spreadsheetId) {
-  if (spreadsheetId === PRODUCTION_SPREADSHEET_ID) {
+function assertEnvSheetAllowed_(spreadsheetId) {
+  if (!isProdEnv_() && spreadsheetId === PRODUCTION_SPREADSHEET_ID) {
     throw new Error(ERROR_CODES.PRODUCTION_BLOCKED + ': ' + MESSAGES.PRODUCTION_BLOCKED);
+  }
+  if (isProdEnv_() && (spreadsheetId === TEST_SOURCE_SPREADSHEET_ID || spreadsheetId === TEST_AUX_SPREADSHEET_ID)) {
+    throw new Error(ERROR_CODES.ENV_MISMATCH + ': ' + MESSAGES.ENV_MISMATCH);
   }
 }
 
 /**
- * 打开数据源（测试副本）。
+ * 打开当前环境的数据源（测试环境=测试副本，正式环境=正式表）。
  *
  * @return {GoogleAppsScript.Spreadsheet.Spreadsheet} 数据源表格
  */
 function openSource_() {
-  assertNotProduction_(SOURCE_SPREADSHEET_ID);
-  // 同一次执行只 openById 一次：测试副本有 45 个页签，每打开一次都要时间（体验升级第 2 项）
+  assertEnvSheetAllowed_(SOURCE_SPREADSHEET_ID);
+  // 同一次执行只 openById 一次：数据源有 45 个页签，每打开一次都要时间（体验升级第 2 项）
   if (!OPENED_SHEETS_.source) {
     OPENED_SHEETS_.source = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
   }
@@ -34,12 +40,12 @@ function openSource_() {
 }
 
 /**
- * 打开辅助表格「Ops Board 数据（测试）」。同一次执行只打开一次。
+ * 打开当前环境的辅助表格（测试环境=测试辅助表格，正式环境=正式辅助表格）。同一次执行只打开一次。
  *
  * @return {GoogleAppsScript.Spreadsheet.Spreadsheet} 辅助表格
  */
 function openAux_() {
-  assertNotProduction_(AUX_SPREADSHEET_ID);
+  assertEnvSheetAllowed_(AUX_SPREADSHEET_ID);
   if (!OPENED_SHEETS_.aux) {
     OPENED_SHEETS_.aux = SpreadsheetApp.openById(AUX_SPREADSHEET_ID);
   }
@@ -112,7 +118,7 @@ function withScriptLock_(work) {
  * google.script.run 传不了 Range 对象，所以伪造的调用过不了 getSheet 检查（R22）。
  *
  * @param {Object} e 触发器事件对象
- * @return {boolean} 是测试副本上的真实编辑事件时为 true
+ * @return {boolean} 是当前环境数据源上的真实编辑事件时为 true
  */
 function isRealEditEvent_(e) {
   if (!e || !e.range || typeof e.range.getSheet !== 'function') {

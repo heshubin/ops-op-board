@@ -267,3 +267,16 @@
 | D28 修订（保留更晚 ETA） | 拖明细 +2 天到 12/14，ETA 保持 12/17，缓冲变 12/15–12/17；撤销恢复明细与缓冲；OP List N=12/3、P 仍 12/17 | `buffer-detail-moved.png`、`buffer-detail-undo.png` |
 | 数据安全 | 测试前备份两张表，测后 OP List 复制恢复 diffs 0、排期明细与日志清空；正式表未写入；未发邮件；PD 看板 应用 @1 未动 | `handover/02-当前状态与未完成事项.md` 第 1 节 |
 | 版本 | 测试部署 @43；`clasp push` → `clasp version` → `clasp deploy` 到固定部署 ID | `clasp deployments` |
+
+## 16. 第十轮：Round 6 P5 正式表接入（2026-12-17，正式项目 v2 / 测试项目 v46）——D30 双项目隔离
+
+本轮新增决策 **D30 双项目环境隔离**，正式环境首次上线。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 双项目隔离 | 测试项目「PD Project Dashboard」用测试副本 + 测试辅助表格；新建正式项目「Ops Board 正式」`1KGq...` 用正式表 + 正式辅助表 `16L6...`；只有正式脚本 ID 进入 prod，测试环境硬拦截正式表 | `rounds/round-6/test-report.md` §1–§4、`src/Constants.js`、`src/Guard.js` |
+| 正式表预检与修正 | OP List 补 I/J/N 列、清旧 New No. 与自增公式；重复 840/863 清空后重编 870–874；Closed OP 补 N–R 五列、A348/349 修回 649/648（最大 848），透视表 T2/W2 | `rounds/round-6/test-report.md` §2、MCP 读数核对 |
+| 正式看板验证 | 正式部署 @2（v1/v2 只差注释），标题「Ops Board」无测试徽章，控制台 0 error；801 owner=Ziyi（正式表）、buffer 12/13–12/18 4 天；counts 18/106/0；快照包含新编号 870–874 | `rounds/round-6/test-report.md` §3 |
+| 正式触发器 | 正式项目安装 5 个触发器，onSourceEdit/onSourceChange 指向正式表，snapshotTick/dailyJob/digestTick 时钟触发器正常列出 | `rounds/round-6/impl-log.md`、`listTriggers()` 返回 |
+| 安全与权限 | 正式项目、正式辅助表仅 owner；正式邮件白名单默认只发 william.he@yamibuy.com；正式表接入前备份 `1g-FS...`、辅助表备份 `1wug...` | `handover/02` 第 1 节 |
+| 版本 | 测试部署 @46，正式部署 @2；本地 `.clasp.json` 指测试，`.clasp.prod.json` 指正式 | `clasp deployments` |

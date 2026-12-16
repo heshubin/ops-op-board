@@ -7,14 +7,119 @@
  * @date 2026-11-30
  */
 
-/** 数据源：测试副本「[TEST] Ops Project List - Board 测试副本」。P0–P4 期间唯一可写的数据表 */
-const SOURCE_SPREADSHEET_ID = '1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4';
+/**
+ * 环境配置（P5 双项目隔离）：
+ * - 正式项目和测试项目共用同一份代码，按 ScriptApp.getScriptId() 自动识别：只有正式项目 ID 进入 prod，其余一律 test；
+ * - 测试环境永远禁止访问正式表；正式环境只能访问正式表与正式辅助表；
+ * - 脚本属性可覆盖表格 ID、邮件白名单和看板链接，默认值已内置（正式表/正式辅助表/测试表/William 白名单）。
+ */
+const ENV_NAMES = Object.freeze({ TEST: 'test', PROD: 'prod' });
 
-/** 辅助表格「Ops Board 数据（测试）」，William 所有，不共享 */
-const AUX_SPREADSHEET_ID = '1j2wSJ-TrIAzYgP4TG2TPue6zvESc2e0wpDuf1yOIPaU';
+/** 脚本属性 key */
+const ENV_PROP_KEYS = Object.freeze({
+  ENV: 'ENV',
+  SOURCE_SPREADSHEET_ID: 'SOURCE_SPREADSHEET_ID',
+  AUX_SPREADSHEET_ID: 'AUX_SPREADSHEET_ID',
+  MAIL_WHITELIST: 'MAIL_WHITELIST',
+  MAIL_BOARD_URL: 'MAIL_BOARD_URL'
+});
 
-/** 正式表 ID：只用于拦截，任何打开、写入、建触发器遇到它都直接报错（R15） */
+/** 正式 Apps Script 项目（Ops Board 正式，P5 新建）；只有这个脚本 ID 能进入正式环境 */
+const PRODUCTION_SCRIPT_ID = '1KGqMNoCBlORTDejhmj82IlaJGO6qXGOVZ_JUK_FuIOkEcDvdxRD8RCmj';
+
+/** 测试数据源：测试副本「[TEST] Ops Project List - Board 测试副本」 */
+const TEST_SOURCE_SPREADSHEET_ID = '1Twq8bEj46pY0LqWy3HmPQ868D1vgE9GoLUFlN8TUlM4';
+
+/** 测试辅助表格「Ops Board 数据（测试）」，William 所有，不共享 */
+const TEST_AUX_SPREADSHEET_ID = '1j2wSJ-TrIAzYgP4TG2TPue6zvESc2e0wpDuf1yOIPaU';
+
+/** 正式表 ID：正式环境的数据源；测试环境任何路径都不能碰它（R15） */
 const PRODUCTION_SPREADSHEET_ID = '1HrfnB-x6LtCPKlCRDkbl4qqhiawRpHg74E4e80r6SDo';
+
+/** 正式辅助表格「Ops Board 数据（正式）」，2026-12-17 从测试辅助表格复制 */
+const PRODUCTION_AUX_SPREADSHEET_ID = '16L6YgW_3q_b0pBrjqwJub2Rk5Yd_-S1sodRja49PMMU';
+
+/** 当前项目的环境配置（顶层解析一次，配置错误时整个项目直接报错，不会误写表格） */
+const ENV_CONFIG = Object.freeze(resolveEnvConfig_());
+
+/** 当前环境的数据源表格（测试环境=测试副本，正式环境=正式表） */
+const SOURCE_SPREADSHEET_ID = ENV_CONFIG.sourceSpreadsheetId;
+
+/** 当前环境的辅助表格（测试环境=测试辅助表格，正式环境=正式辅助表格） */
+const AUX_SPREADSHEET_ID = ENV_CONFIG.auxSpreadsheetId;
+
+/** 是否正式环境 */
+function isProdEnv_() {
+  return ENV_CONFIG.name === ENV_NAMES.PROD;
+}
+
+/** 读取一个脚本属性，去掉首尾空格 */
+function envProperty_(key) {
+  return String(PropertiesService.getScriptProperties().getProperty(key) || '').trim();
+}
+
+/** 当前脚本 ID；取不到时返回空串（按测试环境处理） */
+function currentScriptId_() {
+  try {
+    return String(ScriptApp.getScriptId() || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * 解析并校验当前项目的环境配置。任何不匹配都直接抛错，宁可起不来也不误写表格。
+ * 只有正式 Apps Script 项目（PRODUCTION_SCRIPT_ID）能进入正式环境；它的副本或其它项目一律按测试环境处理，
+ * 永远只能访问测试副本和测试辅助表格。脚本属性可覆盖表格 ID（默认值就是各环境的正式配置）。
+ *
+ * @return {{name: string, sourceSpreadsheetId: string, auxSpreadsheetId: string}} 环境配置
+ */
+function resolveEnvConfig_() {
+  const isProdScript = currentScriptId_() === PRODUCTION_SCRIPT_ID;
+  const configuredName = envProperty_(ENV_PROP_KEYS.ENV).toLowerCase();
+  if (configuredName === ENV_NAMES.PROD && !isProdScript) {
+    throw new Error('只有正式 Apps Script 项目可以配置 ENV=prod');
+  }
+  if (isProdScript) {
+    if (configuredName && configuredName !== ENV_NAMES.PROD) {
+      throw new Error('正式 Apps Script 项目不能配置 ENV=' + configuredName);
+    }
+    const source = envProperty_(ENV_PROP_KEYS.SOURCE_SPREADSHEET_ID) || PRODUCTION_SPREADSHEET_ID;
+    const aux = envProperty_(ENV_PROP_KEYS.AUX_SPREADSHEET_ID) || PRODUCTION_AUX_SPREADSHEET_ID;
+    if (source !== PRODUCTION_SPREADSHEET_ID) {
+      throw new Error('正式环境数据源必须是正式表：' + PRODUCTION_SPREADSHEET_ID + '，当前：' + source);
+    }
+    if (aux === PRODUCTION_SPREADSHEET_ID || aux === TEST_SOURCE_SPREADSHEET_ID || aux === TEST_AUX_SPREADSHEET_ID) {
+      throw new Error('正式环境辅助表格不能是测试表格或数据源表：' + aux);
+    }
+    return { name: ENV_NAMES.PROD, sourceSpreadsheetId: source, auxSpreadsheetId: aux };
+  }
+  if (configuredName && configuredName !== ENV_NAMES.TEST) {
+    throw new Error('未知的 ENV 脚本属性：' + configuredName + '（只能是 test）');
+  }
+  const source = envProperty_(ENV_PROP_KEYS.SOURCE_SPREADSHEET_ID) || TEST_SOURCE_SPREADSHEET_ID;
+  const aux = envProperty_(ENV_PROP_KEYS.AUX_SPREADSHEET_ID) || TEST_AUX_SPREADSHEET_ID;
+  if (source === PRODUCTION_SPREADSHEET_ID || aux === PRODUCTION_SPREADSHEET_ID) {
+    throw new Error('PRODUCTION_BLOCKED: 禁止访问正式表（测试环境只允许测试副本）');
+  }
+  if (source !== TEST_SOURCE_SPREADSHEET_ID || aux !== TEST_AUX_SPREADSHEET_ID) {
+    throw new Error('测试环境只能使用测试副本与测试辅助表格，请检查脚本属性');
+  }
+  return { name: ENV_NAMES.TEST, sourceSpreadsheetId: source, auxSpreadsheetId: aux };
+}
+
+/**
+ * 解析邮件收件人白名单：脚本属性 MAIL_WHITELIST 用英文逗号分隔；没配时默认只发 William。
+ *
+ * @return {Array<string>} 白名单邮箱（小写）
+ */
+function resolveMailWhitelist_() {
+  const raw = envProperty_(ENV_PROP_KEYS.MAIL_WHITELIST);
+  if (!raw) {
+    return ['william.he@yamibuy.com'];
+  }
+  return raw.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(function (s) { return !!s; });
+}
 
 /** 数据源表格的页名 */
 const SOURCE_SHEETS = Object.freeze({
@@ -82,13 +187,14 @@ const ALLOWED_EMAIL_DOMAINS = Object.freeze(['yamibuy.com', 'yami.com']);
 /** 邮箱里分隔用户名和域名的字符 */
 const EMAIL_SEPARATOR = '@';
 
-/** 邮件收件人白名单：测试期间硬限制只能发给 William（R15） */
-const MAIL_WHITELIST = Object.freeze(['william.he@yamibuy.com']);
+/** 邮件收件人白名单：默认只发 William（R15）；正式环境初期保持只发 William，可用脚本属性调整 */
+const MAIL_WHITELIST = Object.freeze(resolveMailWhitelist_());
 
 /** 业务错误码，api* 返回 {ok:false, error:{code, message}} 时使用 */
 const ERROR_CODES = Object.freeze({
   FORBIDDEN: 'FORBIDDEN',
   PRODUCTION_BLOCKED: 'PRODUCTION_BLOCKED',
+  ENV_MISMATCH: 'ENV_MISMATCH',
   INTERNAL: 'INTERNAL'
 });
 
@@ -96,12 +202,13 @@ const ERROR_CODES = Object.freeze({
 const MESSAGES = Object.freeze({
   FORBIDDEN: '无权限',
   PRODUCTION_BLOCKED: '禁止访问正式表（测试期间只允许测试副本）',
+  ENV_MISMATCH: '当前环境不允许访问该表格',
   INTERNAL: '服务暂时不可用，请稍后刷新',
   AUX_SHEET_MISSING: '辅助表格缺少页：'
 });
 
-/** 网页应用标题 */
-const WEBAPP_TITLE = 'Ops Board（测试）';
+/** 网页应用标题（正式环境不带「测试」） */
+const WEBAPP_TITLE = isProdEnv_() ? 'Ops Board' : 'Ops Board（测试）';
 
 /** 页头说明（D19） */
 const BOARD_SUBTITLE = '中国时间，周二至周六对应美国周一至周五';

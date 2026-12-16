@@ -221,6 +221,7 @@ const MAIL_RELEASE_AHEAD_DAYS = 7;
 /** 邮件主题和正文文字 */
 const MAIL_TEXT = Object.freeze({
   SUBJECT_PREFIX: '[Ops Board 测试] 汇总 ',
+  PROD_SUBJECT_PREFIX: '[Ops Board] 汇总 ',
   TIME_SUFFIX: '（中国时间）',
   EMPTY: '本期无待处理事项',
   TITLE_REMINDERS: '未处理的提醒',

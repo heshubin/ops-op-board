@@ -272,7 +272,7 @@ function readClosedArchived_(source) {
  * @return {GoogleAppsScript.Spreadsheet.Sheet} 页
  */
 function getSourceSheet_(source, name) {
-  assertNotProduction_(source.getId());
+  assertEnvSheetAllowed_(source.getId());
   const sheet = source.getSheetByName(name);
   if (!sheet) {
     throw new Error(MODEL_ERROR_CODES.SHEET_STRUCTURE + ': ' + MODEL_MESSAGES.SHEET_MISSING + name);

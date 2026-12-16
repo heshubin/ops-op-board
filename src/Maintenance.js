@@ -227,13 +227,13 @@ function runBatchTerminal(dryRun) {
  * 重建触发器（任务 9、21，体验升级 U2、U3）：先删本项目的 onSourceEdit、dailyJob、digestTick、onSourceChange、
  * snapshotTick 触发器，再建测试副本的编辑触发器和 onChange 触发器、每天 07:00（中国时间）的定时任务、
  * 每小时一次的汇总邮件判断和每分钟一次的快照检查。
- * 只建在测试副本上，ID 等于正式表就报错（R15）。
+ * P5 起按当前环境的 SOURCE_SPREADSHEET_ID 安装：测试项目装在测试副本，正式项目装在正式表。
  *
  * @return {{removed: number, triggers: Array<Object>}} 删除的个数和现有触发器
  */
 function installTriggers() {
   requireAdmin_();
-  assertNotProduction_(SOURCE_SPREADSHEET_ID);
+  assertEnvSheetAllowed_(SOURCE_SPREADSHEET_ID);
   const handlers = [TRIGGER_HANDLERS.ON_EDIT, TRIGGER_HANDLERS.DAILY, TRIGGER_HANDLER_DIGEST,
     TRIGGER_HANDLER_SNAPSHOT_TICK, TRIGGER_HANDLER_SOURCE_CHANGE];
   let removed = 0;
@@ -265,6 +265,7 @@ function listTriggers() {
   requireAdmin_();
   const triggers = describeTriggers_();
   const result = {
+    env: ENV_CONFIG.name,
     triggers: triggers,
     productionTriggerCount: triggers.filter(function (t) { return t.sourceId === PRODUCTION_SPREADSHEET_ID; }).length
   };

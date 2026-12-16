@@ -81,7 +81,7 @@ function adminUiTexts_() {
     SETTINGS_BUTTON: '设置', SETTINGS_TITLE: '汇总邮件设置', SETTINGS_HINT: '频率改完立即生效，每小时的触发器会按这里的设置判断要不要发。时间是中国时间的整点。',
     SETTINGS_FREQUENCY: '邮件频率', SETTINGS_WEEKDAY: '发送星期（每周时）', SETTINGS_HOUR: '发送时间（整点）', SETTINGS_HOUR_SUFFIX: ' 点',
     SETTINGS_RECIPIENTS: '收件人', SETTINGS_LAST: '最后发送的时段', SETTINGS_NONE: '还没有发送过', SETTINGS_SAVE: '保存',
-    SETTINGS_SAVED: '设置已保存', SETTINGS_TEST_NOTE: '测试期间收件人只会是白名单里的 william.he@yamibuy.com',
+    SETTINGS_SAVED: '设置已保存', SETTINGS_TEST_NOTE: '汇总邮件收件人仅限白名单：' + MAIL_WHITELIST.join('、'),
     LOAD_TEAM: '团队', LOAD_FIXED: '固定产能', LOAD_TEMP: '临时投入', LOAD_DAYS_UNIT: ' 天', LOAD_AVAIL: '可用',
     LOAD_ADHOC: 'Adhoc', LOAD_RESERVE: '预留', LOAD_SQUEEZED: '会被挤后', LOAD_OVER_PREFIX: '超载 ',
     LOAD_WEEK_PREFIX: '周二 ', LOAD_NO_PERCENT: '只显示天数，不算百分比', LOAD_BAND_DAYS: ' 天',
