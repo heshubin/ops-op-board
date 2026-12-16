@@ -112,3 +112,11 @@
   - Closed OP：在 M 后插入 5 列 N–R（完成日期、确认截止时间、计划开始、更新发布时间、10/13 Exp），值按「正式表没有的列留空」；两个透视表随之到 T2、W2。
 - 导入后状态：OP List 106 条需求（1.需求中 13、2.待确认 41、3.待开发 15、4.开发中 8、5.测试中 3、6.已完成 14、9.Hold 11、未填 1；3 条无编号），Closed OP 487 行；辅助表格未动。
 - 看板验证（测试部署 @41）：时间轴 28 条、状态看板 28 张、风险清单 39 项、例会正常；截图 `import-prod-timeline.png`、`import-prod-kanban.png`、`import-prod-risk.png`、`import-prod-meeting.png`。风险清单比之前多，是因为正式表没有「计划开始」「完成日期」等列，导入后按「正式表没有的列留空」。
+
+## 11. 滚动页面后时间轴自动撑高修复（2026-12-17，v42）
+
+- 现象：页面往下滚动后，时间轴容器会自动变高，最后一个泳道（James Wu 临时投入）下面出现大片空白。
+- 根因：`timelineMaxHeight()` 用 `getBoundingClientRect().top`（相对视口）计算 `innerHeight - top - gap`。页面滚动后 rect.top 变小甚至为负，任何触发 `fitTimelineHeight()` 的操作（窗口 resize、时间轴重画等）都会把高度按滚动距离越撑越大。实测 1440×950：滚动 266.5px 后触发 resize，`#timeline` 高度从 652 → 919（+266.5），文档高度 1216 → 1483。
+- 修复（[js_timeline.html](file:///d:/code/ops-op-board/src/js_timeline.html#L201-L206)）：改用文档坐标 `rect.top + (window.scrollY || document.documentElement.scrollTop || 0)`，再算 `innerHeight - top - gap`，页面滚动不影响高度。
+- 复测（测试部署 @42，1440×950）：滚动 350px 后触发 resize，`#timeline` 高度 652 → 652、文档高度 1216 → 1216，滚回顶部仍 652；截图 `grow-repro.png`（修复前撑到 919）、`grow-fixed-after-scroll.png`、`grow-fixed-top.png`。未写任何业务数据。
+- 发布：测试部署 @42；「PD 看板 应用」仍 @1。

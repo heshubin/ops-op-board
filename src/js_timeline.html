@@ -200,7 +200,8 @@
    */
   function timelineMaxHeight() {
     const view = OB.ui.VIEW;
-    const top = document.getElementById('timeline').getBoundingClientRect().top;
+    // 用文档坐标算时间轴位置：页面滚动后 rect.top 会变小，否则会按滚动距离把时间轴越撑越高
+    const top = document.getElementById('timeline').getBoundingClientRect().top + (window.scrollY || document.documentElement.scrollTop || 0);
     return Math.max(view.TIMELINE_MIN_HEIGHT, Math.floor(window.innerHeight - top - view.TIMELINE_BOTTOM_GAP));
   }
 
