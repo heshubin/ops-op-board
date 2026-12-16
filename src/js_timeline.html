@@ -26,6 +26,10 @@
   /** 条块里各部分之间的间距（像素，和 css_main 里 .it 的 gap 一致） */
   const BAR_ITEM_GAP_PX = 6;
 
+  /** 很窄的条块：外侧文字标签与条块的间距、离时间轴可视边缘的最小留白（像素） */
+  const OUT_LABEL_GAP_PX = 6;
+  const OUT_LABEL_EDGE_PAD_PX = 2;
+
   /** 条块放得下多少文字：全部、只放 OP 号、只放 Adhoc 标签、都不放（伸出可视范围的只留箭头） */
   const BAR_FIT = { ALL: 'all', OP_ONLY: 'op', PILL_ONLY: 'pill', NONE: 'none' };
 
@@ -470,10 +474,13 @@
       // 两头伸出时左右箭头都占位（UX3-3）；保存中时「保存中」标签也占位（UX3-5）
       const arrows = (left ? EDGE_ARROW_PX : 0) + (right ? EDGE_ARROW_PX : 0);
       const saving = box.classList.contains('is-saving') ? measuredWidth(node, '.saving-tag', 'sw') : 0;
-      return { node: node, left: left, right: right, boxRight: boxRect.right,
-        nodeLeft: right ? node.getBoundingClientRect().left : 0, maxWidth: maxWidth,
-        fit: barTextFit(width - arrows - saving, measuredWidth(node, '.pill', 'pw'), measuredWidth(node, '.op', 'opw')) };
+      const avail = width - arrows - saving;
+      const fit = barTextFit(avail, measuredWidth(node, '.pill', 'pw'), measuredWidth(node, '.op', 'opw'));
+      return { node: node, box: box, left: left, right: right, boxRight: boxRect.right,
+        nodeLeft: right ? node.getBoundingClientRect().left : 0, maxWidth: maxWidth, fit: fit,
+        outNeeded: outLabelNeeded_(node, fit, avail) };
     });
+    const outNodes = [];
     plans.forEach(function (plan) {
       if (!plan) {
         return;
@@ -486,11 +493,94 @@
       plan.node.classList.toggle('pill-only', plan.fit === BAR_FIT.PILL_ONLY);
       plan.node.classList.toggle('show-l', plan.left);
       plan.node.classList.toggle('show-r', plan.right);
+      plan.node.classList.remove('show-out', 'out-right', 'out-left');
+      plan.box.classList.remove('out-label');
+      if (plan.outNeeded && plan.maxWidth === null) {
+        outNodes.push(plan.node);
+      }
       if (plan.right) {
         const edge = plan.node.querySelector('.edge-r');
         edge.style.left = (Math.min(plan.boxRight, panelRect.right) - EDGE_GAP_PX - plan.nodeLeft) + 'px';
         edge.style.transform = 'translateX(-100%)';
       }
+    });
+    placeOutLabels_(outNodes, center);
+  }
+
+  /**
+   * 窄条块内部是否已经放不下可读文字：按人/子行在整段隐藏或只剩一两个字母时，用外侧标签展示。
+   * @param {HTMLElement} node 条块内容
+   * @param {string} fit 内部文字的显示档位
+   * @param {number} avail 可用文字宽度（像素）
+   * @return {boolean} 是否需要外侧标签
+   */
+  function outLabelNeeded_(node, fit, avail) {
+    const out = node.querySelector('.bar-out');
+    if (!out || node.classList.contains('role-sum')) {
+      return false;
+    }
+    if (fit === BAR_FIT.NONE || fit === BAR_FIT.PILL_ONLY) {
+      return true;
+    }
+    if (!node.classList.contains('role-child')) {
+      return false;
+    }
+    // 子行内容是「人员 + 投入天数」两段：自然宽度放不下时显示外侧标签，避免只剩「W.」「K..」
+    const nm = node.querySelector('.nm');
+    const sub = node.querySelector('.sub');
+    const natural = measuredWidth(node, '.nm', 'nmw') + measuredWidth(node, '.sub', 'subw') -
+      (nm && sub ? BAR_ITEM_GAP_PX : 0);
+    return natural - BAR_ROUNDING_TOLERANCE_PX > avail;
+  }
+
+  /**
+   * 放置窄条块的外侧标签：优先放条块右侧，右侧放不下或被邻近条块/标记占用时改放左侧，两边都放不下就保持原样。
+   * @param {Array<HTMLElement>} nodes 需要外侧标签的条块内容
+   * @param {HTMLElement} center 时间轴中间面板
+   * @return {void}
+   */
+  function placeOutLabels_(nodes, center) {
+    if (!nodes.length) {
+      return;
+    }
+    const panelRect = center.getBoundingClientRect();
+    const obstacles = Array.prototype.map.call(document.querySelectorAll('#timeline .vis-item:not(.vis-background)'), function (el) {
+      return { el: el, rect: el.getBoundingClientRect() };
+    });
+    const plans = nodes.map(function (node) {
+      const box = node.closest('.vis-item');
+      const outRect = node.querySelector('.bar-out').getBoundingClientRect();
+      const boxRect = box.getBoundingClientRect();
+      const width = outRect.width;
+      const height = outRect.height || boxRect.height;
+      const y1 = boxRect.top + (boxRect.height - height) / 2;
+      const y2 = y1 + height;
+      const rightX = boxRect.right + OUT_LABEL_GAP_PX;
+      const leftX = boxRect.left - OUT_LABEL_GAP_PX - width;
+      function fits(x) {
+        if (x < panelRect.left + OUT_LABEL_EDGE_PAD_PX || x + width > panelRect.right - OUT_LABEL_EDGE_PAD_PX) {
+          return false;
+        }
+        return !obstacles.some(function (o) {
+          if (o.el === box || o.rect.width <= 0 || o.rect.height <= 0) {
+            return false;
+          }
+          return o.rect.bottom > y1 && o.rect.top < y2 && o.rect.right > x && o.rect.left < x + width;
+        });
+      }
+      let dir = '';
+      if (fits(rightX)) {
+        dir = 'right';
+      } else if (fits(leftX)) {
+        dir = 'left';
+      }
+      return { node: node, box: box, dir: dir };
+    });
+    plans.forEach(function (plan) {
+      plan.node.classList.toggle('out-right', plan.dir === 'right');
+      plan.node.classList.toggle('out-left', plan.dir === 'left');
+      plan.node.classList.toggle('show-out', !!plan.dir);
+      plan.box.classList.toggle('out-label', !!plan.dir);
     });
   }
 

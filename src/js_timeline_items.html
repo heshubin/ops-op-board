@@ -367,7 +367,7 @@
     }
     const T = OB.T;
     const seg = data.seg;
-    const node = el('div', 'it');
+    const node = el('div', 'it role-' + data.role);
     node.dataset.vid = data.id;
     const left = el('span', 'edge edge-l', T.EDGE_LEFT);
     left.title = fmtMd(seg.start) + ' ' + T.FROM;
@@ -386,7 +386,25 @@
     const right = el('span', 'edge edge-r', T.EDGE_RIGHT);
     right.title = fmtMd(seg.end);
     node.appendChild(right);
+    // 很窄的条块内部放不下文字时，在条块外侧显示可读标签（位置由 js_timeline 的 updateEdges 决定）
+    if (data.role !== TL_ROLE.SUM) {
+      node.appendChild(el('span', 'bar-out', barOutText(item, data)));
+    }
     return node;
+  }
+
+  /**
+   * 窄条块外侧标签的文字：按人泳道写 OP 号 + 需求名，按需求子行写人员 + 投入天数。
+   * @param {Object} item 条目
+   * @param {Object} data vis 条目
+   * @return {string} 文字
+   */
+  function barOutText(item, data) {
+    if (data.role === TL_ROLE.CHILD) {
+      return [data.seg.laneLabel, investText(data.seg.days)].filter(Boolean).join(OB.T.SEPARATOR);
+    }
+    const op = item.opNumbers.length ? opText(item) + ' ' : '';
+    return op + item.name;
   }
 
   /**

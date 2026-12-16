@@ -280,3 +280,7 @@
 | 正式触发器 | 正式项目安装 5 个触发器，onSourceEdit/onSourceChange 指向正式表，snapshotTick/dailyJob/digestTick 时钟触发器正常列出 | `rounds/round-6/impl-log.md`、`listTriggers()` 返回 |
 | 安全与权限 | 正式项目、正式辅助表仅 owner；正式邮件白名单默认只发 william.he@yamibuy.com；正式表接入前备份 `1g-FS...`、辅助表备份 `1wug...` | `handover/02` 第 1 节 |
 | 版本 | 测试部署 @46，正式部署 @2；本地 `.clasp.json` 指测试，`.clasp.prod.json` 指正式 | `clasp deployments` |
+
+## 17. Round 7 窄条块外侧可读标签（2026-12-17，测试部署 @47 / 正式部署 @3）
+
+条块时间太短、内部放不下文字时，在条块外侧显示浅色小标签：按人写 OP 号 + 需求名，按需求子行写人员 + 投入天数；优先右侧，被邻近条块/标记占用或超出可视区域时改左侧，最多宽 170px；不改变条块宽度、拖拽和点击。改 `js_timeline.html`、`js_timeline_items.html`、`css_main.html`。测试环境 v47 与正式环境 v3 已截图验证，控制台 0 error，详见 `rounds/round-7/test-report.md`。

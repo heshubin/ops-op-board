@@ -259,12 +259,23 @@
   .vis-item.vis-range .it > * { flex: 0 0 auto; }
   .vis-item.vis-range .it > .nm, .vis-item.vis-range .it > .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* 很窄的条块：名称先缩到只剩「…」，再缩 OP 号（也带「…」），不会被直接切成「OP-38307 Probl」 */
+  .vis-item.vis-range .it { position: relative; }
   .vis-item.vis-range .it > .nm { flex-shrink: 1000; min-width: 1.2em; }
   .vis-item.vis-range .it > .op { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* 伸出可视范围、只露出一小截的条块：放不下名称时只留 OP 号，连 OP 号都放不下时只留「◀」（第 3 轮 R2-5，见 updateEdges） */
   .vis-item.vis-range .it.nm-off > .nm { display: none; }
-  .vis-item.vis-range .it.text-off > :not(.edge) { display: none; }
-  .vis-item.vis-range .it.pill-only > :not(.edge):not(.pill) { display: none; }
+  .vis-item.vis-range .it.text-off > :not(.edge):not(.bar-out) { display: none; }
+  .vis-item.vis-range .it.pill-only > :not(.edge):not(.pill):not(.bar-out) { display: none; }
+  /* 很窄的条块（1 天等）：内部放不下文字时，在条块外侧显示完整可读的小标签，不改变条块宽度和拖拽 */
+  .vis-item.vis-range .it > .bar-out { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+    visibility: hidden; width: max-content; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .94); border: 1px solid #e5eaf3;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06); color: var(--ink); font-size: 11px; font-weight: 500; line-height: 16px;
+    pointer-events: none; z-index: 4; }
+  .vis-item.vis-range .it.out-left > .bar-out { left: auto; right: calc(100% + 6px); }
+  .vis-item.vis-range.out-label > .vis-item-overflow { overflow: visible !important; }
+  .vis-item.vis-range .it.show-out > .bar-out { visibility: visible; }
+  .vis-item.vis-range .it.show-out > .op, .vis-item.vis-range .it.show-out > .nm, .vis-item.vis-range .it.show-out > .sub { display: none; }
   /* 小卡片开着、或按住鼠标准备拖动时，不显示 vis 的悬停提示，避免叠在卡片上、挡住目标日期（R2-6） */
   body.card-open .vis-tooltip, body.tl-pressing .vis-tooltip { display: none !important; }
   /* 落在条块上的确认截止菱形挪到条块上边沿，不压住文字 */
