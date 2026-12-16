@@ -102,3 +102,13 @@
   - 排期明细：仅 843、801 两行；与 handover 旧基线「排期明细 2 行」一致。
   - 刷新测试部署 @41：时间轴 11 条不报错，风险清单 16（687 回到缺计划开始，较还原前 +1），截图 `fix05-after-restore-687.png`；控制台 0 error。
   - 本次未新增 [TEST] 行、未发邮件、未动正式表。
+
+## 10. 测试副本换入正式表最新数据（2026-12-16）
+
+- 主人批准只读正式表 `1HrfnB-...`，并将 OP List + Closed OP 替换到测试副本；正式表全程只读（仅 Sheets API 读取与 copyTo），未写入、未改页签、未装触发器。
+- 替换前备份测试副本：`12fg-fE0IhcsfglpBznN02uvQ1txE9RMgYZg373WyK8M`。
+- 做法：用 `copySheet`（copyTo）把正式表 OP List / Closed OP 复制成「OP List NEW」「Closed OP NEW」到测试副本，按测试副本列结构微调，再删除旧的两页、改名。
+  - OP List：在 I 插入「BSA期望」（留空）、N 插入「计划开始」（留空）；正式表当前「BSA Exp」列的值与原副本「10/13 Exp」一致，映射到 J「10/13 Exp」；清掉 R1「New No.」与 S1 `=max(A:A)+1`，保留 T1 流程说明；分区标题/底色/数据验证/超链接随 copyTo 保留。
+  - Closed OP：在 M 后插入 5 列 N–R（完成日期、确认截止时间、计划开始、更新发布时间、10/13 Exp），值按「正式表没有的列留空」；两个透视表随之到 T2、W2。
+- 导入后状态：OP List 106 条需求（1.需求中 13、2.待确认 41、3.待开发 15、4.开发中 8、5.测试中 3、6.已完成 14、9.Hold 11、未填 1；3 条无编号），Closed OP 487 行；辅助表格未动。
+- 看板验证（测试部署 @41）：时间轴 28 条、状态看板 28 张、风险清单 39 项、例会正常；截图 `import-prod-timeline.png`、`import-prod-kanban.png`、`import-prod-risk.png`、`import-prod-meeting.png`。风险清单比之前多，是因为正式表没有「计划开始」「完成日期」等列，导入后按「正式表没有的列留空」。
