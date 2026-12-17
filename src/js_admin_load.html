@@ -279,8 +279,10 @@
       .forEach(function (pair) { append(grid, [el('div', 'k', pair[0]), el('div', 'v', pair[1])]); });
     const parts = el('ul', 'load-list');
     cell.parts.forEach(function (part) {
-      parts.appendChild(el('li', part.adhoc ? 'adhoc' : '', (part.adhoc ? ADT.LOAD_ADHOC + ' ' : '') + part.number + ' ' + part.name +
-        OB.T.SEPARATOR + part.days + ADT.LOAD_DAYS_UNIT));
+      const li = el('li', part.adhoc ? 'adhoc' : '');
+      append(li, [part.adhoc ? el('span', '', ADT.LOAD_ADHOC + ' ') : null, loadPartOpNode(part),
+        document.createTextNode(' ' + part.name + OB.T.SEPARATOR + part.days + ADT.LOAD_DAYS_UNIT)]);
+      parts.appendChild(li);
     });
     const close = el('button', 'btn', ADT.CLOSE);
     close.type = 'button';
@@ -295,6 +297,36 @@
   }
 
   /**
+   * 负载构成 / 被挤清单里的 OP 号：优先显示 OP 号，有链接时新窗口打开 OP；没有 OP 号再退回内部编号。
+   * @param {Object} part 需求构成（number、opNumbers、opLinks）
+   * @return {HTMLElement} OP 号元素
+   */
+  function loadPartOpNode(part) {
+    const opNumbers = part.opNumbers || [];
+    const opLinks = part.opLinks || [];
+    if (!opNumbers.length) {
+      return el('span', 'op muted', String(part.number || OB.T.NONE_TEXT));
+    }
+    const wrap = el('span', 'op');
+    opNumbers.forEach(function (op, i) {
+      if (i) {
+        wrap.appendChild(document.createTextNode(OB.T.LIST_JOINER));
+      }
+      const url = opLinks[i] || (opLinks.length === 1 ? opLinks[0] : '');
+      if (url) {
+        const link = el('a', 'op-link', op);
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        wrap.appendChild(link);
+      } else {
+        wrap.appendChild(el('span', '', op));
+      }
+    });
+    return wrap;
+  }
+
+  /**
    * 会被挤后的需求清单（Priority 从低到高）。
    * @param {Array<Object>} squeezed 被挤后的需求
    * @return {HTMLElement} 红框
@@ -302,8 +334,10 @@
   function squeezeBox(squeezed) {
     const list = el('ul', 'load-list');
     squeezed.forEach(function (s) {
-      list.appendChild(el('li', '', ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' ' + s.number + ' ' + s.name +
-        OB.T.SEPARATOR + s.days + ADT.LOAD_DAYS_UNIT));
+      const li = el('li');
+      append(li, [document.createTextNode(ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' '),
+        loadPartOpNode(s), document.createTextNode(' ' + s.name + OB.T.SEPARATOR + s.days + ADT.LOAD_DAYS_UNIT)]);
+      list.appendChild(li);
     });
     return append(el('div', 'squeeze-box'), [el('h4', '', ADT.OVERLOAD_SQUEEZED), list]);
   }
@@ -327,7 +361,8 @@
     table.appendChild(headerRow([ADT.OVERLOAD_PERSON, ADT.OVERLOAD_WEEK, ADT.OVERLOAD_LOAD, ADT.OVERLOAD_SQUEEZED]));
     list.forEach(function (risk) {
       const squeezed = risk.squeezed.length ? risk.squeezed.map(function (s) {
-        return ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' ' + s.number + ' ' + s.name;
+        const op = s.opNumbers && s.opNumbers.length ? s.opNumbers.join(OB.T.LIST_JOINER) : (s.number || OB.T.NONE_TEXT);
+        return ADT.PRIORITY_SHORT + (isNil(s.priority) ? OB.T.NONE_TEXT : s.priority) + ' ' + op + ' ' + s.name;
       }).join(OB.T.LIST_JOINER) : ADT.OVERLOAD_NONE_SQUEEZED;
       append(table, [append(el('tr'), [el('td', 'name', risk.label), el('td', '', ADT.LOAD_WEEK_PREFIX + fmtMd(risk.weekStart)),
         el('td', 'late', risk.pct + '%' + OB.T.PAREN_L + risk.days + ' / ' + risk.avail + ADT.LOAD_DAYS_UNIT + OB.T.PAREN_R),

@@ -126,7 +126,28 @@ function normalizeOldValue_(spec, oldValue) {
   if (spec.kind === WRITE_KIND.DATE || spec.kind === WRITE_KIND.RELEASE) {
     return parseDateInput_(oldValue);
   }
+  if (spec.kind === WRITE_KIND.NUMBER) {
+    return normalizeNumberText_(oldValue);
+  }
   return plainText_(oldValue);
+}
+
+/**
+ * 数字字段（人天）比较用的写法：去掉多余 0，保留一位小数；不是数字时原样返回。
+ *
+ * @param {*} value 值
+ * @return {string} 可比较的数字文字
+ */
+function normalizeNumberText_(value) {
+  const text = plainText_(value);
+  if (!text) {
+    return '';
+  }
+  const number = Number(text);
+  if (!isFinite(number)) {
+    return text;
+  }
+  return String(Math.round(number * DAYS_DECIMAL_FACTOR) / DAYS_DECIMAL_FACTOR);
 }
 
 /**
@@ -142,6 +163,9 @@ function currentFieldValue_(record, spec) {
   }
   if (spec.kind === WRITE_KIND.DATE) {
     return dateIso_(record, spec.field);
+  }
+  if (spec.kind === WRITE_KIND.NUMBER) {
+    return normalizeNumberText_(record.manDays);
   }
   return spec.kind === WRITE_KIND.STATUS ? plainText_(record.status) : plainText_(record.techOwner);
 }
@@ -165,6 +189,13 @@ function parseNewValue_(spec, newValue, lookup) {
   if (spec.kind === WRITE_KIND.TEXT) {
     // Tech Owner 可以写分组名（D25）
     return normalizePersons_(limitedText_(newValue, WRITE_LIMITS.TEXT_LENGTH), lookup, true);
+  }
+  if (spec.kind === WRITE_KIND.NUMBER) {
+    const number = parseBoundedNumber_(newValue, WRITE_LIMITS.MAX_MAN_DAYS, WRITE_MESSAGES.MAN_DAYS_INVALID, 0);
+    if (number === null) {
+      throw invalidError_(WRITE_MESSAGES.MAN_DAYS_INVALID);
+    }
+    return String(Math.round(number * DAYS_DECIMAL_FACTOR) / DAYS_DECIMAL_FACTOR);
   }
   return parseDateInput_(newValue);
 }
@@ -239,7 +270,8 @@ function writeFieldValue_(model, record, spec, next) {
   const column = requireColumn_(model, key);
   const isDate = spec.kind === WRITE_KIND.DATE || spec.kind === WRITE_KIND.RELEASE;
   const oldText = String(model.grid.display[record.rowNumber - 1][column]).trim();
-  writeCell_(model, record.rowNumber, key, next, isDate);
+  const writeValue = spec.kind === WRITE_KIND.NUMBER ? Number(next) : next;
+  writeCell_(model, record.rowNumber, key, writeValue, isDate);
   return { key: key, oldText: oldText, newText: isDate ? sheetTextOfIso_(next) : next };
 }
 

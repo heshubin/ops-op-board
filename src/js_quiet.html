@@ -26,6 +26,11 @@
     OB.visitor = data.visitor;
     OB.itemsById = {};
     data.items.forEach(function (item) { OB.itemsById[item.id] = item; });
+    (data.pending || []).forEach(function (item) {
+      if (!OB.itemsById[item.id]) {
+        OB.itemsById[item.id] = item;
+      }
+    });
     showSkeleton(false);
     renderHeader();
     renderTabs();

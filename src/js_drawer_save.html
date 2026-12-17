@@ -104,8 +104,8 @@
       SE.dirty = false;
       const releaseSynced = !!(result.schedule.release && result.schedule.release.changed);
       DR.defs.forEach(function (def) {
-        const synced = def.key === WR.FIELD_KEYS.PLAN_START || def.key === WR.FIELD_KEYS.TECH_OWNER ||
-          (releaseSynced && def.key === WR.FIELD_KEYS.ETA);
+        const synced = def.key === WR.FIELD_KEYS.PLAN_START || def.key === WR.FIELD_KEYS.MAN_DAYS ||
+          def.key === WR.FIELD_KEYS.TECH_OWNER || (releaseSynced && def.key === WR.FIELD_KEYS.ETA);
         if (!synced || request.defs.indexOf(def) >= 0) {
           return;
         }
@@ -143,6 +143,7 @@
     map[keys.CONFIRM_DUE] = 'confirmDue';
     map[keys.PLAN_START] = 'planStart';
     map[keys.ETA] = 'effectiveEta';
+    map[keys.MAN_DAYS] = 'manDays';
     map[keys.TECH_OWNER] = 'techOwner';
     if (map[key]) {
       item[map[key]] = value;
@@ -214,7 +215,11 @@
     if (!DR.id || DR.busy) {
       return;
     }
-    const item = OB.data.items.find(function (it) { return it.number === DR.number && it.closed === DR.closed; });
+    // 待排期里只出现在 pending 的需求（不在时间轴显示范围内）也要能找到，否则后台刷新会把抽屉关掉
+    let item = OB.data.items.find(function (it) { return it.number === DR.number && it.closed === DR.closed; });
+    if (!item && !DR.closed) {
+      item = (OB.data.pending || []).find(function (it) { return it.number === DR.number; });
+    }
     const drawer = document.getElementById('drawer');
     if (!item) {
       closeDrawer();

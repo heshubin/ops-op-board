@@ -150,9 +150,12 @@
   .op { font-weight: 700; color: var(--navy); white-space: nowrap; }
   .muted { color: var(--sub); }
 
-  /* 待排期 */
+  /* 待排期：分「3.待开发缺 ETA」和「缺排期日期」两组，方便例会讨论 */
   .pending-card h2 small { color: var(--sub); font-weight: 500; margin-left: 6px; }
-  .pending-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 10px; }
+  .pending-group { margin-top: 12px; }
+  .pending-group h3 { font-size: 12.5px; color: var(--sub); font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+  .pending-group h3 small { font-weight: 500; color: var(--sub); }
+  .pending-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 8px; }
 
   /* 卡片（待排期、状态看板共用） */
   .kcard { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--grey); border-radius: 8px;
@@ -163,18 +166,41 @@
   .kcard .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
   .kcard.closed { background: #fafbfc; }
 
-  /* 状态看板：列数不固定（有认不出的状态时多一列「未填状态」），用 grid-auto-columns 让每一列同宽，超出时横向滚动 */
-  .kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-  .kcol { background: var(--soft); border-radius: var(--radius); padding: 8px; min-height: 160px; }
-  .kcol h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;
+  /* 状态看板：空列自动收窄成竖条，有卡片的列按比例拉宽，充分利用横向空间；列数不固定（可能有「未填状态」） */
+  .kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 10px; overflow-x: auto;
+    padding-bottom: 6px; align-items: stretch; }
+  .kcol { display: flex; flex-direction: column; min-width: 0; background: #f5f7fb; border: 1px solid #e8eef7;
+    border-radius: var(--radius); padding: 8px; min-height: 160px; transition: background .18s ease, border-color .18s ease; }
+  .kcol h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
     padding-bottom: 6px; border-bottom: 3px solid var(--grey); }
   .kcol h3 .n { font-size: 11px; color: var(--sub); background: #fff; border-radius: 8px; padding: 0 7px; }
-  .kcol .kcard { margin-bottom: 8px; }
+  .kcol .klist { flex: 1; min-height: 96px; }
+  .kcol .kcard { margin-bottom: 8px; transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+  .kcol .kcard:last-child { margin-bottom: 0; }
+  .kcol .kcard:hover { box-shadow: 0 4px 12px rgba(15, 23, 42, .08); transform: translateY(-1px); border-color: #d8e2f2; }
   .kcol .empty { color: var(--sub); font-size: 12px; text-align: center; padding: 18px 0; }
+  .kcol.is-empty { padding: 8px 4px; background: #f7f9fc; border-color: #eef2f8; }
+  .kcol.is-empty:hover { background: #f1f5fb; border-color: #dfe8f5; }
+  .kcol.is-empty h3 { flex-direction: column; justify-content: flex-start; align-items: center; gap: 6px; border-bottom: 0;
+    padding-bottom: 0; margin-bottom: 0; height: 100%; }
+  .kcol.is-empty h3 > span:first-child { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px;
+    font-size: 12px; line-height: 1.2; }
+  .kcol.is-empty h3 .n { background: #fff; padding: 0 5px; font-size: 10.5px; }
+  .kcol.is-empty .klist { display: flex; align-items: center; justify-content: center; min-height: 112px; }
+  .kcol.is-empty .empty { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .kcol, .kcol .kcard { transition: none; }
+    .kcol .kcard:hover { transform: none; }
+  }
 
-  /* 风险清单 */
-  .risk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 14px; }
-  .risk-card { margin: 0; }
+  /* 风险清单：只展开有风险的组，无风险组收成顶部小条；单张卡片表格留足宽度，说明列不再挤成竖排 */
+  .risk-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 2px 4px; }
+  .risk-summary-label { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .risk-summary .pill { font-size: 11.5px; padding: 2px 8px; }
+  .risk-all-clear { grid-column: 1 / -1; border: 1px dashed #b9dfc8; background: #f1faf4; color: #1e7a45;
+    border-radius: 8px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+  .risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(680px, 1fr)); gap: 14px; }
+  .risk-card { margin: 0; min-width: 0; }
   .risk-card h2 { display: flex; align-items: center; gap: 8px; }
   .risk-card h2 .n { font-size: 12px; padding: 0 8px; border-radius: 9px; background: var(--soft); color: var(--sub); }
   .risk-card h2 .n.alert { background: #fdecec; color: var(--red); }
@@ -182,10 +208,10 @@
   table.grid { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
   table.grid th, table.grid td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   table.grid th { background: var(--soft); color: var(--sub); font-weight: 600; white-space: nowrap; }
-  table.grid td.name { min-width: 220px; word-break: break-word; }
+  table.grid td.name { min-width: 180px; word-break: break-word; }
   table.grid td.late { color: var(--red); font-weight: 600; }
   table.grid td { word-break: break-word; }
-  table.grid th:last-child, table.grid td:last-child { min-width: 130px; }
+  table.grid th:last-child, table.grid td:last-child { min-width: 165px; }
   table.grid tr:last-child td { border-bottom: 0; }
   .empty-row { color: var(--green); text-align: center; padding: 14px; }
 

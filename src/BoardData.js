@@ -81,6 +81,7 @@ function buildBoardItems_(model, closed, ctx, opLinks, closedLinks) {
  */
 function buildBoardBase_(board, showAll, version) {
   const displayed = board.opItems.filter(function (item) { return item.rules.length > 0; });
+  const pending = board.opItems.filter(isPendingItem_).sort(compareItems_);
   const risks = buildRisks_(displayed, board.ctx);
   // 本周负载超过 100% 的人：按人列，不是按需求列（§8.3）
   risks[RISK_KEYS.OVERLOAD] = board.load.overload;
@@ -107,6 +108,7 @@ function buildBoardBase_(board, showAll, version) {
     generatedAt: Utilities.formatDate(now, CHINA_TIME_ZONE, DATETIME_FORMAT),
     version: version || now.getTime(),
     items: items,
+    pending: pending,
     lanes: buildLanes_(items, board.people),
     risks: risks,
     load: board.load,
@@ -125,6 +127,25 @@ function buildBoardBase_(board, showAll, version) {
 }
 
 /**
+ * 待排期（会议讨论用）：未归档且状态为 3/4/5，并且满足下面任一条：
+ * 1) 3.待开发还没填有效 ETA（不能承诺发布日，需要会上讨论）；
+ * 2) 还没有能画上时间轴的排期段（如开发中 / 测试中没填日期）。
+ * 这类需求可能因为不满足显示规则而不在时间轴上，单独返回给底部「待排期」清单。
+ *
+ * @param {Object} item 看板条目
+ * @return {boolean} 是否列入待排期
+ */
+function isPendingItem_(item) {
+  if (item.closed || CONFIRMED_STATUS_KINDS.indexOf(item.statusKind) < 0) {
+    return false;
+  }
+  if (item.statusKind === STATUS_KIND.TODO && !item.effectiveEta) {
+    return true;
+  }
+  return !item.segments.length;
+}
+
+/**
  * 按访问者处理看板数据：业务只能改自己需求的确认截止时间（§9），只有管理员有铃铛提醒（§8.6），
  * 带上访问者信息，删掉带邮箱的人员表。不改动传进来的 base（快照可能还要给别人用）。
  *
@@ -135,11 +156,13 @@ function buildBoardBase_(board, showAll, version) {
 function personalizeBoard_(base, visitor) {
   const lookup = buildPersonLookup_(base.peopleFull || []);
   const data = Object.assign({}, base);
-  data.items = base.items.map(function (item) {
+  const personalizeItem = function (item) {
     const copy = Object.assign({}, item);
     copy.canEditConfirmDue = !item.closed && canActOnItem_(visitor, ACTIONS.EDIT_CONFIRM_DUE, item.owner, lookup);
     return copy;
-  });
+  };
+  data.items = base.items.map(personalizeItem);
+  data.pending = (base.pending || []).map(personalizeItem);
   data.reminders = visitor.isAdmin ? base.reminders : null;
   data.visitor = publicVisitor_(visitor);
   delete data.peopleFull;
@@ -163,7 +186,9 @@ function buildBoardData_(visitor, options) {
     return personalizeBoard_(buildBoardBase_(computeBoard_(), true), visitor);
   }
   const base = opts.fresh ? null : (opts.snapshot || readSnapshot_());
-  return personalizeBoard_(base || buildSnapshot_(), visitor);
+  // 旧版本生成的快照没有 pending 字段（Round 8），自动重建一次，避免上线后待排期清单空着
+  const usable = base && Array.isArray(base.pending) ? base : null;
+  return personalizeBoard_(usable || buildSnapshot_(), visitor);
 }
 
 /**

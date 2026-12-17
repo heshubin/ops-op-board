@@ -849,19 +849,44 @@
   }
 
   /**
-   * 待排期：在显示范围内、但没有任何可以画上时间轴的日期（开发中 / 测试中没填日期、基线后新增）。
-   * @param {Array<Object>} items 满足筛选的条目
+   * 待排期（例会讨论用）：
+   * - 3.待开发但还没填有效 ETA（不管有没有计划开始，都不能承诺发布日）；
+   * - 3/4/5 还没有能画上时间轴的排期日期（例如开发中 / 测试中没填日期）。
+   * 服务端把不在时间轴显示规则里的待排期需求也放在 OB.data.pending 里，这里按当前筛选再过滤一遍。
+   * @param {Array<Object>} items 满足筛选的可见条目（旧快照没有 pending 字段时兜底用）
    * @return {void}
    */
   function renderPending(items) {
     const T = OB.T;
     const box = document.getElementById('tl-pending');
     box.innerHTML = '';
-    const pending = items.filter(function (item) { return !item.segments.length; });
-    box.hidden = !pending.length;
-    const title = append(el('h2', '', T.PENDING), [el('small', '', pending.length + T.ITEMS_SUFFIX)]);
-    const list = el('div', 'pending-list');
-    pending.forEach(function (item) { list.appendChild(itemCard(item)); });
-    append(box, [title, el('div', 'hint', T.PENDING_HINT), list]);
+    const source = Array.isArray(OB.data.pending) ?
+      OB.data.pending.filter(itemPasses) : (items || []).filter(function (item) { return !item.segments.length; });
+    const todoNoEta = source.filter(function (item) {
+      return item.statusKind === OB.ui.STATUS_KIND.TODO && !item.effectiveEta;
+    });
+    const noDates = source.filter(function (item) {
+      return todoNoEta.indexOf(item) < 0 && !item.segments.length;
+    });
+    const total = todoNoEta.length + noDates.length;
+    box.hidden = !total;
+    if (!total) {
+      return;
+    }
+    const title = append(el('h2', ''), [el('span', '', T.PENDING), el('small', '', total + T.ITEMS_SUFFIX)]);
+    const sections = [{ title: T.PENDING_TODO_NO_ETA, list: todoNoEta }, { title: T.PENDING_NO_DATES, list: noDates }];
+    const parts = [title, el('div', 'hint', T.PENDING_HINT)];
+    sections.forEach(function (section) {
+      if (!section.list.length) {
+        return;
+      }
+      const group = el('div', 'pending-group');
+      group.appendChild(append(el('h3', ''), [el('span', '', section.title), el('small', '', section.list.length + T.ITEMS_SUFFIX)]));
+      const list = el('div', 'pending-list');
+      section.list.forEach(function (item) { list.appendChild(itemCard(item)); });
+      group.appendChild(list);
+      parts.push(group);
+    });
+    append(box, parts);
   }
 </script>

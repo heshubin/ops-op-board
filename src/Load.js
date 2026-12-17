@@ -164,6 +164,7 @@ function squeezedItems_(cell, avail, reserve) {
     }
     covered += entry.days;
     picked.push({ itemId: entry.item.id, number: entry.item.number, name: entry.item.name,
+      opNumbers: entry.item.opNumbers || [], opLinks: entry.item.opLinks || [],
       priority: isNil_(entry.item.priority) ? null : entry.item.priority, days: roundLoadDays_(entry.days) });
   });
   return picked;
@@ -210,12 +211,13 @@ function personWeekLoad_(person, weekStart, cell, reserveRatio, display) {
  * 这一周的构成：每个需求占了多少天（天数从多到少），泳道头悬停和核对手算时用。
  *
  * @param {{byItem: Object}} data 这个人这一周的累加
- * @return {Array<{number: string, name: string, days: number, adhoc: boolean}>} 构成
+ * @return {Array<{number: string, name: string, opNumbers: Array<string>, opLinks: Array<string>, days: number, adhoc: boolean}>} 构成
  */
 function loadParts_(data) {
   return Object.keys(data.byItem).map(function (id) {
     const entry = data.byItem[id];
-    return { number: entry.item.number, name: entry.item.name, days: roundLoadDays_(entry.days), adhoc: !!entry.item.isAdhoc };
+    return { number: entry.item.number, name: entry.item.name, opNumbers: entry.item.opNumbers || [],
+      opLinks: entry.item.opLinks || [], days: roundLoadDays_(entry.days), adhoc: !!entry.item.isAdhoc };
   }).sort(function (a, b) { return b.days - a.days; });
 }
 

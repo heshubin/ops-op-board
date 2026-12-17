@@ -185,6 +185,7 @@
     map[keys.CONFIRM_DUE] = item.confirmDue;
     map[keys.PLAN_START] = item.planStart;
     map[keys.ETA] = item.effectiveEta;
+    map[keys.MAN_DAYS] = item.manDays;
     map[keys.TECH_OWNER] = item.techOwner;
     return map[key] || '';
   }
@@ -201,6 +202,8 @@
     const editable = !item.closed && !!item.number;
     const defs = [
       { key: keys.STATUS, label: OB.T.STATUS, type: 'select', allowed: editable && can(acts.EDIT_STATUS) },
+      { key: keys.MAN_DAYS, label: OB.T.MAN_DAYS, type: 'number',
+        allowed: editable && can(acts.EDIT_MAN_DAYS) && !item.hasDetails, hint: item.hasDetails ? WT.MAN_DAYS_LOCKED : WT.MAN_DAYS_HINT },
       { key: keys.CONFIRM_DUE, label: OB.T.CONFIRM_DUE, type: 'date',
         allowed: editable && item.canEditConfirmDue, hint: can(acts.EDIT_STATUS) ? '' : WT.CONFIRM_DUE_BIZ_HINT },
       { key: keys.PLAN_START, label: OB.T.PLAN_START, type: 'date', allowed: editable && can(acts.EDIT_PLAN_START) },
@@ -296,7 +299,12 @@
       return select;
     }
     const input = el('input');
-    input.type = def.type === 'date' ? 'date' : 'text';
+    input.type = def.type === 'date' ? 'date' : (def.type === 'number' ? 'number' : 'text');
+    if (def.type === 'number') {
+      input.min = String(WT.MAN_DAYS_MIN);
+      input.max = String(WT.MAN_DAYS_MAX);
+      input.step = WT.MAN_DAYS_STEP;
+    }
     input.value = def.value || '';
     if (def.type === 'text') {
       input.setAttribute('list', 'people-list');

@@ -11,6 +11,7 @@ const ACTIONS = Object.freeze({
   EDIT_STATUS: 'EDIT_STATUS',
   EDIT_PLAN_START: 'EDIT_PLAN_START',
   EDIT_ETA: 'EDIT_ETA',
+  EDIT_MAN_DAYS: 'EDIT_MAN_DAYS',
   EDIT_TECH_OWNER: 'EDIT_TECH_OWNER',
   EDIT_SCHEDULE: 'EDIT_SCHEDULE',
   EDIT_CONFIRM_DUE: 'EDIT_CONFIRM_DUE',
@@ -29,7 +30,7 @@ const ACTIONS = Object.freeze({
 
 /** 技术组可以做的动作：改状态、计划开始、ETA、排期明细、负责人，改确认截止，新增工作（§9、§8.5） */
 const TECH_ACTIONS = Object.freeze([
-  ACTIONS.EDIT_STATUS, ACTIONS.EDIT_PLAN_START, ACTIONS.EDIT_ETA, ACTIONS.EDIT_TECH_OWNER,
+  ACTIONS.EDIT_STATUS, ACTIONS.EDIT_PLAN_START, ACTIONS.EDIT_ETA, ACTIONS.EDIT_MAN_DAYS, ACTIONS.EDIT_TECH_OWNER,
   ACTIONS.EDIT_SCHEDULE, ACTIONS.EDIT_CONFIRM_DUE, ACTIONS.ADD_ITEM
 ]);
 
@@ -51,8 +52,8 @@ const ROLE_ACTIONS = Object.freeze({
 /** 业务角色只能对「自己的需求」做的动作 */
 const OWN_ONLY_ACTIONS = Object.freeze([ACTIONS.EDIT_CONFIRM_DUE]);
 
-/** 字段写法：状态文字、日期、发布日期（Q2 选列）、文字 */
-const WRITE_KIND = Object.freeze({ STATUS: 'status', DATE: 'date', RELEASE: 'release', TEXT: 'text' });
+/** 字段写法：状态文字、日期、发布日期（Q2 选列）、文字、数字（人天） */
+const WRITE_KIND = Object.freeze({ STATUS: 'status', DATE: 'date', RELEASE: 'release', TEXT: 'text', NUMBER: 'number' });
 
 /** 看板能写回的字段：字段 key → 对应的表格字段、权限动作、写法。前端传 key，不传列名 */
 const WRITABLE_FIELDS = Object.freeze({
@@ -60,6 +61,7 @@ const WRITABLE_FIELDS = Object.freeze({
   CONFIRM_DUE: { field: FIELD.CONFIRM_DUE, action: ACTIONS.EDIT_CONFIRM_DUE, kind: WRITE_KIND.DATE },
   PLAN_START: { field: FIELD.PLAN_START, action: ACTIONS.EDIT_PLAN_START, kind: WRITE_KIND.DATE },
   ETA: { field: FIELD.ETA, action: ACTIONS.EDIT_ETA, kind: WRITE_KIND.RELEASE },
+  MAN_DAYS: { field: FIELD.MAN_DAYS, action: ACTIONS.EDIT_MAN_DAYS, kind: WRITE_KIND.NUMBER },
   TECH_OWNER: { field: FIELD.TECH_OWNER, action: ACTIONS.EDIT_TECH_OWNER, kind: WRITE_KIND.TEXT }
 });
 

@@ -68,18 +68,28 @@
     if (others.length) {
       columns.push({ kind: '', text: T.KANBAN_OTHER });
     }
-    board.style.gridTemplateColumns = 'repeat(' + columns.length + ', minmax(150px, 1fr))';
-    columns.forEach(function (col) {
-      const list = col.kind ? items.filter(function (item) { return item.statusKind === col.kind; }) : others;
-      const column = el('div', 'kcol');
+    const defs = columns.map(function (col) {
+      return { col: col, list: col.kind ? items.filter(function (item) { return item.statusKind === col.kind; }) : others };
+    });
+    board.style.gridTemplateColumns = defs.map(function (def) {
+      return def.list.length ? KANBAN_COL_FULL : KANBAN_COL_EMPTY;
+    }).join(' ');
+    defs.forEach(function (def) {
+      const col = def.col;
+      const list = def.list;
+      const empty = !list.length;
+      const column = el('div', 'kcol' + (empty ? ' is-empty' : ''));
       const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
       head.style.borderBottomColor = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
       head.firstChild.style.color = head.style.borderBottomColor;
+      if (empty) {
+        column.title = col.text + T.SEPARATOR + T.KANBAN_EMPTY_TITLE;
+      }
       column.appendChild(head);
       const dropZone = el('div', 'klist');
       dropZone.dataset.kind = col.kind;
       list.forEach(function (item) { dropZone.appendChild(itemCard(item)); });
-      if (!list.length) {
+      if (empty) {
         dropZone.appendChild(el('div', 'empty', T.EMPTY));
       }
       column.appendChild(dropZone);
@@ -89,6 +99,10 @@
       }
     });
   }
+
+  /** 状态看板列宽：有卡片的列按最小 240px 拉伸，空列收窄成 54px 的竖条（拖拽目标仍然保留） */
+  const KANBAN_COL_FULL = 'minmax(240px, 1fr)';
+  const KANBAN_COL_EMPTY = '54px';
 
   /** 状态看板的拖动实例，每次重画前销毁，避免重复绑定 */
   const KANBAN_SORTABLES = [];
