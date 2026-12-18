@@ -24,34 +24,42 @@
   .cal-q { display: inline-block; min-width: 13px; text-align: center; border-radius: 7px; background: #ffe58f; color: #7a4b00;
     font-weight: 800; font-size: 11px; line-height: 14px; margin-left: 2px; }
 
-  /* ===== 泳道头的负载 ===== */
-  .grp .lane-load { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; max-width: 236px; }
-  .ld { display: inline-flex; flex-direction: column; align-items: center; min-width: 34px; padding: 1px 4px 2px; border-radius: 6px;
-    border: 1px solid var(--line); background: #fff; color: var(--sub); cursor: pointer; line-height: 1.15; }
-  .ld small { font-size: 9px; color: var(--sub); }
-  .ld b { font-size: 11.5px; font-weight: 700; }
+  /* ===== 泳道头的负载（P2）：单行等宽网格不折行；8 周/季度切成紧凑热力条 ===== */
+  .grp .lane-load { display: flex; flex-wrap: nowrap; gap: 2px; margin-top: 5px; width: 100%; overflow: hidden; }
+  .ld { flex: 1 1 0; min-width: 0; display: inline-flex; flex-direction: column; align-items: center; padding: 1px 0 2px;
+    border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--surface); color: var(--text-3);
+    cursor: pointer; line-height: 1.15; }
+  .ld small { font-size: 8px; color: var(--text-3); white-space: nowrap; }
+  .ld b { font-size: 10px; font-weight: 700; white-space: nowrap; }
   .ld.ld-normal b { color: #1e7a45; }
   .ld.ld-warn { background: #fff3dc; border-color: #f0c978; }
   .ld.ld-warn b { color: #9a6200; }
   .ld.ld-over { background: #fdecec; border-color: #f2a5a8; }
   .ld.ld-over b { color: var(--red); }
   .ld.ld-days b { color: var(--navy); }
-  .ld.ld-empty b { color: #b6bfd0; font-weight: 500; }
+  .ld.ld-empty { background: var(--surface-3); border-color: var(--border-subtle); }
+  .ld.ld-empty b { color: var(--text-muted); font-weight: 500; }
   .ld.has-squeeze::after { content: "⚠"; font-size: 9px; color: var(--red); line-height: 9px; }
-  .ld:hover { box-shadow: 0 0 0 2px rgba(230, 0, 18, .22); }
+  .ld:hover { box-shadow: 0 0 0 2px var(--blue-border); }
+  .lane-load.is-dense .ld { height: 8px; min-height: 8px; padding: 0; border-radius: 2px; align-items: stretch; }
+  .lane-load.is-dense .ld small, .lane-load.is-dense .ld b, .lane-load.is-dense .ld.has-squeeze::after { display: none; }
 
-  /* ===== 团队汇总条 ===== */
+  /* ===== 团队汇总条（P2）：白底圆角卡片；本周用蓝色细描边 + 蓝色「本周」胶囊，不再用粉红底 ===== */
   .team-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; }
   .team-strip:empty { display: none; }
-  /* 周卡片收紧行高和内边距，给时间轴多留高度（体验升级第 9 项） */
-  .team-cell { flex: 0 0 auto; min-width: 168px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 3px 10px;
-    box-shadow: var(--shadow); font-size: 11.5px; line-height: 1.3; }
-  .team-cell.cur { border-color: #f3c3c7; background: var(--brand-tint); }
-  .team-cell h4 { margin: 0 0 2px; font-size: 12px; color: var(--navy); display: flex; justify-content: space-between; }
-  .team-cell .row { display: flex; justify-content: space-between; gap: 10px; color: var(--sub); }
+  .team-cell { flex: 0 0 auto; min-width: 172px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 5px 10px; box-shadow: var(--shadow-xs); font-size: 11.5px; line-height: 1.3; }
+  .team-cell.cur { border: 1.5px solid var(--blue); background: var(--surface); }
+  .team-cell h4 { margin: 0 0 3px; font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .team-cell h4 .this-week { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); font-weight: 700; }
+  .team-cell .row { display: flex; justify-content: space-between; gap: 10px; color: var(--text-3); }
   .team-cell .row b { color: var(--ink); }
-  .team-cell .row b.warn { color: #9a6200; }
+  .team-cell .row b.warn { color: var(--warning-text); }
   .team-cell .row b.over { color: var(--red); }
+  .team-cell .row b.is-muted { color: var(--text-muted); font-weight: 500; }
+  .team-meter { height: 4px; margin: 3px 0; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
+  .team-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width var(--t-mid) var(--ease); }
+  .team-meter > span.is-over { background: var(--red); }
   .team-head { color: var(--sub); font-size: 12px; margin: 0 0 4px; }
   /* 周卡片折叠开关（第 9 项）：折叠时只剩一行「本周固定产能」 */
   .team-toggle-wrap { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; }

@@ -16,24 +16,30 @@
     // 拖到新列保存中的卡片带「保存中」（UX3-6，js_local_item 的 LOCAL_SAVING）
     const saving = typeof LOCAL_SAVING !== 'undefined' && LOCAL_SAVING[item.id];
     const card = el('div', 'kcard' + (item.closed ? ' closed' : '') + (saving ? ' is-saving' : ''));
-    card.style.borderLeftColor = OB.ui.STATUS_COLORS[item.statusKind];
     card.title = item.comment || '';
     card.dataset.id = item.id;
     card.onclick = function () { openDrawer(item.id); };
-    const head = el('div', 'm');
-    append(head, [item.isAdhoc ? el('span', 'pill adhoc', T.ADHOC) : null, ' ', opNode(item),
-      !isNil(item.priority) ? T.SEPARATOR + T.PRIORITY + ' ' + item.priority : '',
-      item.closed ? T.SEPARATOR + T.CLOSED_TAG : '']);
+    // P2 卡片顶行：左 Adhoc + OP 号，右 Priority / 已归档；去掉左侧重复状态色粗边
+    const head = el('div', 'm khead');
+    const left = append(el('span', 'khead-l'), [item.isAdhoc ? el('span', 'pill adhoc', T.ADHOC) : null, opNode(item)]);
+    const right = el('span', 'khead-r');
+    if (!isNil(item.priority)) {
+      right.appendChild(el('span', '', T.PRIORITY + ' ' + item.priority));
+    }
+    if (item.closed) {
+      right.appendChild(el('span', 'pill muted', T.CLOSED_TAG));
+    }
+    append(head, [left, right.childNodes.length ? right : null]);
     const people = el('div', 'm', T.OWNER + ' ' + (item.owner || T.NONE_TEXT) + T.SEPARATOR + T.TECH + ' ' +
       (item.techOwner || T.UNASSIGNED));
+    // P2：只渲染有值的日期，消灭一排「—」占位符
     const dates = el('div', 'd');
-    append(dates, [
-      el('span', '', T.CONFIRM_DUE + ' ' + fmtOrDash(item.confirmDue)),
-      el('span', '', T.PLAN_START + ' ' + fmtOrDash(item.planStart)),
-      el('span', '', T.ETA + ' ' + fmtOrDash(item.effectiveEta)),
-      item.closed && item.doneDate ? el('span', '', T.DONE + ' ' + fmtMd(item.doneDate)) : null,
-      el('span', '', T.MAN_DAYS + ' ' + (item.manDays || T.NONE_TEXT))
-    ]);
+    [
+      item.confirmDue ? el('span', '', T.CONFIRM_DUE + ' ' + fmtOrDash(item.confirmDue)) : null,
+      item.planStart ? el('span', '', T.PLAN_START + ' ' + fmtOrDash(item.planStart)) : null,
+      item.effectiveEta ? el('span', '', T.ETA + ' ' + fmtOrDash(item.effectiveEta)) : null,
+      item.closed && item.doneDate ? el('span', '', T.DONE + ' ' + fmtMd(item.doneDate)) : null
+    ].forEach(function (node) { if (node) { dates.appendChild(node); } });
     const tags = el('div', 'tags');
     item.risks.forEach(function (key) {
       if (key !== OB.ui.RISK_KEYS.MISSING_PLAN) {
@@ -44,8 +50,12 @@
       item.missing.filter(function (m) { return m !== OB.ui.MISSING_FIELD.ETA; })
         .forEach(function (m) { tags.appendChild(el('span', 'pill warn', R.MISSING[m])); });
     }
-    append(card, [head, el('div', 't', item.name), people, dates, tags.childNodes.length ? tags : null,
-      saving ? el('span', 'saving-tag', WT.SAVING) : null]);
+    // 人天做成右下角独立浅灰胶囊
+    if (!isNil(item.manDays)) {
+      tags.appendChild(el('span', 'pill days', T.MAN_DAYS + ' ' + item.manDays));
+    }
+    append(card, [head, el('div', 't', item.name), people, dates.childNodes.length ? dates : null,
+      tags.childNodes.length ? tags : null, saving ? el('span', 'saving-tag', WT.SAVING) : null]);
     return card;
   }
 
@@ -72,22 +82,29 @@
       return { col: col, list: col.kind ? items.filter(function (item) { return item.statusKind === col.kind; }) : others };
     });
     board.style.gridTemplateColumns = defs.map(function (def) {
-      return def.list.length ? KANBAN_COL_FULL : KANBAN_COL_EMPTY;
+      if (def.list.length) {
+        return KANBAN_COL_FULL;
+      }
+      return KANBAN_RAIL_OPEN[def.col.kind] ? KANBAN_COL_EMPTY_WIDE : KANBAN_COL_EMPTY;
     }).join(' ');
     defs.forEach(function (def) {
       const col = def.col;
       const list = def.list;
       const empty = !list.length;
+      const expanded = empty && !!KANBAN_RAIL_OPEN[col.kind];
       const color = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
-      const column = el('div', 'kcol' + (empty ? ' is-empty' : ''));
+      const column = el('div', 'kcol' + (empty ? ' is-empty' : '') + (expanded ? ' is-expanded' : ''));
       column.dataset.label = col.text;
       column.dataset.kind = col.kind;
       applyStatusColor_(column, color, empty);
       const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
-      head.style.borderBottomColor = color;
-      head.firstChild.style.color = color;
       if (empty) {
         column.title = col.text + T.SEPARATOR + T.KANBAN_EMPTY_TITLE;
+        // 点击空列头手动切换展开 / 收起（不随 Hover 自动拉宽，避免误触抖动）
+        head.onclick = function () {
+          KANBAN_RAIL_OPEN[col.kind] = !KANBAN_RAIL_OPEN[col.kind];
+          renderKanban();
+        };
       }
       column.appendChild(head);
       const dropZone = el('div', 'klist');
@@ -105,9 +122,12 @@
     });
   }
 
-  /** 状态看板列宽：有卡片的列按最小 240px 拉伸，空列收窄成 58px 的竖条（拖拽目标仍然保留） */
+  /** 状态看板列宽：有卡片的列按最小 240px 拉伸，空列收窄成 54px 的竖条（拖拽目标仍然保留） */
   const KANBAN_COL_FULL = 'minmax(240px, 1fr)';
-  const KANBAN_COL_EMPTY = '58px';
+  const KANBAN_COL_EMPTY = '54px';
+  const KANBAN_COL_EMPTY_WIDE = 'minmax(200px, 1fr)';
+  /** 空列手动展开状态：点空列头切换，只记住当前页面会话 */
+  const KANBAN_RAIL_OPEN = {};
 
   /**
    * 按状态颜色给列做浅色底、边框和强调色，让每一列的范围一眼能分辨。

@@ -37,15 +37,38 @@
     return { start: isoToDate(seg.start, OB.ui.VIEW.MARKER_HOUR), type: TL_TYPE.POINT };
   }
 
-  /** @param {Object} item 条目 @return {string} 条块的边框和底色（灰色由样式表统一处理） */
+  /**
+   * 把状态色按比例混到白色上，得到不透明浅底（P2：条块实色底，周分隔竖线不再穿字）。
+   * @param {string} hex #rrggbb 状态色
+   * @param {number} ratio 状态色占比 0–1
+   * @return {string} #rrggbb 不透明浅色
+   */
+  function barTint_(hex, ratio) {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) {
+      return '#eef2f6';
+    }
+    const value = parseInt(match[1], 16);
+    const mix = function (c) { return Math.round(255 - (255 - c) * ratio); };
+    return '#' + [mix((value >> 16) & 255), mix((value >> 8) & 255), mix(value & 255)]
+      .map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+
+  /**
+   * 条块边框和底色（P2）：1px 同色系柔和描边 + 左侧 3px 实心状态色条 + 不透明实色浅底；灰色由样式表统一处理。
+   * @param {Object} item 条目
+   * @return {string} 内联样式
+   */
   function barCss(item) {
     const B = OB.ui.BAR_STYLE;
     if (item.barStyle === B.GREY) {
       return '';
     }
     const color = OB.ui.STATUS_COLORS[item.statusKind];
-    const fill = item.barStyle === B.SOLID ? 'background-color:' + color + OB.ui.VIEW.SOLID_FILL_ALPHA + ';' : '';
-    return 'border-color:' + color + ';' + fill;
+    const solid = item.barStyle === B.SOLID;
+    const borderStyle = solid ? 'solid' : 'dashed';
+    const fill = barTint_(color, solid ? 0.16 : 0.08);
+    return 'border:1px ' + borderStyle + ' ' + color + ';border-left:3px solid ' + color + ';background-color:' + fill + ';';
   }
 
   /** @param {Object} item 条目 @param {string=} extra 附加类名 @return {string} 条块类名 */
@@ -369,7 +392,7 @@
     const seg = data.seg;
     const node = el('div', 'it role-' + data.role);
     node.dataset.vid = data.id;
-    const left = el('span', 'edge edge-l', T.EDGE_LEFT);
+    const left = el('span', 'edge edge-l', T.EDGE_LEFT_SOFT);
     left.title = fmtMd(seg.start) + ' ' + T.FROM;
     node.appendChild(left);
     if (item.isAdhoc) {
@@ -383,7 +406,7 @@
     } else {
       append(node, [el('span', 'op', opText(item)), el('span', 'nm', item.name), el('span', 'saving-tag', WT.SAVING)]);
     }
-    const right = el('span', 'edge edge-r', T.EDGE_RIGHT);
+    const right = el('span', 'edge edge-r', T.EDGE_RIGHT_SOFT);
     right.title = fmtMd(seg.end);
     node.appendChild(right);
     // 很窄的条块内部放不下文字时，在条块外侧显示可读标签（位置由 js_timeline 的 updateEdges 决定）

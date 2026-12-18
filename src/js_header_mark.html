@@ -38,7 +38,7 @@
       text = '<span class="cal-extra">' + text + '</span>';
     }
     text += calendarTagHtml(iso) + weekNextMarker(d);
-    return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+    return OB.data && dateToIso(d) === OB.data.today ? '<b>' + text + '</b>' : text;
   };
 
   /**

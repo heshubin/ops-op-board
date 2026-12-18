@@ -348,3 +348,14 @@
 | 加载态 | 加载遮罩白卡 + 20px 蓝色 Spinner +「正在读取表格…」；骨架屏 `.sk-note` 纯 CSS 旋转圆环 + 原有呼吸块；`prefers-reduced-motion` 关闭动画 | `rounds/round-12/test-report.md` §2、`rounds/round-12/impl-log.md` §4 |
 | 权限显隐 | 测试页临时替换 `OB.visitor.actions` 模拟：管理员见新增/日历/管理；技术只见新增；业务无按钮且首分隔线隐藏；模拟后恢复 | `rounds/round-12/test-report.md` §4 |
 | 验证与数据安全 | 静态 `checked 70 bad 0`；测试 v59→v60，回读哈希 77 个文件一致；控制台 0 error；数据基线 `displayed 16 / requirements 104 / closedDisplayed 2` 未变、无 `[TEST]` 残留、未写测试表；正式未推（仍 v7 / @7） | `rounds/round-12/test-report.md` §1、§5 |
+
+## 23. Round 13 P1 筛选条紧凑化 + P2 时间轴与状态看板（测试 @65，正式未推）
+
+依据主人反馈「筛选栏相比之前浪费空间」与 `rounds/round-8/ui-refresh-proposal.md` §5.2 / §5.3。详见 `rounds/round-13/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| P1 筛选条紧凑化 | 去掉卡片外边距/圆角/阴影与左右内缩，改回贴住标签页的整宽紧凑白条：`margin:0; padding:4px 24px; border-bottom:1px solid var(--line)`，label `height:30px; padding:0 4px`，`.is-active` 用 `inset` 阴影边框不抖动，gap `6px 10px`；总高约 39px（旧版约 39px，之前卡片版约 52px + 12px margin） | `rounds/round-13/plan.md` §1、`impl-log.md` §1、`test-report.md` §2 |
+| P2 时间轴 | 分段控件浅灰槽+白底蓝字选中；周卡片白底+本周 1.5px 蓝描边/蓝胶囊/4px 进度条/0 天弱化；泳道负载单行等宽（>5 周 8px 热力条）；固定列 `--surface-2`+`--shadow-sticky`；本周粉红底移除、仅当天红圆点白字；今天线 0.55；条块不透明实色浅底（实线 16%/虚线 8%）+1px 同色描边+左 3px 状态条+圆角+`--z-bar`；`‹/›` 柔和截断角标；归档完成点 24px 胶囊 max 360 省略；待排期紧凑 | `rounds/round-13/impl-log.md` §2、`test-report.md` §2 |
+| P2 状态看板 | hint 紧凑；`--surface-2` 槽底列+3px 状态顶条；空列 54px 浅底虚线 Rail、`text-orientation:mixed`、点击列头手动展开/收起且不随 Hover 拉宽；卡片去左侧状态粗边、顶行左右分组、标题 2 行截断、空日期不渲染、人天右下浅灰胶囊、Adhoc 柔和浅红胶囊 | `rounds/round-13/impl-log.md` §3、`test-report.md` §2 |
+| 验证与发布 | 静态 `checked 70 bad 0`、`include_` 32、CSS 标签/花括号通过；测试 v61–v65，回读 77 个文件 SHA256 changed 0；未改后端/写回/权限/拖拽；正式未推仍 v7 / @7；本轮 Playwright MCP 不可用、browser_use 被 Google 登录拦截，**真实浏览器走查未完成**，待主人核对 @65 | `rounds/round-13/test-report.md` §1–§3 |

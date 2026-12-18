@@ -307,7 +307,7 @@
     if (scale === TL_SCALE.DAY || scale === TL_SCALE.WEEKDAY) {
       // 范围超过 5 周（8 周、季度）时每格太窄，只写日期数字，避免「六 12二 15」挤在一起
       const text = narrowAxis() ? String(d.getDate()) : OB.ui.WEEKDAYS[d.getDay()] + ' ' + d.getDate();
-      return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+      return OB.data && dateToIso(d) === OB.data.today ? '<b>' + text + '</b>' : text;
     }
     if (scale === TL_SCALE.MONTH) {
       return (d.getMonth() + 1) + OB.T.MONTH_SHORT;

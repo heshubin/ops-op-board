@@ -48,7 +48,8 @@
     const person = laneLoadOf(group.lane.key);
     const weeks = person ? visibleLoadWeeks() : [];
     if (weeks.length) {
-      const box = el('div', 'lane-load');
+      // 默认 5 周单行等宽显示；8 周 / 季度太长时切成紧凑热力条（Hover 看各周明细），绝不折行拉高泳道
+      const box = el('div', 'lane-load' + (weeks.length > 5 ? ' is-dense' : ''));
       weeks.forEach(function (weekIso) { box.appendChild(loadChip(person, weekIso)); });
       node.appendChild(box);
     }
@@ -243,13 +244,16 @@
     weeks.forEach(function (weekIso) {
       const team = OB.data.load.team[weekIso];
       // 写明统计范围「12/8–12/12（周二–周六）」，和表头的周一到周日分隔对照时不会误会（U9、A1）
-      const head = append(el('h4'), [el('span', '', weekRangeLabel(weekIso)), weekIso === currentWeek ? el('span', 'pill adhoc', OB.T.THIS_WEEK) : null]);
+      const head = append(el('h4'), [el('span', '', weekRangeLabel(weekIso)), weekIso === currentWeek ? el('span', 'pill this-week', OB.T.THIS_WEEK) : null]);
       const fixed = append(el('div', 'row'), [el('span', '', ADT.LOAD_FIXED),
         el('b', pctClass(team.fixedPct), team.fixedDays + ' / ' + team.fixedAvail + ADT.LOAD_DAYS_UNIT +
           (team.fixedPct === null ? '' : OB.T.PAREN_L + team.fixedPct + '%' + OB.T.PAREN_R))]);
-      const temp = append(el('div', 'row'), [el('span', '', ADT.LOAD_TEMP), el('b', '', team.tempDays + ADT.LOAD_DAYS_UNIT +
+      const meter = append(el('div', 'team-meter'), [el('span', team.fixedPct !== null && team.fixedPct > AD.LOAD_OVER_PCT ? 'is-over' : '')]);
+      meter.firstChild.style.width = Math.max(0, Math.min(100, team.fixedPct || 0)) + '%';
+      const temp = append(el('div', 'row'), [el('span', '', ADT.LOAD_TEMP), el('b', team.tempDays > 0 ? '' : 'is-muted',
+        team.tempDays + ADT.LOAD_DAYS_UNIT +
         (team.tempPeople.length ? OB.T.PAREN_L + team.tempPeople.join(OB.T.LIST_JOINER) + OB.T.PAREN_R : ''))]);
-      const cell = append(el('div', 'team-cell' + (weekIso === currentWeek ? ' cur' : '')), [head, fixed, temp]);
+      const cell = append(el('div', 'team-cell' + (weekIso === currentWeek ? ' cur' : '')), [head, fixed, meter, temp]);
       if (team.adhocDays > 0) {
         cell.appendChild(append(el('div', 'row'), [el('span', '', ADT.LOAD_ADHOC), el('b', 'over', team.adhocDays + ADT.LOAD_DAYS_UNIT)]));
       }

@@ -109,7 +109,7 @@
       text += '<span class="cal-q" title="' + esc(ADT.CAL_PENDING_TIP + (CAL.pending[iso].note ? '：' + CAL.pending[iso].note : '')) +
         '">' + AD.CALENDAR_PENDING_MARK + '</span>';
     }
-    return inCurrentWeek(d) ? '<b>' + text + '</b>' : text;
+    return OB.data && dateToIso(d) === OB.data.today ? '<b>' + text + '</b>' : text;
   };
 
   /**

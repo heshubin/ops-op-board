@@ -207,7 +207,8 @@ function uiTexts_() {
     MEETING_PLAN: '未来 4 周（按人）', MEETING_WHO: '谁改的', MEETING_REASON: '原因', MEETING_FIELD: '字段',
     MEETING_CHANGE: '旧值 → 新值', MEETING_PLAN_HINT: '按排期把每个需求放进它落到的周；天数按工作日平均分摊，未计入负载的只列名称',
     CONFIRM_OK: '确定', CONFIRM_CANCEL: '取消', ARROW: ' → ', SEPARATOR: ' · ', LIST_JOINER: '、', COLON: '：',
-    EDGE_LEFT: '◀', EDGE_RIGHT: '▶', FLAG: '⚑', DIAMOND: '◆', DONE_MARK: '✓', POINT_MARK: '●', ITEMS_SUFFIX: ' 项',
+    EDGE_LEFT: '◀', EDGE_RIGHT: '▶', EDGE_LEFT_SOFT: '‹', EDGE_RIGHT_SOFT: '›',
+    FLAG: '⚑', DIAMOND: '◆', DONE_MARK: '✓', POINT_MARK: '●', ITEMS_SUFFIX: ' 项',
     RANGE_DASH: '–', YEAR: ' 年 ', MONTH: ' 月', MONTH_SHORT: '月',
     ISSUE_TYPE: '问题', NUMBER: '编号', DETAIL: '说明', ROW_PREFIX: '第 ', ROW_SUFFIX: ' 行', PAREN_L: '（', PAREN_R: '）'
   };
