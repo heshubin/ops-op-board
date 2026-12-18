@@ -429,3 +429,12 @@
 |---|---|---|
 | 实现 | 只改 `css_admin.html`：`.lane-load` gap 4→3px、margin-top 6→4px；`.ld` padding 3px 2px→1.5px 2px、line-height 1.15→1.08；`.ld small` 1.08；`.ld b` 1.08、margin-top 0；列宽仍 `repeat(auto-fill, 48px)` 固定 48px | `rounds/round-20/impl-log.md` |
 | 验证与发布 | 浏览器实测 4 周 / 8 周 / 季度均 48×27.1（原 33）、每行 6 个、`badW=0`、`overflow=0`、0 error，同周纵向对齐；截图 `timeline-load-v76-quarter.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-20/test-report.md` |
+
+## 31. Round 21 泳道负载块宽度收缩到 40px（测试 @77，正式未推）
+
+主人要求「在保障对齐的情况下，宽度继续收缩，要紧凑」。详见 `rounds/round-21/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 实现 | 只改 `css_admin.html`：`.lane-load` 列宽与 `.ld` 宽度 48→40px；gap 3px、padding 1.5px 2px、行高、字号、颜色不变 | `rounds/round-21/impl-log.md` |
+| 验证与发布 | 浏览器实测 4 周 7 单行、8 周 7+1、季度 7+5，块 40×27.1、每行 7 个、`badW=0`、`overflow=0`、裁切 0、0 error；截图 `timeline-load-v77-quarter.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-21/test-report.md` |
