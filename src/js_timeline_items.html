@@ -528,10 +528,13 @@
     return node;
   }
 
-  /** @param {Object} item 条目 @return {HTMLElement} 状态标签（底色 = 状态色） */
+  /** @param {Object} item 条目 @return {HTMLElement} 状态标签（P3：柔和浅底 + 状态色描边 + 深字，不再用高饱和实心块） */
   function statusPill(item) {
-    const pill = el('span', 'pill', item.status || OB.T.KANBAN_OTHER);
-    pill.style.background = OB.ui.STATUS_COLORS[item.statusKind];
+    const color = OB.ui.STATUS_COLORS[item.statusKind];
+    const pill = el('span', 'pill status-soft', item.status || OB.T.KANBAN_OTHER);
+    pill.style.background = barTint_(color, 0.12);
+    pill.style.borderColor = barTint_(color, 0.38);
+    pill.style.color = 'var(--text)';
     return pill;
   }
 </script>

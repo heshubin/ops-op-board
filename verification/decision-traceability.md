@@ -379,3 +379,13 @@
 | 列与空列恢复状态色 | `.kcol`/`.kcol.is-empty` 恢复 `--col-bg` 状态浅底 + `--col-border` 状态色实线框 + 3px 顶条；列头状态名与白底计数胶囊恢复状态色；空列 `.klist` 恢复状态色虚线框 + 白底半透与 hover 白底反馈；`.empty` 竖排文字恢复状态色（仍 mixed） | `rounds/round-15/impl-log.md`、`test-report.md` |
 | 保留项 | 白卡、圆角、mixed 竖排（Hold 不拆字母）、点击空白列头展开/收起、拖拽目标不透明浅底、拖动卡片微倾角与状态色左侧条均保留 | 同上 |
 | 验证与发布 | 只改 `css_main.html`；静态 `checked 70 bad 0`；测试 v67 回读 77 文件哈希 0 diff；未推正式仍 v7 / @7；浏览器工具不可用待主人刷新 @67 对照截图；Gemini MCP 两次 agy 报错未产出提示词，由当前 agent 直接恢复 | `rounds/round-15/test-report.md` §未完成 |
+
+## 26. Round 16 P3 风险清单与例会视觉精修（测试 @68，正式未推）
+
+按提案 §5.4/§5.5 只改显示效果，不改点击/权限/写回/接口；Gemini MCP 仍报 agy 解析错误。详见 `rounds/round-16/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 风险清单 | 汇总条「共 X 项风险 · Y 项数据问题」始终显示；风险组按逾期/超载→其他→数据问题排序；状态胶囊改柔和浅底+浅描边+深字；`risk-list` 顶对齐；说明列 min-width 220px；数据表名称 max-width 340px；表格数值等宽、行 hover、空状态 ✓ 圆标 | `rounds/round-16/impl-log.md` §1-4、`test-report.md` |
+| 例会 | 三栏 `max-height:280px` 内部滚动；空状态虚线框+○；变更记录操作人去 `@yamibuy.com` 后缀（新常量 `MEETING_EMAIL_SUFFIX`）；`W1` 当周表头浅蓝；chip/计划表 Token 化；`@media print` 打印样式 | 同上 |
+| 验证与发布 | 改 5 个文件；静态 `checked 70 bad 0`；测试 v68 回读 77 文件哈希 0 diff；未推正式仍 v7 / @7；浏览器工具不可用待主人验收 @68 | `rounds/round-16/test-report.md` |

@@ -23,7 +23,9 @@
       meetingBlock(T.MEETING_DATES, meeting.dateChanges, function (ref) {
         const change = ref.field + T.COLON + (fmtMd(ref.oldValue) || ref.oldValue || T.NONE_TEXT) + T.ARROW +
           (fmtMd(ref.newValue) || ref.newValue || T.NONE_TEXT);
-        const who = T.MEETING_WHO + T.COLON + ref.operator + (ref.reason ? T.SEPARATOR + T.MEETING_REASON + T.COLON + ref.reason : '');
+        // 变更记录里去掉重复的同域邮箱后缀，只显示 william.he 这样的前缀（P3）
+        const operator = String(ref.operator || '').split(T.MEETING_EMAIL_SUFFIX).join('');
+        const who = T.MEETING_WHO + T.COLON + operator + (ref.reason ? T.SEPARATOR + T.MEETING_REASON + T.COLON + ref.reason : '');
         return change + T.SEPARATOR + who;
       }, noBaseline),
       meetingBlock(T.MEETING_ADDED, meeting.added, function (ref) {
@@ -103,7 +105,7 @@
       return card;
     }
     if (!refs.length) {
-      card.appendChild(el('div', 'empty-row', T.EMPTY));
+      card.appendChild(el('div', 'meeting-empty', T.EMPTY));
       return card;
     }
     refs.forEach(function (ref) {

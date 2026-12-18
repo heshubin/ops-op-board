@@ -17,7 +17,9 @@
     box.innerHTML = '';
     const visibleIds = {};
     filteredItems().forEach(function (item) { visibleIds[item.id] = true; });
-    const keys = [K.CONFIRM_OVERDUE, K.DEV_OVERDUE, K.NO_ETA, K.NO_OWNER, K.NO_PRIORITY, K.DETAIL_AFTER_ETA, K.MISSING_PLAN, K.OVERLOAD];
+    // 按严重度显示：逾期/超载（danger）→ 缺 ETA/Owner/优先级/明细/缺计划（warning）→ 数据问题（info）
+    const keys = [K.CONFIRM_OVERDUE, K.DEV_OVERDUE, K.OVERLOAD, K.NO_ETA, K.NO_OWNER, K.NO_PRIORITY,
+      K.DETAIL_AFTER_ETA, K.MISSING_PLAN];
     const active = [];
     const zeroTitles = [];
     keys.forEach(function (key) {
@@ -36,14 +38,17 @@
     if (!active.length && !issues.length) {
       box.appendChild(el('div', 'risk-all-clear', T.RISK_ALL_CLEAR));
     }
+    const totalRisks = active.reduce(function (sum, group) { return sum + group.risks.length; }, 0);
+    const summary = el('div', 'risk-summary');
+    summary.appendChild(el('span', 'risk-summary-total', T.RISK_SUMMARY_PREFIX + totalRisks + T.RISK_SUMMARY_RISK_UNIT +
+      T.SEPARATOR + issues.length + T.RISK_SUMMARY_ISSUE_UNIT));
     if (zeroTitles.length) {
-      const summary = el('div', 'risk-summary');
       summary.appendChild(el('span', 'risk-summary-label', T.RISK_ZERO_GROUPS));
       zeroTitles.forEach(function (title) {
         summary.appendChild(el('span', 'pill ok', title + ' 0'));
       });
-      box.appendChild(summary);
     }
+    box.appendChild(summary);
     active.forEach(function (group) {
       box.appendChild(riskCard(group.key, group.risks));
     });
