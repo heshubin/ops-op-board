@@ -78,10 +78,12 @@
       const col = def.col;
       const list = def.list;
       const empty = !list.length;
+      const color = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
       const column = el('div', 'kcol' + (empty ? ' is-empty' : ''));
+      applyStatusColor_(column, color, empty);
       const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
-      head.style.borderBottomColor = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
-      head.firstChild.style.color = head.style.borderBottomColor;
+      head.style.borderBottomColor = color;
+      head.firstChild.style.color = color;
       if (empty) {
         column.title = col.text + T.SEPARATOR + T.KANBAN_EMPTY_TITLE;
       }
@@ -90,7 +92,8 @@
       dropZone.dataset.kind = col.kind;
       list.forEach(function (item) { dropZone.appendChild(itemCard(item)); });
       if (empty) {
-        dropZone.appendChild(el('div', 'empty', T.EMPTY));
+        // 空列里也要有明显可见、可接收拖拽的区域（文字 pointer-events: none，不挡拖拽命中）
+        dropZone.appendChild(el('div', 'empty', T.KANBAN_DROP_HINT));
       }
       column.appendChild(dropZone);
       board.appendChild(column);
@@ -100,9 +103,38 @@
     });
   }
 
-  /** 状态看板列宽：有卡片的列按最小 240px 拉伸，空列收窄成 54px 的竖条（拖拽目标仍然保留） */
+  /** 状态看板列宽：有卡片的列按最小 240px 拉伸，空列收窄成 58px 的竖条（拖拽目标仍然保留） */
   const KANBAN_COL_FULL = 'minmax(240px, 1fr)';
-  const KANBAN_COL_EMPTY = '54px';
+  const KANBAN_COL_EMPTY = '58px';
+
+  /**
+   * 按状态颜色给列做浅色底、边框和强调色，让每一列的范围一眼能分辨。
+   * @param {HTMLElement} column 列元素
+   * @param {string} color 状态颜色（#rrggbb）
+   * @param {boolean} empty 是否空列（空列底色和边框更深一点）
+   * @return {void}
+   */
+  function applyStatusColor_(column, color, empty) {
+    column.style.setProperty('--col-color', color);
+    column.style.setProperty('--col-bg', hexToRgba_(color, empty ? 0.14 : 0.055));
+    column.style.setProperty('--col-border', hexToRgba_(color, empty ? 0.4 : 0.28));
+    column.style.setProperty('--col-soft', hexToRgba_(color, 0.1));
+  }
+
+  /**
+   * #rrggbb 转 rgba 字符串；颜色缺失时退回灰色。
+   * @param {string} hex 颜色
+   * @param {number} alpha 透明度 0–1
+   * @return {string} rgba(...)
+   */
+  function hexToRgba_(hex, alpha) {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) {
+      return 'rgba(138, 148, 166, ' + alpha + ')';
+    }
+    const value = parseInt(match[1], 16);
+    return 'rgba(' + ((value >> 16) & 255) + ', ' + ((value >> 8) & 255) + ', ' + (value & 255) + ', ' + alpha + ')';
+  }
 
   /** 状态看板的拖动实例，每次重画前销毁，避免重复绑定 */
   const KANBAN_SORTABLES = [];

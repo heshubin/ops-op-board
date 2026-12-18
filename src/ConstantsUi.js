@@ -193,6 +193,7 @@ function uiTexts_() {
     KANBAN_HINT: '每个状态一列，Adhoc 在最前，其余按 Priority 从高到低；空状态列收窄成竖条，有卡片的列自动拉宽；技术组和管理员可以拖卡片改状态，点卡片看详情',
     KANBAN_OTHER: '未填状态',
     KANBAN_EMPTY_TITLE: '拖到这里可以改状态',
+    KANBAN_DROP_HINT: '拖入改状态',
     RISK_HINT: '只看显示范围内、状态 1–5 的需求；没有风险的组收起来显示在顶部，最后一组是表格数据问题',
     RISK_ALL_CLEAR: '当前没有需要处理的风险',
     RISK_ZERO_GROUPS: '无风险项：',

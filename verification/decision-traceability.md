@@ -300,3 +300,14 @@
 | UI 升级方案 | 只出方案未改代码：设计 token、壳层、时间轴/看板/风险/抽屉、阶段路线与验收 | `rounds/round-8/ui-refresh-proposal.md` |
 | 测试体系 | 新增 `handover/05-测试环境测试体系.md`：环境矩阵、备份与基线、L1–L6 分层、执行命令、清理与发布门禁 | 该文档 |
 | 版本 | 测试 `v49`→`v50`（旧快照自动重建）→`v51`（待排期抽屉后台刷新不关闭），测试部署 @51；正式 v4，正式部署 @4；「PD 看板 应用」@1 未动 | `clasp deployments` |
+
+## 19. Round 9 状态看板窄空列可拖入与状态分区配色（2026-12-18，测试部署 @53 / 正式部署 @5）
+
+正式上线后主人反馈状态看板两个问题：窄空列拖不进卡片、各列范围不明显。详见 `rounds/round-9/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 窄空列拖入 | 根因是空列 `h3 { height: 100% }` 把拖拽容器 `.klist` 挤到列底部可视区外；改为 `h3 height: auto`、`.klist flex:1` 撑满剩余列高、`.empty` 竖排「拖入改状态」且 `pointer-events: none`，空列 54→58px | `rounds/round-9/test-report.md` §2.2；实测 `[TEST]` 6653 从 3.待开发→窄空列 2.待确认→窄空列 1.需求中 均可拖入，toast 已保存，OP List Status 实际写入 `1.需求中` |
+| 状态分区配色 | 每列按 `STATUS_COLORS` 设置 `--col-color/--col-bg/--col-border`，浅底 + 同色边框 + 顶部 3px 色条；空列 14% 浅底 + 虚线拖拽区 + 列头下方竖排提示；列间距 12px | `rounds/round-9/test-report.md` §2.1、§2.3；1440/1024 截图逐张查看 |
+| 数据安全 | 仅测试副本新建 `[TEST]` 行并清理：删行、计数器还原 6652、删日志 5 行、全表搜索 6653 为 0、重建快照恢复 `displayed 18 / requirements 106 / pending 14`；正式只推代码 | `rounds/round-9/test-report.md` §3 |
+| 版本 | 测试 v52→v53（提示上移），测试部署 @53；正式 v5，正式部署 @5；仅改 `ConstantsUi.js`、`js_kanban.html`、`css_main.html` | `clasp deployments` |
