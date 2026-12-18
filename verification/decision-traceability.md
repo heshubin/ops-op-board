@@ -369,3 +369,13 @@
 | 目标列高亮发灰/闪烁 | P2 把 `.kcol` 底改为 `--surface-2` 实色，但 `--col-active` 仍为半透明 `rgba`；改为 `hexTint_` 不透明混白浅色（非空 14%、空列 22%） | `rounds/round-14/impl-log.md`、`test-report.md` |
 | 拖动卡片微倾角与状态色 | 新增高优先级 `.kcol .kcard.drag-ghost` 与 `:hover`：`opacity .62`、蓝浅底、`transform: rotate(1.2deg) translateY(-1px)`、`transition:none`、`--shadow-md` + `inset 3px 0 0 var(--col-color)` 状态色左边条 | 同上 |
 | 验证与发布 | 静态 `checked 70 bad 0`；测试 v66 回读 77 文件哈希 0 diff；拖拽/保存/权限未改；未推正式（仍 v7 / @7）；浏览器工具本轮不可用，待主人拖动实测 @66 | `rounds/round-14/test-report.md` |
+
+## 25. Round 15 恢复状态看板彩色列/空列视觉（测试 @67，正式未推）
+
+主人贴出旧版空列截图并要求「截图中之前的功能 效果要好看」，只改视觉不改功能。详见 `rounds/round-15/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 列与空列恢复状态色 | `.kcol`/`.kcol.is-empty` 恢复 `--col-bg` 状态浅底 + `--col-border` 状态色实线框 + 3px 顶条；列头状态名与白底计数胶囊恢复状态色；空列 `.klist` 恢复状态色虚线框 + 白底半透与 hover 白底反馈；`.empty` 竖排文字恢复状态色（仍 mixed） | `rounds/round-15/impl-log.md`、`test-report.md` |
+| 保留项 | 白卡、圆角、mixed 竖排（Hold 不拆字母）、点击空白列头展开/收起、拖拽目标不透明浅底、拖动卡片微倾角与状态色左侧条均保留 | 同上 |
+| 验证与发布 | 只改 `css_main.html`；静态 `checked 70 bad 0`；测试 v67 回读 77 文件哈希 0 diff；未推正式仍 v7 / @7；浏览器工具不可用待主人刷新 @67 对照截图；Gemini MCP 两次 agy 报错未产出提示词，由当前 agent 直接恢复 | `rounds/round-15/test-report.md` §未完成 |
