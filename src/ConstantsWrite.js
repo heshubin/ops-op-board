@@ -8,6 +8,7 @@
 
 /** 权限动作（§9 权限矩阵）。api* 和前端按钮都用这些名字 */
 const ACTIONS = Object.freeze({
+  EDIT_NAME: 'EDIT_NAME',
   EDIT_STATUS: 'EDIT_STATUS',
   EDIT_PLAN_START: 'EDIT_PLAN_START',
   EDIT_ETA: 'EDIT_ETA',
@@ -28,14 +29,14 @@ const ACTIONS = Object.freeze({
   REOPEN_ARCHIVED: 'REOPEN_ARCHIVED'
 });
 
-/** 技术组可以做的动作：改状态、计划开始、ETA、排期明细、负责人，改确认截止，新增工作（§9、§8.5） */
+/** 技术组可以做的动作：改标题、状态、计划开始、ETA、排期明细、负责人，改确认截止，新增工作（§9、§8.5） */
 const TECH_ACTIONS = Object.freeze([
-  ACTIONS.EDIT_STATUS, ACTIONS.EDIT_PLAN_START, ACTIONS.EDIT_ETA, ACTIONS.EDIT_MAN_DAYS, ACTIONS.EDIT_TECH_OWNER,
-  ACTIONS.EDIT_SCHEDULE, ACTIONS.EDIT_CONFIRM_DUE, ACTIONS.ADD_ITEM
+  ACTIONS.EDIT_NAME, ACTIONS.EDIT_STATUS, ACTIONS.EDIT_PLAN_START, ACTIONS.EDIT_ETA, ACTIONS.EDIT_MAN_DAYS,
+  ACTIONS.EDIT_TECH_OWNER, ACTIONS.EDIT_SCHEDULE, ACTIONS.EDIT_CONFIRM_DUE, ACTIONS.ADD_ITEM
 ]);
 
-/** 业务只能改确认截止时间，而且只能改自己需求的（R8 匹配 Project Owner） */
-const BIZ_ACTIONS = Object.freeze([ACTIONS.EDIT_CONFIRM_DUE]);
+/** 业务只能改确认截止时间和自己需求的标题（R8 匹配 Project Owner） */
+const BIZ_ACTIONS = Object.freeze([ACTIONS.EDIT_CONFIRM_DUE, ACTIONS.EDIT_NAME]);
 
 /** 管理员可以做全部动作（延期标注、工作日历、配置、手动排序、保存基线、批量处理终态、移回 Developing 只有管理员） */
 const ADMIN_ACTIONS = Object.freeze(Object.keys(ACTIONS).map(function (key) { return ACTIONS[key]; }));
@@ -50,13 +51,14 @@ const ROLE_ACTIONS = Object.freeze({
 });
 
 /** 业务角色只能对「自己的需求」做的动作 */
-const OWN_ONLY_ACTIONS = Object.freeze([ACTIONS.EDIT_CONFIRM_DUE]);
+const OWN_ONLY_ACTIONS = Object.freeze([ACTIONS.EDIT_CONFIRM_DUE, ACTIONS.EDIT_NAME]);
 
-/** 字段写法：状态文字、日期、发布日期（Q2 选列）、文字、数字（人天） */
-const WRITE_KIND = Object.freeze({ STATUS: 'status', DATE: 'date', RELEASE: 'release', TEXT: 'text', NUMBER: 'number' });
+/** 字段写法：状态文字、日期、发布日期（Q2 选列）、文字、数字（人天）、需求标题 */
+const WRITE_KIND = Object.freeze({ STATUS: 'status', DATE: 'date', RELEASE: 'release', TEXT: 'text', NUMBER: 'number', NAME: 'name' });
 
 /** 看板能写回的字段：字段 key → 对应的表格字段、权限动作、写法。前端传 key，不传列名 */
 const WRITABLE_FIELDS = Object.freeze({
+  NAME: { field: FIELD.NAME, action: ACTIONS.EDIT_NAME, kind: WRITE_KIND.NAME },
   STATUS: { field: FIELD.STATUS, action: ACTIONS.EDIT_STATUS, kind: WRITE_KIND.STATUS },
   CONFIRM_DUE: { field: FIELD.CONFIRM_DUE, action: ACTIONS.EDIT_CONFIRM_DUE, kind: WRITE_KIND.DATE },
   PLAN_START: { field: FIELD.PLAN_START, action: ACTIONS.EDIT_PLAN_START, kind: WRITE_KIND.DATE },

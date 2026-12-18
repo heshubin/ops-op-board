@@ -1,6 +1,6 @@
 <!--
   已归档需求的信息栏（第三轮 D24、R29、R30）：
-  - 管理员可以改完成日期（必填）、Tech Owner（可写组名；有排期明细时锁定）、Comment，保存走 apiSaveArchived，带旧值做冲突检测；
+  - 管理员可以改标题、完成日期（必填）、Tech Owner（可写组名；有排期明细时锁定）、Comment，保存走 apiSaveArchived，带旧值做冲突检测；
   - 管理员有「重新打开」：弹窗选目标状态 1–5，把这条从 Closed OP 移回 OP List 的 Developing，按 Priority 排序；
   - 其他角色看到「已归档的需求只有管理员能修改……」，不再显示「你对这条需求只有查看权限」。
   用重新赋值同名函数的方式接在 js_drawer_save.html、js_admin_panels.html 之后，没归档的需求走原来的函数。
@@ -15,7 +15,7 @@
   const archivedBaseRenderDrawer = renderDrawer;
 
   /**
-   * 字段区：已归档的需求是完成日期、Tech Owner、Comment 三个字段（只有管理员能改），其他需求走原来的。
+   * 字段区：已归档的需求是标题、完成日期、Tech Owner、Comment 四个字段（只有管理员能改），其他需求走原来的。
    * @param {Object} item 条目
    * @return {HTMLElement} 字段区
    */
@@ -26,6 +26,7 @@
     const K = UX.ARCHIVED_FIELD_KEYS;
     const allowed = can(WR.ACTIONS.EDIT_ARCHIVED) && !!item.number;
     const defs = [
+      { key: K.NAME, label: OB.T.NAME, type: 'title', allowed: allowed, hint: WT.ARCHIVED_NAME_HINT },
       { key: K.DONE_DATE, label: UXT.DONE_DATE, type: 'date', allowed: allowed, hint: '' },
       { key: K.TECH_OWNER, label: OB.T.TECH, type: 'text', allowed: allowed && !item.hasDetails,
         hint: item.hasDetails ? WT.TECH_LOCKED : WT.TECH_HINT },
@@ -134,6 +135,9 @@
         applyFieldToItem(item, def.key, def.value);
         flashSaved(def.row, def);
       });
+      if (defs.some(function (def) { return def.key === UX.ARCHIVED_FIELD_KEYS.NAME; })) {
+        refreshDrawerHead(item);
+      }
       refreshItemDerived(item);
       renderActiveView();
       showToast(UXT.ARCHIVED_SAVED);

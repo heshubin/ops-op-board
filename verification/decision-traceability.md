@@ -311,3 +311,15 @@
 | 状态分区配色 | 每列按 `STATUS_COLORS` 设置 `--col-color/--col-bg/--col-border`，浅底 + 同色边框 + 顶部 3px 色条；空列 14% 浅底 + 虚线拖拽区 + 列头下方竖排提示；列间距 12px | `rounds/round-9/test-report.md` §2.1、§2.3；1440/1024 截图逐张查看 |
 | 数据安全 | 仅测试副本新建 `[TEST]` 行并清理：删行、计数器还原 6652、删日志 5 行、全表搜索 6653 为 0、重建快照恢复 `displayed 18 / requirements 106 / pending 14`；正式只推代码 | `rounds/round-9/test-report.md` §3 |
 | 版本 | 测试 v52→v53（提示上移），测试部署 @53；正式 v5，正式部署 @5；仅改 `ConstantsUi.js`、`js_kanban.html`、`css_main.html` | `clasp deployments` |
+
+## 20. Round 10 需求标题可编辑（2026-12-18，测试部署 @55 / 正式部署 @6）
+
+主人确认权限：未归档允许管理员 + 技术组 + 业务（仅自己的需求）；已归档允许管理员。详见 `rounds/round-10/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 未归档标题 | 抽屉最上方新增 Project Name 输入；`EDIT_NAME` 加入 `TECH_ACTIONS` / `BIZ_ACTIONS` / `OWN_ONLY_ACTIONS`；`WRITE_KIND.NAME` 必填 + 500 字；保存后 OP List C 列与本地卡片/抽屉头/时间轴同步 | `rounds/round-10/test-report.md` §2；`[TEST]` 6653 改标题后 OP List C49 实际写入，全空格被拦截「Project Name 必填」 |
+| 已归档标题 | `ARCHIVED_FIELD_KEYS.NAME` + `ArchivedWrite` 校验 + 归档抽屉输入；仅管理员可改；保存后 Closed OP C 列同步 | `rounds/round-10/test-report.md` §3；Closed OP 空白行 [TEST] 99001 标题修改写入 C738，已清空 |
+| 权限 | 服务端 `personalizeBoard_` 计算 `canEditName`：已归档仅 `visitor.isAdmin`，未归档 `canActOnItem_(EDIT_NAME, owner)`；保存接口继续服务端鉴权 | `rounds/round-10/test-report.md` §4（业务/技术未切账号实测，代码路径核对） |
+| 数据安全 | 测试副本新建 [TEST] 行并删除；Closed OP 空白行写入后清空；编号计数器还原 6652；删日志 5 行；搜索 6653/99001/Round10 为 0；测试快照恢复 `displayed 18 / requirements 106 / closedDisplayed 0 / pending 14`；正式只推代码 | `rounds/round-10/test-report.md` §5；测前备份 `1hlvYY...`、`1Z1v5t...` |
+| 版本 | 测试 v54→v55（归档提示文案），测试部署 @55；正式 v6，正式部署 @6；改 10 个文件（`ConstantsWrite.js`、`WriteSupport.js`、`BoardData.js`、`ConstantsUiWrite.js`、`ConstantsUx3.js`、`ConstantsUiUx3.js`、`js_dialogs.html`、`js_drawer_save.html`、`js_archived.html`、`ArchivedWrite.js`） | `clasp deployments` |

@@ -94,11 +94,12 @@ const VIEW_MESSAGES = Object.freeze({
 });
 
 /** 已归档需求能改的字段 key（和 FIELD 同名，前端也用这几个 key） */
-const ARCHIVED_FIELD_KEYS = Object.freeze({ DONE_DATE: 'DONE_DATE', TECH_OWNER: 'TECH_OWNER', COMMENT: 'COMMENT' });
+const ARCHIVED_FIELD_KEYS = Object.freeze({ NAME: 'NAME', DONE_DATE: 'DONE_DATE', TECH_OWNER: 'TECH_OWNER', COMMENT: 'COMMENT' });
 
 /** 已归档需求修改、重新打开的提示文字 */
 const ARCHIVED_MESSAGES = Object.freeze({
-  FIELD_UNKNOWN: '已归档的需求只能改完成日期、Tech Owner、Comment：',
+  FIELD_UNKNOWN: '已归档的需求只能改标题、完成日期、Tech Owner、Comment：',
+  NAME_REQUIRED: 'Project Name 必填',
   DONE_DATE_REQUIRED: '完成日期必填（清空会让这条需求从看板上消失）',
   TECH_LOCKED: '这条需求有排期明细，Tech Owner 由排期明细维护',
   STATUS_INVALID: '重新打开的状态只能是 1–5：',

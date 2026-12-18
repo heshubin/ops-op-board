@@ -104,8 +104,8 @@ function ux3UiTexts_() {
       '要标周日、周一：先勾「显示全部日期」，或用页头的「日历」按钮批量添加；右键日期表头也能打开日历。',
       '打开看板、点「今天」按「设置 → 显示范围」显示；本次打开期间手动缩放、滚动的范围会保留。'
     ],
-    ARCHIVED_READONLY: '已归档的需求只有管理员能修改完成日期、Tech Owner、Comment，或重新打开',
-    ARCHIVED_HINT: '已归档（Closed OP）：可以改完成日期、Tech Owner、Comment；要继续开发请点下面的「重新打开」',
+    ARCHIVED_READONLY: '已归档的需求只有管理员能修改标题、完成日期、Tech Owner、Comment，或重新打开',
+    ARCHIVED_HINT: '已归档（Closed OP）：可以改标题、完成日期、Tech Owner、Comment；要继续开发请点下面的「重新打开」',
     DONE_DATE: '完成日期', DONE_REQUIRED: '完成日期必填（清空会让这条需求从看板上消失）', ARCHIVED_SAVED: '已保存到 Closed OP',
     REOPEN: '重新打开', REOPEN_TITLE: '重新打开已归档的需求', REOPEN_STATUS: '目标状态',
     REOPEN_HINT: '这条需求会从 Closed OP 移回 OP List 的 Developing，按 Priority 排序；编号不变，完成日期会清掉（变更日志里保留原值）。',

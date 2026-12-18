@@ -126,7 +126,23 @@
       applyFieldToItem(item, def.key, def.value);
       flashSaved(def.row, def);
     });
+    if (request.defs.some(function (def) { return def.key === WR.FIELD_KEYS.NAME; })) {
+      refreshDrawerHead(item);
+    }
     finishItemLocally(item);
+  }
+
+  /**
+   * 标题改完后立即刷新信息栏头部的需求名（不必等下一次后台更新）。
+   * @param {Object} item 条目
+   * @return {void}
+   */
+  function refreshDrawerHead(item) {
+    const drawer = document.getElementById('drawer');
+    const head = drawer && drawer.querySelector('.drawer-head');
+    if (head) {
+      drawer.replaceChild(drawerHead(item), head);
+    }
   }
 
   /**
@@ -139,6 +155,7 @@
   function applyFieldToItem(item, key, value) {
     const keys = WR.FIELD_KEYS;
     const map = {};
+    map[keys.NAME] = 'name';
     map[keys.STATUS] = 'status';
     map[keys.CONFIRM_DUE] = 'confirmDue';
     map[keys.PLAN_START] = 'planStart';

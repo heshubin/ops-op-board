@@ -51,6 +51,8 @@ function uiWriteTexts_() {
     RELEASE_HINT: '预计发布时间有值时，改动写进更新发布时间，原来的预计发布时间保留（Q2）',
     TECH_LOCKED: 'Tech Owner 由排期明细维护，请在下面的排期明细里改',
     TECH_HINT: '多人用 / 隔开，必须是配置页里的人',
+    NAME_HINT: '保存后会同步更新到 OP List 的 Project Name',
+    ARCHIVED_NAME_HINT: '保存后会同步更新到 Closed OP 的 Project Name',
     MAN_DAYS_LOCKED: '人天由排期明细维护，请在下面的排期明细里改',
     MAN_DAYS_HINT: '大于 0 的数字，决定负载和默认条块长度',
     MAN_DAYS_MIN: '0.1', MAN_DAYS_MAX: '1000', MAN_DAYS_STEP: '0.1',

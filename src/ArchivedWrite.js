@@ -1,6 +1,6 @@
 /**
  * 已归档需求的修改和重新打开（D24、R29、R30），只有管理员：
- * - apiSaveArchived：改 Closed OP 里脚本归档行（完成日期有值，U1）的完成日期、Tech Owner、Comment，带旧值做冲突检测，记日志；
+ * - apiSaveArchived：改 Closed OP 里脚本归档行（完成日期有值，U1）的标题、完成日期、Tech Owner、Comment，带旧值做冲突检测，记日志；
  * - apiReopenArchived：选目标状态 1–5，把这一行从 Closed OP 移回 OP List 的 Developing，保留原编号（D21），
  *   按 Priority 排序（D2），记日志。Closed OP 只删这一行 A–R 数据列的单元格（下面的行上移），不删整行，不动 T、W 两个透视表。
  *
@@ -27,7 +27,7 @@ function apiSaveArchived(number, changes, reason) {
 }
 
 /**
- * 整理改动：字段只能是完成日期、Tech Owner、Comment，同一个字段只能改一次。
+ * 整理改动：字段只能是标题、完成日期、Tech Owner、Comment，同一个字段只能改一次。
  *
  * @param {*} changes 前端传来的改动
  * @return {Array<{key: string, oldValue: *, newValue: *}>} 整理后的改动
@@ -119,6 +119,9 @@ function archivedCurrentValue_(record, key) {
   if (key === FIELD.DONE_DATE) {
     return dateIso_(record, FIELD.DONE_DATE);
   }
+  if (key === FIELD.NAME) {
+    return plainText_(record.name);
+  }
   return plainText_(key === FIELD.TECH_OWNER ? record.techOwner : record.comment);
 }
 
@@ -134,7 +137,7 @@ function archivedComparable_(key, value) {
 }
 
 /**
- * 校验新值（R29）：完成日期必填且合法；Tech Owner 必须是配置页里的人或分组名，有排期明细时不能改；Comment 单行、不超过 500 字。
+ * 校验新值（R29）：标题必填；完成日期必填且合法；Tech Owner 必须是配置页里的人或分组名，有排期明细时不能改；Comment 单行、不超过 500 字。
  *
  * @param {{key: string, newValue: *}} change 改动
  * @param {Object<string, Array<Object>>} lookup buildPersonLookup_ 的结果
@@ -142,6 +145,13 @@ function archivedComparable_(key, value) {
  * @return {string} 要写进表格的值
  */
 function parseArchivedValue_(change, lookup, hasDetails) {
+  if (change.key === FIELD.NAME) {
+    const name = limitedText_(change.newValue, WRITE_LIMITS.TEXT_LENGTH);
+    if (!name) {
+      throw invalidError_(ARCHIVED_MESSAGES.NAME_REQUIRED);
+    }
+    return name;
+  }
   if (change.key === FIELD.DONE_DATE) {
     const iso = parseDateInput_(change.newValue);
     if (!iso) {

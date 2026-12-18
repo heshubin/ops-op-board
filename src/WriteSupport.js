@@ -167,6 +167,9 @@ function currentFieldValue_(record, spec) {
   if (spec.kind === WRITE_KIND.NUMBER) {
     return normalizeNumberText_(record.manDays);
   }
+  if (spec.kind === WRITE_KIND.NAME) {
+    return plainText_(record.name);
+  }
   return spec.kind === WRITE_KIND.STATUS ? plainText_(record.status) : plainText_(record.techOwner);
 }
 
@@ -189,6 +192,13 @@ function parseNewValue_(spec, newValue, lookup) {
   if (spec.kind === WRITE_KIND.TEXT) {
     // Tech Owner 可以写分组名（D25）
     return normalizePersons_(limitedText_(newValue, WRITE_LIMITS.TEXT_LENGTH), lookup, true);
+  }
+  if (spec.kind === WRITE_KIND.NAME) {
+    const name = limitedText_(newValue, WRITE_LIMITS.TEXT_LENGTH);
+    if (!name) {
+      throw invalidError_(WRITE_MESSAGES.NAME_REQUIRED);
+    }
+    return name;
   }
   if (spec.kind === WRITE_KIND.NUMBER) {
     const number = parseBoundedNumber_(newValue, WRITE_LIMITS.MAX_MAN_DAYS, WRITE_MESSAGES.MAN_DAYS_INVALID, 0);
@@ -284,6 +294,7 @@ function writeFieldValue_(model, record, spec, next) {
 function latestItemFields_(record) {
   return {
     number: record.number,
+    name: record.name,
     status: record.status,
     techOwner: record.techOwner,
     manDays: record.manDays,

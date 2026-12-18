@@ -146,7 +146,7 @@ function isPendingItem_(item) {
 }
 
 /**
- * 按访问者处理看板数据：业务只能改自己需求的确认截止时间（§9），只有管理员有铃铛提醒（§8.6），
+ * 按访问者处理看板数据：业务只能改自己需求的确认截止时间和标题（§9），只有管理员有铃铛提醒（§8.6），
  * 带上访问者信息，删掉带邮箱的人员表。不改动传进来的 base（快照可能还要给别人用）。
  *
  * @param {Object} base buildBoardBase_ 的结果
@@ -159,6 +159,9 @@ function personalizeBoard_(base, visitor) {
   const personalizeItem = function (item) {
     const copy = Object.assign({}, item);
     copy.canEditConfirmDue = !item.closed && canActOnItem_(visitor, ACTIONS.EDIT_CONFIRM_DUE, item.owner, lookup);
+    // 标题：未归档按角色（业务只能改自己的需求），已归档只有管理员能改
+    copy.canEditName = item.closed ? visitor.isAdmin :
+      canActOnItem_(visitor, ACTIONS.EDIT_NAME, item.owner, lookup);
     return copy;
   };
   data.items = base.items.map(personalizeItem);
