@@ -400,3 +400,13 @@
 | 空列竖排编号 | `js_kanban` 将 `1.`/`2.` 包成 `.rail-num`，CSS `text-combine-upright: all`；真实浏览器 computed `webkitTextCombine: horizontal`、rect `16×12`，编号直立横排；中文竖排与 Hold 整词旋转保留 | `rounds/round-17/test-report.md` |
 | 视觉精修落地 | 空列 padding/虚线区、卡片间距/人天胶囊；风险表固定列宽修复双栏截断与表头重叠（`scrollWidth==clientWidth`、`headerOverlap:false`、说明单行 `[177]`）；绿色 0 胶囊降噪；例会空态卡片轻量、W1 表头蓝线+极淡列底；期间修正 padding 溢出、超载卡误套列宽、说明列差 3px 孤字 3 个问题 | `rounds/round-17/impl-log.md` §2-3 |
 | 红线与发布 | 只改 `css_main.html`/`js_kanban.html`/`js_admin_load.html`/`js_meeting.html` 展示层；未动事件/权限/接口/写回/拖拽；v73 浏览器 0 error；未写表格；未推正式仍 v7 @7 | `rounds/round-17/review.md` |
+
+## 28. Round 18 泳道负载恢复「日期 + 百分比」（测试 @74，正式未推）
+
+主人反馈 P2 改成纯颜色热力条不直观，要求 Gemini 分析后修改。详见 `rounds/round-18/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| Gemini 网页版分析 | 同会话 `f4c7b285f8b8cf1e` 上传旧版圆角块与新版热力条两张截图，推荐方案 A：等宽紧凑网格 + 永远直接显示日期/百分比 + 分档列数（≤5 按周数、6–8 4 列、≥9 5 列紧凑）；回答存 `C:\Users\Willi\rounds\round-17\gemini-load-answer.txt` | `rounds/round-18/plan.md`、`impl-log.md` |
+| 实现 | `js_admin_load` 去掉 `is-dense`，按周数设 `--load-cols` 与 `is-compact`；`css_admin` `.lane-load` 改等宽 Grid，`.ld` 恢复日期+百分比圆角块与绿/黄/红/灰 Token 色，⚠ 改右上角绝对定位；新增 `.is-compact` 仅收紧字号（9/9.5px）不隐藏数值 | `rounds/round-18/impl-log.md` |
+| 验证与发布 | 浏览器实测：默认 7 周 4 列（80×29）、8 周 4 列、季度 12 周 5 列紧凑（64×26），均 0 块内溢出 / 0 error，日期 `<small>` 可见；截图 `timeline-load-v74.png` 已查看；只改展示层，未推正式仍 v7 @7 | `rounds/round-18/test-report.md` |

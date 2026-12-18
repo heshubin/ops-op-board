@@ -24,25 +24,32 @@
   .cal-q { display: inline-block; min-width: 13px; text-align: center; border-radius: 7px; background: #ffe58f; color: #7a4b00;
     font-weight: 800; font-size: 11px; line-height: 14px; margin-left: 2px; }
 
-  /* ===== 泳道头的负载（P2）：单行等宽网格不折行；8 周/季度切成紧凑热力条 ===== */
-  .grp .lane-load { display: flex; flex-wrap: nowrap; gap: 2px; margin-top: 5px; width: 100%; overflow: hidden; }
-  .ld { flex: 1 1 0; min-width: 0; display: inline-flex; flex-direction: column; align-items: center; padding: 1px 0 2px;
-    border-radius: var(--radius-xs); border: 1px solid var(--line); background: var(--surface); color: var(--text-3);
-    cursor: pointer; line-height: 1.15; }
-  .ld small { font-size: 8px; color: var(--text-3); white-space: nowrap; }
-  .ld b { font-size: 10px; font-weight: 700; white-space: nowrap; }
-  .ld.ld-normal b { color: #1e7a45; }
-  .ld.ld-warn { background: #fff3dc; border-color: #f0c978; }
-  .ld.ld-warn b { color: #9a6200; }
-  .ld.ld-over { background: #fdecec; border-color: #f2a5a8; }
-  .ld.ld-over b { color: var(--red); }
+  /* ===== 泳道头的负载：等宽网格圆角块，始终直接显示「周日期 + 百分比」；多周整齐折行，不退化成纯热力条 ===== */
+  .grp .lane-load { display: grid; grid-template-columns: repeat(var(--load-cols, 5), minmax(0, 1fr)); gap: 3px;
+    margin-top: 6px; width: 100%; }
+  .ld { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2px 1px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text-3);
+    cursor: pointer; line-height: 1.15; text-align: center; position: relative; }
+  .ld small { font-size: 9.5px; font-weight: 400; color: var(--text-3); opacity: .9; white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  .ld b { font-size: 10.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ld.ld-normal { background: var(--success-bg); border-color: var(--success-border); }
+  .ld.ld-normal b { color: var(--success-text); }
+  .ld.ld-warn { background: var(--warning-bg); border-color: var(--warning-border); }
+  .ld.ld-warn b { color: var(--warning-text); }
+  .ld.ld-over { background: var(--danger-bg); border-color: var(--danger-border); }
+  .ld.ld-over b { color: var(--danger-text); }
   .ld.ld-days b { color: var(--navy); }
-  .ld.ld-empty { background: var(--surface-3); border-color: var(--border-subtle); }
+  .ld.ld-empty { background: var(--surface-2); border-color: var(--border); }
+  .ld.ld-empty small { color: var(--text-muted); }
   .ld.ld-empty b { color: var(--text-muted); font-weight: 500; }
-  .ld.has-squeeze::after { content: "⚠"; font-size: 9px; color: var(--red); line-height: 9px; }
-  .ld:hover { box-shadow: 0 0 0 2px var(--blue-border); }
-  .lane-load.is-dense .ld { height: 8px; min-height: 8px; padding: 0; border-radius: 2px; align-items: stretch; }
-  .lane-load.is-dense .ld small, .lane-load.is-dense .ld b, .lane-load.is-dense .ld.has-squeeze::after { display: none; }
+  .ld.has-squeeze::after { content: "⚠"; position: absolute; top: 1px; right: 2px; font-size: 8px; color: var(--red); line-height: 8px; }
+  .ld:hover { filter: brightness(.97); box-shadow: 0 0 0 2px var(--blue-border); }
+  /* 季度（9 周以上）只收紧字号与内边距，日期和百分比仍然全部可见 */
+  .lane-load.is-compact { gap: 2px; }
+  .lane-load.is-compact .ld { padding: 1.5px 1px; border-radius: 4px; }
+  .lane-load.is-compact .ld small { font-size: 9px; }
+  .lane-load.is-compact .ld b { font-size: 9.5px; }
 
   /* ===== 团队汇总条（P2）：白底圆角卡片；本周用蓝色细描边 + 蓝色「本周」胶囊，不再用粉红底 ===== */
   .team-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; }
