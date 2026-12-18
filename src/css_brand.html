@@ -19,14 +19,14 @@
   /* ===== 过渡：只加在可点击的元素上，时长和缓动取 --t-fast / --ease ===== */
   .btn, .tab, .seg button, .kcard, .team-cell, .ld, .vis-item { transition: background-color var(--t-fast) var(--ease),
     border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-  .kcard:hover, .team-cell:hover, .ld:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(15, 23, 42, .1); }
+  .kcard:hover, .team-cell:hover, .ld:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
   .tab:hover { background: var(--brand-tint); }
   .btn:not(:disabled):active { transform: translateY(1px); }
 
-  /* 键盘焦点：品牌红淡环；鼠标点击不显示，不影响原来两处卡片焦点处理 */
+  /* 键盘焦点（P0）：统一使用 --focus-ring 蓝色焦点环；鼠标点击不显示，不影响原来两处卡片焦点处理 */
   .btn:focus-visible, .tab:focus-visible, .seg button:focus-visible, .set-tab:focus-visible,
   .filterbar select:focus-visible, .form-grid input:focus-visible, .form-grid select:focus-visible {
-    outline: 2px solid rgba(230, 0, 18, .35); outline-offset: 1px; }
+    outline: none; box-shadow: var(--focus-ring); }
 
   /* ===== 空状态：文字前面一个官方 logo 小标记，慢速上下浮动 ===== */
   .tl-empty { font-weight: 600; }
