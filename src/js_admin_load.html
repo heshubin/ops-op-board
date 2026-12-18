@@ -358,7 +358,7 @@
     }
     const list = OB.data.risks[key] || [];
     const text = OB.ui.RISK_TEXT[key];
-    const card = el('section', 'card risk-card');
+    const card = el('section', 'card risk-card overload');
     append(card, [append(el('h2'), [el('span', '', text.title), el('span', 'n' + (list.length ? ' alert' : ''), String(list.length))]),
       el('div', 'hint', text.hint)]);
     const table = el('table', 'grid');

@@ -389,3 +389,14 @@
 | 风险清单 | 汇总条「共 X 项风险 · Y 项数据问题」始终显示；风险组按逾期/超载→其他→数据问题排序；状态胶囊改柔和浅底+浅描边+深字；`risk-list` 顶对齐；说明列 min-width 220px；数据表名称 max-width 340px；表格数值等宽、行 hover、空状态 ✓ 圆标 | `rounds/round-16/impl-log.md` §1-4、`test-report.md` |
 | 例会 | 三栏 `max-height:280px` 内部滚动；空状态虚线框+○；变更记录操作人去 `@yamibuy.com` 后缀（新常量 `MEETING_EMAIL_SUFFIX`）；`W1` 当周表头浅蓝；chip/计划表 Token 化；`@media print` 打印样式 | 同上 |
 | 验证与发布 | 改 5 个文件；静态 `checked 70 bad 0`；测试 v68 回读 77 文件哈希 0 diff；未推正式仍 v7 / @7；浏览器工具不可用待主人验收 @68 | `rounds/round-16/test-report.md` |
+
+## 27. Round 17 Gemini 网页版多 UI 走查落地 + 空列竖排编号直立（测试 @73，正式未推）
+
+主人要求用 gemini-web 在多 UI 上检查并出改进提示词、交到这边执行、只改效果不改功能，并指出空列「数字标记还是躺着的」。详见 `rounds/round-17/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| Gemini 网页版走查 | 新 `playwright-gemini` 浏览器未登录 Google；按 skill 兜底用共用 playwright 已登录 Gemini 网页版（William He Pro），上传 kanban/timeline/risk/meeting 4 张截图，取回诊断与执行提示词（会话 `f4c7b285f8b8cf1e`） | `rounds/round-17/plan.md`、`impl-log.md` §1 |
+| 空列竖排编号 | `js_kanban` 将 `1.`/`2.` 包成 `.rail-num`，CSS `text-combine-upright: all`；真实浏览器 computed `webkitTextCombine: horizontal`、rect `16×12`，编号直立横排；中文竖排与 Hold 整词旋转保留 | `rounds/round-17/test-report.md` |
+| 视觉精修落地 | 空列 padding/虚线区、卡片间距/人天胶囊；风险表固定列宽修复双栏截断与表头重叠（`scrollWidth==clientWidth`、`headerOverlap:false`、说明单行 `[177]`）；绿色 0 胶囊降噪；例会空态卡片轻量、W1 表头蓝线+极淡列底；期间修正 padding 溢出、超载卡误套列宽、说明列差 3px 孤字 3 个问题 | `rounds/round-17/impl-log.md` §2-3 |
+| 红线与发布 | 只改 `css_main.html`/`js_kanban.html`/`js_admin_load.html`/`js_meeting.html` 展示层；未动事件/权限/接口/写回/拖拽；v73 浏览器 0 error；未写表格；未推正式仍 v7 @7 | `rounds/round-17/review.md` |

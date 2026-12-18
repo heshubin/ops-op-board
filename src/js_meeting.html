@@ -97,7 +97,8 @@
    */
   function meetingBlock(title, refs, detail, noBaseline) {
     const T = OB.T;
-    const card = el('section', 'card');
+    const emptyCard = noBaseline || !refs.length;
+    const card = el('section', 'card' + (emptyCard ? ' is-empty-card' : ''));
     const count = el('span', 'n', String(refs.length));
     card.appendChild(append(el('h2'), [title + ' ', count]));
     if (noBaseline) {

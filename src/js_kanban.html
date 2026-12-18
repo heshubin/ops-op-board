@@ -97,7 +97,16 @@
       column.dataset.label = col.text;
       column.dataset.kind = col.kind;
       applyStatusColor_(column, color, empty);
-      const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
+      // 竖排空列：把「1.」这样的编号单独包一层，CSS 用 text-combine-upright 让它保持横排直立，不再侧躺
+      const title = el('span', '');
+      const match = String(col.text).match(/^(\d+\.)(.*)$/);
+      if (match) {
+        title.appendChild(el('span', 'rail-num', match[1]));
+        title.appendChild(document.createTextNode(match[2]));
+      } else {
+        title.textContent = col.text;
+      }
+      const head = append(el('h3'), [title, el('span', 'n', String(list.length))]);
       if (empty) {
         column.title = col.text + T.SEPARATOR + T.KANBAN_EMPTY_TITLE;
         // 点击空列头手动切换展开 / 收起（不随 Hover 自动拉宽，避免误触抖动）
