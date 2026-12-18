@@ -26,15 +26,18 @@
       </span>
       <span class="env-badge" id="hdr-env"></span>
     </div>
-    <div class="hdr-meta">
-      <span class="hdr-note" id="hdr-subtitle"></span>
-      <span class="hdr-chip" id="hdr-today"></span>
-      <span class="hdr-chip" id="hdr-cycle"></span>
+    <div class="hdr-meta" id="hdr-meta">
+      <span class="hdr-context" id="hdr-context" hidden>
+        <span class="hdr-chip" id="hdr-today"></span>
+        <span class="hdr-chip" id="hdr-cycle"></span>
+      </span>
     </div>
     <div class="hdr-right">
-      <span class="hdr-actions" id="hdr-actions"></span>
+      <div class="hdr-actions" id="hdr-actions"></div>
+      <span class="hdr-divider" aria-hidden="true"></span>
       <button type="button" class="hdr-bell" id="hdr-bell" hidden></button>
       <span class="visitor" id="hdr-visitor"></span>
+      <span class="hdr-divider" aria-hidden="true"></span>
       <span class="updated js-updated" id="hdr-updated"></span>
       <button type="button" class="btn btn-header js-refresh" id="btn-refresh"></button>
     </div>
@@ -88,8 +91,10 @@
     </div>
   </div>
   <div class="loading-mask" id="loading" hidden>
-    <div class="spinner"></div>
-    <span id="loading-text"></span>
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <span id="loading-text"></span>
+    </div>
   </div>
 
   <script type="application/json" id="boot-json"><?!= bootJson ?></script>

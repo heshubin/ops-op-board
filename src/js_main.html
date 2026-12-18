@@ -27,7 +27,8 @@
     const T = OB.T;
     document.getElementById('hdr-title').textContent = OB.ui.BOARD_NAME;
     document.getElementById('hdr-env').textContent = OB.ui.ENV_BADGE;
-    document.getElementById('hdr-subtitle').textContent = OB.boot.subtitle;
+    // 完整的中美工作日对应说明收进环境胶囊的 Hover Tooltip（P1）
+    document.getElementById('hdr-meta').title = OB.boot.subtitle;
     const visitor = document.getElementById('hdr-visitor');
     visitor.innerHTML = '';
     append(visitor, [OB.visitor.name, el('small', '', OB.visitor.role)]);
@@ -36,10 +37,13 @@
     refresh.title = T.AUTO_REFRESH;
     renderHeaderActions();
     document.getElementById('hdr-updated').textContent = updatedLabel();
+    const context = document.getElementById('hdr-context');
     if (!OB.data) {
+      context.hidden = true;
       return;
     }
-    document.getElementById('hdr-today').textContent = T.TODAY + ' ' + fmtMdw(OB.data.today);
+    context.hidden = false;
+    document.getElementById('hdr-today').textContent = T.TIMEZONE_CN + ' ' + T.TODAY + ' ' + fmtMdw(OB.data.today);
     document.getElementById('hdr-cycle').textContent = T.CYCLE + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end);
   }
 

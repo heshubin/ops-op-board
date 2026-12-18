@@ -195,7 +195,7 @@
       el('span', 'spacer')
     ]);
     if (anyFilterActive()) {
-      const clear = el('button', 'btn btn-small', T.FILTER_CLEAR);
+      const clear = el('button', 'filter-reset', T.FILTER_CLEAR);
       clear.type = 'button';
       clear.onclick = function () {
         VS.filters = { owner: '', tech: '', func: '', kind: kinds.ALL, adhocOnly: false };
@@ -226,6 +226,10 @@
       onChange();
     };
     wrap.appendChild(select);
+    // 非「全部」时浅蓝高亮（P1）
+    if (select.value !== all) {
+      wrap.classList.add('is-active');
+    }
     return wrap;
   }
 
@@ -237,7 +241,7 @@
    * @return {HTMLElement} 元素
    */
   function checkField(label, checked, onToggle) {
-    const wrap = el('label', 'switch');
+    const wrap = el('label', 'switch' + (checked ? ' is-active' : ''));
     const box = el('input');
     box.type = 'checkbox';
     box.checked = checked;

@@ -165,7 +165,7 @@ function uiViewSettings_() {
 function uiTexts_() {
   return {
     TAB_TIMELINE: '时间轴', TAB_KANBAN: '状态看板', TAB_RISK: '风险清单', TAB_MEETING: '例会',
-    TODAY: '今天', CYCLE: '周期', REFRESH: '刷新', UPDATED_AT: '更新于',
+    TIMEZONE_CN: 'CN', TODAY: '今天', CYCLE: '周期', REFRESH: '刷新', UPDATED_AT: '更新于',
     AUTO_REFRESH: '每分钟检查是否有更新；点「刷新」立即从表格重读', UPDATING: '正在更新…', UPDATE_FAILED: '更新失败',
     LOADING: '正在读取表格…', LOAD_FAILED: '读取失败：', CONFLICT: '此需求已被他人修改，已刷新',
     MAXIMIZE: '⛶ 最大化', MAXIMIZE_SHORT: '⛶', EXIT_MAXIMIZE: '退出最大化', MAXIMIZE_HINT: '最大化：全屏查看时间轴',
@@ -176,7 +176,7 @@ function uiTexts_() {
     SCROLL_HINT: '拖动空白处或 Shift + 滚轮左右滚动，Ctrl + 滚轮缩放',
     FILTER_OWNER: 'Project Owner', FILTER_TECH: 'Tech Owner', FILTER_FUNC: 'Function', FILTER_KIND: '类型',
     FILTER_ALL: '全部', FILTER_BIZ: '业务需求', FILTER_TECH_WORK: '技术工作（Tech）', FILTER_ADHOC: '只看 Adhoc',
-    FILTER_CLEAR: '清除筛选', FILTER_EMPTY: '没有符合筛选条件的需求',
+    FILTER_CLEAR: '重置筛选', FILTER_EMPTY: '没有符合筛选条件的需求',
     ADHOC: 'Adhoc', UNASSIGNED: '未分配', CAPACITY: '开发', TEMP: '临时投入', ADMIN: '管理员', UNKNOWN_PERSON: '不在配置页',
     DAYS: '天', INVEST: '投入', RELEASE: '发布', START: '开始', FROM: '起', CONFIRM_DUE: '确认截止', DONE: '完成',
     BUFFER: '缓冲', LEGEND_BUFFER: '缓冲期（不计投入）', BUFFER_NOTE: '不计入投入，拖动右端可调整发布日',

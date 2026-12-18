@@ -16,22 +16,22 @@
   let bellOutsideBound = false;
 
   /**
-   * 页头按钮：原来的新增 / 排序 / 批量，加上管理员的「日历」「设置」，再刷新铃铛。
+   * 页头按钮（P1）：原来的新增 / 排序 / 批量来自 js_write；管理员再加「日历」次级按钮（插在「管理 ▾」前），
+   * 「设置」追加进「管理 ▾」下拉，最后刷新铃铛。权限判断和点击命令保持不变。
    * @return {void}
    */
   renderHeaderActions = function () {
     baseRenderHeaderActions();
     const box = document.getElementById('hdr-actions');
-    [[WR.ACTIONS.EDIT_CALENDAR, ADT.CAL_BUTTON, function () { openCalendarDialog(''); }],
-      [WR.ACTIONS.EDIT_CONFIG, ADT.SETTINGS_BUTTON, function () { openSettingsDialog(); }]].forEach(function (def) {
-      if (!can(def[0])) {
-        return;
-      }
-      const button = el('button', 'btn btn-header', def[1]);
-      button.type = 'button';
-      button.onclick = def[2];
-      box.appendChild(button);
-    });
+    if (can(WR.ACTIONS.EDIT_CALENDAR)) {
+      const button = headerButton_(ADT.CAL_BUTTON, 'btn btn-header hdr-calendar', function () { openCalendarDialog(''); });
+      const manage = box.querySelector('.hdr-manage');
+      box.insertBefore(button, manage || null);
+    }
+    if (can(WR.ACTIONS.EDIT_CONFIG)) {
+      appendHeaderMenuAction_(ADT.SETTINGS_BUTTON, openSettingsDialog);
+    }
+    syncHeaderManage_();
     renderBell();
   };
 

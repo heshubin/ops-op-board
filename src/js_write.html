@@ -51,25 +51,139 @@
   }
 
   /**
-   * 页头操作按钮：新增需求、手动排序、批量处理终态，各自按权限显示。
+   * 页头操作按钮（P1）：新增需求是蓝色实心主按钮；手动排序、批量处理终态收进「管理 ▾」下拉；
+   * 日历由 js_admin_panels 插到下拉前，设置由它追加进下拉。权限显隐和点击命令保持不变。
    * @return {void}
    */
   function renderHeaderActions() {
     const box = document.getElementById('hdr-actions');
     box.innerHTML = '';
-    const defs = [
-      [WR.ACTIONS.ADD_ITEM, WT.ADD_ITEM, openAddForm],
-      [WR.ACTIONS.SORT_NOW, WT.SORT_NOW, runSortNow],
-      [WR.ACTIONS.BATCH_TERMINAL, WT.BATCH, runBatchTerminal]
-    ];
-    defs.forEach(function (def) {
-      if (!can(def[0])) {
-        return;
+    if (can(WR.ACTIONS.ADD_ITEM)) {
+      box.appendChild(headerButton_(WT.ADD_ITEM, 'btn btn-primary btn-header hdr-add', openAddForm));
+    }
+    if (!hasHeaderManageActions_()) {
+      return;
+    }
+    headerManageWrap_(box);
+    if (can(WR.ACTIONS.SORT_NOW)) {
+      appendHeaderMenuAction_(WT.SORT_NOW, runSortNow);
+    }
+    if (can(WR.ACTIONS.BATCH_TERMINAL)) {
+      appendHeaderMenuAction_(WT.BATCH, runBatchTerminal);
+    }
+    syncHeaderManage_();
+  }
+
+  /** 当前角色有没有低频管理动作（手动排序 / 批量处理终态 / 设置），没有就不显示「管理 ▾」 */
+  function hasHeaderManageActions_() {
+    return can(WR.ACTIONS.SORT_NOW) || can(WR.ACTIONS.BATCH_TERMINAL) || can(WR.ACTIONS.EDIT_CONFIG);
+  }
+
+  /** 页头下拉菜单的外部点击/键盘监听是否已绑定 */
+  let headerMenuBound = false;
+
+  /**
+   * 造一个页头按钮。
+   * @param {string} text 按钮文字
+   * @param {string} className 样式类
+   * @param {function(): void} handler 点击处理
+   * @return {HTMLElement} 按钮
+   */
+  function headerButton_(text, className, handler) {
+    const button = el('button', className, text);
+    button.type = 'button';
+    button.onclick = handler;
+    return button;
+  }
+
+  /**
+   * 建出「管理 ▾」下拉容器（菜单项由 appendHeaderMenuAction_ 追加）。
+   * @param {HTMLElement} box 页头按钮容器
+   * @return {HTMLElement} 下拉容器
+   */
+  function headerManageWrap_(box) {
+    const wrap = el('div', 'hdr-manage');
+    const button = headerButton_(WT.MANAGE, 'btn btn-header hdr-manage-btn', function (event) {
+      event.stopPropagation();
+      setHeaderMenuOpen_(document.querySelector('#hdr-actions .hdr-menu').hidden);
+    });
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-expanded', 'false');
+    const menu = el('div', 'hdr-menu');
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    append(wrap, [button, menu]);
+    box.appendChild(wrap);
+    bindHeaderMenuOutside_();
+    return wrap;
+  }
+
+  /**
+   * 往「管理 ▾」里追加一项低频命令。
+   * @param {string} text 菜单文字
+   * @param {function(): void} handler 点击处理
+   * @return {void}
+   */
+  function appendHeaderMenuAction_(text, handler) {
+    const wrap = document.querySelector('#hdr-actions .hdr-manage');
+    if (!wrap) {
+      return;
+    }
+    const item = headerButton_(text, 'hdr-menu-item', function (event) {
+      event.stopPropagation();
+      setHeaderMenuOpen_(false);
+      handler();
+    });
+    item.setAttribute('role', 'menuitem');
+    wrap.querySelector('.hdr-menu').appendChild(item);
+    syncHeaderManage_();
+  }
+
+  /**
+   * 展开或收起「管理 ▾」菜单。
+   * @param {boolean} open 是否展开
+   * @return {void}
+   */
+  function setHeaderMenuOpen_(open) {
+    const wrap = document.querySelector('#hdr-actions .hdr-manage');
+    if (!wrap) {
+      return;
+    }
+    const menu = wrap.querySelector('.hdr-menu');
+    const button = wrap.querySelector('.hdr-manage-btn');
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  /** 菜单里一项都没有时隐藏「管理 ▾」按钮（业务、只读等无管理动作的角色看不到） */
+  function syncHeaderManage_() {
+    const wrap = document.querySelector('#hdr-actions .hdr-manage');
+    if (!wrap) {
+      return;
+    }
+    const menu = wrap.querySelector('.hdr-menu');
+    wrap.hidden = !menu.childNodes.length;
+    if (wrap.hidden) {
+      setHeaderMenuOpen_(false);
+    }
+  }
+
+  /** 点下拉菜单外面或按 Esc 时收起菜单（只绑一次） */
+  function bindHeaderMenuOutside_() {
+    if (headerMenuBound) {
+      return;
+    }
+    headerMenuBound = true;
+    document.addEventListener('click', function (event) {
+      const wrap = document.querySelector('#hdr-actions .hdr-manage');
+      if (wrap && !wrap.contains(event.target)) {
+        setHeaderMenuOpen_(false);
       }
-      const button = el('button', 'btn btn-header', def[1]);
-      button.type = 'button';
-      button.onclick = def[2];
-      box.appendChild(button);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        setHeaderMenuOpen_(false);
+      }
     });
   }
 

@@ -335,3 +335,16 @@
 | 五态基础 | 全局 `:focus-visible` 焦点环、`.is-selected`、`:disabled`、按钮 `.is-saving` 圆环、`.tnum/.num`；`body` 用 `--font-sans` + `tabular-nums`；`css_brand.html` 焦点环/ hover 阴影改用 Token | `rounds/round-11/impl-log.md` §3-4 |
 | 验证 | `<style>` 标签完整、花括号平衡；测试部署 @56 → @58；回读测试项目/正式项目哈希与本地一致；正式 v7 / @7 已发布，页面只读验证 0 error、无测试徽章、时间轴/看板/风险清单计数正常 | `rounds/round-11/test-report.md` |
 | 拖拽修复（v57→v58） | 状态看板拖动实时高亮目标列（原生 dragover + `--col-active`）：有卡片列显示「松手改为 X」、空窄列实线框 + 竖排「松手」；已归档卡片管理员可拖（1–5 确认后 `apiReopenArchived` 重新打开、6–8 `apiUpdateArchivedStatus` 改 Closed OP 状态、9.Hold 提示不支持）；非管理员/无编号立即 toast。测试 `[TEST]` 行 6653 / 99001 全流程通过并清理；正式已随 v7 / @7 发布（只读验证通过，未写正式表） | `rounds/round-11/test-report.md` 补充测试、`rounds/round-11/impl-log.md` §6 |
+
+## 22. Round 12 UI 升级 P1 全局壳层与加载态（测试 @60，正式未推）
+
+依据 `rounds/round-8/ui-refresh-proposal.md` §5.1 / §6 / §8 / §9，本轮只做 P1，不改后端、写回与权限模型。详见 `rounds/round-12/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 页头 | 顶部品牌红细条 2px；中部环境胶囊 `CN 今天 12/18（五） · 周期 12/15–1/9`，完整时区说明在 `#hdr-meta.title` Tooltip；`＋ 新增需求` 主操作蓝实心、`日历` 白底描边次级、`手动排序/批量处理终态/设置` 收进 `管理 ▾` 下拉（外部点击/Esc 关闭，权限与命令不变，无管理动作角色不渲染下拉与多余分隔线）；铃铛/用户/更新时间用 1px 分隔线分组；1440 单行 52px、1024 折两行 84px（行距 8px）无横向溢出 | `rounds/round-12/test-report.md` §2-§4；截图已逐张查看 |
+| Tab | 激活态文字与下划线改 `--blue`（含设置弹窗 `.set-tab.on`）；普通计数 `--surface-3` 灰胶囊；风险清单 >0 保持 `--danger-bg`/`--danger-text` 红胶囊；四 Tab 切换正常 | `rounds/round-12/test-report.md` §2 |
+| 筛选栏 | 白底卡片条（`--surface` + 1px 边框 + `--shadow-xs`，最大化模式重置为透明）；控件高 30px、label 12px；非「全部」/勾选 Adhoc `is-active` 浅蓝高亮；右侧出现 `.filter-reset` 文字按钮「重置筛选」，点击恢复全部并消失 | `rounds/round-12/test-report.md` §2 |
+| 加载态 | 加载遮罩白卡 + 20px 蓝色 Spinner +「正在读取表格…」；骨架屏 `.sk-note` 纯 CSS 旋转圆环 + 原有呼吸块；`prefers-reduced-motion` 关闭动画 | `rounds/round-12/test-report.md` §2、`rounds/round-12/impl-log.md` §4 |
+| 权限显隐 | 测试页临时替换 `OB.visitor.actions` 模拟：管理员见新增/日历/管理；技术只见新增；业务无按钮且首分隔线隐藏；模拟后恢复 | `rounds/round-12/test-report.md` §4 |
+| 验证与数据安全 | 静态 `checked 70 bad 0`；测试 v59→v60，回读哈希 77 个文件一致；控制台 0 error；数据基线 `displayed 16 / requirements 104 / closedDisplayed 2` 未变、无 `[TEST]` 残留、未写测试表；正式未推（仍 v7 / @7） | `rounds/round-12/test-report.md` §1、§5 |

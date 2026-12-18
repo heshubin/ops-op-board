@@ -20,7 +20,7 @@
   .btn, .tab, .seg button, .kcard, .team-cell, .ld, .vis-item { transition: background-color var(--t-fast) var(--ease),
     border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
   .kcard:hover, .team-cell:hover, .ld:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
-  .tab:hover { background: var(--brand-tint); }
+  .tab:hover { background: var(--blue-soft); }
   .btn:not(:disabled):active { transform: translateY(1px); }
 
   /* 键盘焦点（P0）：统一使用 --focus-ring 蓝色焦点环；鼠标点击不显示，不影响原来两处卡片焦点处理 */
@@ -37,10 +37,10 @@
   /* ===== 窄屏页头：1024 一带放不下一行，折成两行，避免中国时间被挤成竖排 ===== */
   .hdr-note, .hdr-chip { flex: 0 0 auto; white-space: nowrap; }
   @media (max-width: 1180px) {
-    .topbar { flex-wrap: wrap; row-gap: 6px; }
+    .topbar { flex-wrap: wrap; row-gap: 8px; }
     .brand { flex: 0 0 auto; }
     .hdr-right { margin-left: auto; }
-    .hdr-meta { flex: 1 1 100%; order: 3; row-gap: 6px; }
+    .hdr-meta { flex: 1 1 100%; order: 3; row-gap: 8px; }
   }
 
   /* ===== 减弱动效偏好：过渡和动画全部关掉，只保留静态配色 ===== */

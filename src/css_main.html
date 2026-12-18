@@ -52,50 +52,77 @@
   a:hover { text-decoration: underline; }
   [hidden] { display: none !important; }
 
-  /* 页头 */
-  /* 页头：白底 + 顶部 3px 品牌红细条（U13）；内部工具每天长时间看，红色只留在标识和主操作上 */
-  .topbar { position: relative; display: flex; align-items: center; gap: 18px; padding: 9px 24px; color: var(--ink);
-    background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-sm); }
-  .topbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--brand); }
-  .brand { display: flex; align-items: center; gap: 10px; }
+  /* 页头（P1 全局壳层）：白底 + 顶部 2px 品牌红细条；左品牌区、中环境胶囊、右操作区用 1px 分隔线分组 */
+  .topbar { position: relative; display: flex; align-items: center; gap: 16px; padding: 8px 24px; min-height: 52px; color: var(--ink);
+    background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-xs); }
+  .topbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--brand); }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .brand h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
-  .env-badge { font-size: 11px; padding: 1px 8px; border-radius: 9px; background: var(--warning-bg); color: var(--warning-text); }
+  .env-badge { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: var(--radius-full);
+    background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
   .env-badge:empty { display: none; }
-  .hdr-meta { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
+  .hdr-meta { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; flex-wrap: wrap; }
   .hdr-note { font-size: 12px; color: var(--sub); }
-  .hdr-chip { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: var(--soft); color: var(--text-2); }
-  .hdr-right { display: flex; align-items: center; gap: 12px; }
-  .visitor { font-weight: 600; }
-  .visitor small { font-weight: 500; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: var(--surface-3); color: var(--text-2); }
-  .updated { font-size: 11px; color: var(--sub); }
+  /* 中部环境胶囊：CN 今天 12/18 (五) · 周期 12/15–1/9；完整说明放在 title Tooltip */
+  .hdr-context { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--radius-full);
+    background: var(--surface-2); border: 1px solid var(--border-subtle); color: var(--text-2); font-size: 12px;
+    white-space: nowrap; cursor: help; }
+  .hdr-context[hidden] { display: none; }
+  .hdr-chip { font-size: 12px; color: var(--text-2); }
+  .hdr-chip:empty { display: none; }
+  .hdr-chip + .hdr-chip::before { content: "·"; margin-right: 6px; color: var(--text-muted); }
+  .hdr-right { display: flex; align-items: center; gap: 10px; }
+  .hdr-divider { flex: 0 0 auto; width: 1px; height: 18px; background: var(--border); }
+  .hdr-actions:empty + .hdr-divider { display: none; }
+  .visitor { font-weight: 600; white-space: nowrap; }
+  .visitor small { font-weight: 500; margin-left: 6px; padding: 1px 8px; border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-2); }
+  .updated { font-size: 11.5px; color: var(--text-3); }
+
+  /* 页头「管理 ▾」下拉：手动排序、批量处理终态、设置收进低频菜单 */
+  .hdr-manage { position: relative; display: inline-flex; }
+  .hdr-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: var(--z-dropdown); min-width: 168px;
+    display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+  .hdr-menu-item { border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: var(--radius-sm);
+    cursor: pointer; font-size: 13px; color: var(--text); white-space: nowrap; }
+  .hdr-menu-item:hover { background: var(--surface-3); }
 
   /* 按钮 */
   .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 4px 12px; cursor: pointer;
     min-height: var(--btn-h); min-width: var(--btn-min-w); line-height: 1.35; }
   .btn:hover { border-color: var(--border-strong); background: var(--surface-3); }
-  /* 主按钮保持原来的蓝底（U13）：品牌红只放在 logo、页头细条和当前标签上 */
+  /* 主按钮保持原来的蓝底（U13）：品牌红只放在 logo 与顶部细条 */
   .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   .btn-primary:hover { background: var(--blue-strong); }
   .btn-header { background: var(--surface); border-color: var(--line); color: var(--ink); }
   .btn-header:hover { background: var(--surface-3); border-color: var(--border-strong); }
+  .btn-primary.btn-header { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+  .btn-primary.btn-header:hover { background: var(--blue-strong); border-color: var(--blue-strong); color: #fff; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
   .seg button { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--line); }
   .seg button:last-child { border-right: 0; }
   .seg button.on { background: var(--navy); color: #fff; }
 
-  /* 标签页和筛选条 */
-  .tabs { display: flex; gap: 4px; padding: 6px 24px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .tab { border: 0; background: transparent; padding: 8px 16px; cursor: pointer; color: var(--sub); font-weight: 600;
-    border-bottom: 3px solid transparent; }
-  .tab.on { color: var(--brand); border-bottom-color: var(--brand); }
-  .tab .count { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--soft); color: var(--sub); }
+  /* 标签页和筛选条（P1）：激活 Tab 与下划线用主操作蓝；筛选栏做白底卡片条，激活筛选项浅蓝高亮 */
+  .tabs { display: flex; gap: 4px; padding: 4px 24px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .tab { border: 0; background: transparent; padding: 9px 16px; cursor: pointer; color: var(--sub); font-weight: 600;
+    border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+  .tab.on { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab .count { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-3); }
   .tab .count.alert { background: var(--danger-bg); color: var(--danger-text); }
-  .filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 6px 24px; background: var(--surface);
-    border-bottom: 1px solid var(--line); }
+  .filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 12px 24px 0; padding: 7px 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-xs); }
   /* 筛选条放不下时整项换行，标签不截断（体验升级第 9 项） */
-  .filterbar label { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px;
-    white-space: nowrap; flex: 0 0 auto; }
-  .filterbar select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--surface); min-width: 96px; }
+  .filterbar label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px;
+    white-space: nowrap; flex: 0 0 auto; padding: 2px 4px; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  .filterbar select { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 8px; height: 30px;
+    background: var(--surface); min-width: 96px; color: var(--text); }
+  .filterbar input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--blue); margin: 0; }
+  .filterbar label.is-active { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+  .filterbar label.is-active select { border-color: var(--blue-border); color: var(--blue); font-weight: 600; }
+  .filterbar .filter-reset { border: 0; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600;
+    cursor: pointer; padding: 4px 8px; border-radius: var(--radius-sm); }
+  .filterbar .filter-reset:hover { background: var(--blue-soft); }
   .filterbar .spacer { flex: 1; }
 
   main { padding: 10px 24px 28px; }
@@ -145,14 +172,16 @@
   .sk-label { flex: 0 0 auto; width: 220px; height: 30px; }
   .sk-track { flex: 1; display: flex; gap: 10px; }
   .sk-bar { width: 18%; height: 22px; }
-  .sk-note { padding: 12px 0 2px; text-align: center; color: var(--sub); font-size: 12px; }
+  .sk-note { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 0 2px; color: var(--text-3); font-size: 12px; }
+  .sk-note::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--blue);
+    border-radius: 50%; animation: spin .9s linear infinite; }
   @keyframes sk-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 
   /* 时间轴最大化（第 11 项）：隐藏页头、标签页、待排期，筛选条移进时间轴上方 */
   body.tl-max .topbar, body.tl-max .tabs, body.tl-max #tl-pending { display: none !important; }
   body.tl-max main { padding: 8px 12px 0; }
   body.tl-max .tl-card { margin: 0; }
-  body.tl-max #view-timeline > .filterbar { padding: 2px 0 8px; background: transparent; border: 0; }
+  body.tl-max #view-timeline > .filterbar { margin: 0; padding: 2px 0 8px; background: transparent; border: 0; box-shadow: none; }
   .legend .sw { display: inline-block; width: 22px; height: 11px; border-radius: 4px; margin-right: 5px; vertical-align: -1px; }
   .legend .sw.dashed { border: 2px dashed var(--amber); background: var(--surface); }
   .legend .sw.solid { border: 2px solid #1d5fd1; background: #d6e3fa; }
@@ -292,9 +321,11 @@
   .modal-box { background: var(--surface); border-radius: 12px; padding: 20px 22px; width: min(460px, 92vw); box-shadow: var(--shadow-md); }
   .modal-text { margin: 0 0 16px; line-height: 1.6; }
   .modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--btn-gap); margin-top: var(--btn-gap); }
-  .loading-mask { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center;
-    justify-content: center; background: rgba(244, 246, 251, .72); z-index: 40; color: var(--sub); }
-  .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--brand);
+  .loading-mask { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(246, 247, 249, .78); backdrop-filter: blur(2px); z-index: var(--z-modal); color: var(--text-2); }
+  .loading-box { display: flex; align-items: center; gap: 12px; padding: 14px 22px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); font-size: 13px; }
+  .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--border); border-top-color: var(--blue);
     animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -419,5 +450,6 @@
     border-radius: 50%; animation: spin .9s linear infinite; }
   @media (prefers-reduced-motion: reduce) {
     button.is-saving::before, .btn.is-saving::before { animation: none; }
+    .sk-block, .sk-note::before, .spinner { animation: none; }
   }
 </style>

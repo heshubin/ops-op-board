@@ -45,7 +45,7 @@ function uiWriteConstants_() {
  */
 function uiWriteTexts_() {
   return {
-    ADD_ITEM: '＋ 新增需求', SORT_NOW: '手动排序', BATCH: '批量处理终态', DRAWER_CLOSE: '关闭', SAVE: '保存',
+    ADD_ITEM: '＋ 新增需求', MANAGE: '管理 ▾', SORT_NOW: '手动排序', BATCH: '批量处理终态', DRAWER_CLOSE: '关闭', SAVE: '保存',
     SAVED: '已保存', NO_CHANGE: '没有改动', READ_ONLY: '你对这条需求只有查看权限', FORBIDDEN: '无权限',
     DETAIL_TITLE: '需求详情', EDIT_TITLE: '修改', RELEASE_DATE: '预计发布',
     RELEASE_HINT: '预计发布时间有值时，改动写进更新发布时间，原来的预计发布时间保留（Q2）',
