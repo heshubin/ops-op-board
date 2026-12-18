@@ -410,3 +410,13 @@
 | Gemini 网页版分析 | 同会话 `f4c7b285f8b8cf1e` 上传旧版圆角块与新版热力条两张截图，推荐方案 A：等宽紧凑网格 + 永远直接显示日期/百分比 + 分档列数（≤5 按周数、6–8 4 列、≥9 5 列紧凑）；回答存 `C:\Users\Willi\rounds\round-17\gemini-load-answer.txt` | `rounds/round-18/plan.md`、`impl-log.md` |
 | 实现 | `js_admin_load` 去掉 `is-dense`，按周数设 `--load-cols` 与 `is-compact`；`css_admin` `.lane-load` 改等宽 Grid，`.ld` 恢复日期+百分比圆角块与绿/黄/红/灰 Token 色，⚠ 改右上角绝对定位；新增 `.is-compact` 仅收紧字号（9/9.5px）不隐藏数值 | `rounds/round-18/impl-log.md` |
 | 验证与发布 | 浏览器实测：默认 7 周 4 列（80×29）、8 周 4 列、季度 12 周 5 列紧凑（64×26），均 0 块内溢出 / 0 error，日期 `<small>` 可见；截图 `timeline-load-v74.png` 已查看；只改展示层，未推正式仍 v7 @7 | `rounds/round-18/test-report.md` |
+
+## 29. Round 19 泳道负载改老版紧凑风格 + 固定 48px 等宽块（测试 @75，正式未推）
+
+主人反馈 v74 的 80px 块太占地方，希望结合老版紧凑风格与统一等宽、预留百分比最多 3 位数。详见 `rounds/round-19/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| Gemini 网页版分析 | 同会话 `f4c7b285f8b8cf1e` 上传老版紧凑块与 v74 过宽 Grid 两张截图，建议固定 48px + `repeat(auto-fill, 48px)` + justify start，gap 4px、padding 3px 2px、圆角 6px、日期 9.5px、百分比 11px，无需季度紧凑态；回答存 `C:\Users\Willi\rounds\round-17\gemini-load-answer2.txt` | `rounds/round-19/plan.md`、`impl-log.md` |
+| 实现 | `css_admin` `.lane-load` 改 `repeat(auto-fill, 48px)`，`.ld` 固定宽 48px、padding 3px 2px、radius 6px，日期 9.5 / 百分比 11px；`js_admin_load` 去掉按周数列数与 `is-compact` 分支 | `rounds/round-19/impl-log.md` |
+| 验证与发布 | 浏览器实测：4 周 1 行、8 周 2 行、季度 12 周 2 行，均 48×33、容器 330、每行 6 列、0 溢出 / 0 error；截图 `timeline-load-v75.png` 已查看；未推正式仍 v7 @7 | `rounds/round-19/test-report.md` |

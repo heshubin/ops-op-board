@@ -48,11 +48,8 @@
     const person = laneLoadOf(group.lane.key);
     const weeks = person ? visibleLoadWeeks() : [];
     if (weeks.length) {
-      // 始终直接显示「周日期 + 百分比」：等宽网格对齐，多周整齐折行；季度只收紧字号，绝不退化成纯热力条
-      const count = weeks.length;
-      const cols = count <= 5 ? count : (count <= 8 ? 4 : 5);
-      const box = el('div', 'lane-load' + (count >= 9 ? ' is-compact' : ''));
-      box.style.setProperty('--load-cols', String(cols));
+      // 老版紧凑圆角块 + 固定等宽（预留 3 位数百分比），日期和百分比始终直接可见；多周自动每行 6 个整齐折行
+      const box = el('div', 'lane-load');
       weeks.forEach(function (weekIso) { box.appendChild(loadChip(person, weekIso)); });
       node.appendChild(box);
     }
