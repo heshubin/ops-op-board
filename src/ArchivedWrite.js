@@ -231,6 +231,53 @@ function reopenArchivedLocked_(visitor, number, status, expected) {
 }
 
 /**
+ * 改已归档需求的状态（状态看板把已归档卡片拖到 6.已完成 / 7.已取消 / 8.已合并时用，仅管理员）：
+ * 只改 Closed OP 这一行的 Status 单元格，不移动行、不删完成日期；带看板看到的状态做冲突检查，记日志。
+ *
+ * @param {string} number 编号
+ * @param {string} targetStatus 目标状态（6.已完成 / 7.已取消 / 8.已合并）
+ * @param {{status: string}} expected 看板上看到的旧状态
+ * @return {Object} {ok, data: {number, status}} 或 {ok: false, error}
+ */
+function apiUpdateArchivedStatus(number, targetStatus, expected) {
+  return runApi_('apiUpdateArchivedStatus', function (visitor) {
+    requireAction_(visitor, ACTIONS.EDIT_ARCHIVED);
+    const status = plainText_(targetStatus);
+    const kind = normalizeStatus_(status).kind;
+    if (STATUS_OPTIONS.indexOf(status) < 0 || ARCHIVED_STATUS_KINDS.indexOf(kind) < 0) {
+      throw invalidError_(ARCHIVED_MESSAGES.STATUS_CLOSED_INVALID + status);
+    }
+    return withScriptLock_(function () {
+      return updateArchivedStatusLocked_(visitor, number, status, expected && typeof expected === 'object' ? expected : {});
+    });
+  });
+}
+
+/**
+ * 在脚本锁里改归档行状态：定位归档行 → 冲突检测 → 写 Closed OP 的 Status → 日志。
+ *
+ * @param {Object} visitor 访问者
+ * @param {string} number 编号
+ * @param {string} status 目标状态
+ * @param {{status: string}} expected 看板上看到的旧状态
+ * @return {{number: string, status: string}} 结果
+ */
+function updateArchivedStatusLocked_(visitor, number, status, expected) {
+  const source = openSource_();
+  const aux = openAux_();
+  const closed = readClosedArchived_(source);
+  const record = findArchivedRow_(closed, number);
+  if (plainText_(record.status) !== plainText_(expected.status)) {
+    throw conflictError_(record);
+  }
+  const opts = runOpts_(LOG_SOURCES.BOARD, visitor.email);
+  const oldText = plainText_(record.status);
+  writeCell_(closed, record.rowNumber, FIELD.STATUS, status, false);
+  appendChangeLog_(aux, [logEntry_(opts, record.number, FIELD_LABELS.STATUS, oldText, status, ARCHIVED_LOG.STATUS_REASON)]);
+  return { number: record.number, status: status };
+}
+
+/**
  * 按 OP List 的表头逐列取 Closed OP 同名字段的原值写进新行（和 writeClosedRow_ 反过来）：状态换成目标状态，完成日期不带回；
  * 日期列设成 M/d/yyyy，其他列设成常规格式（新插入的行会继承上一行的格式）。OP No. 复制富文本，链接不丢。
  *

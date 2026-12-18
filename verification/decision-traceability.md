@@ -324,7 +324,7 @@
 | 数据安全 | 测试副本新建 [TEST] 行并删除；Closed OP 空白行写入后清空；编号计数器还原 6652；删日志 5 行；搜索 6653/99001/Round10 为 0；测试快照恢复 `displayed 18 / requirements 106 / closedDisplayed 0 / pending 14`；正式只推代码 | `rounds/round-10/test-report.md` §5；测前备份 `1hlvYY...`、`1Z1v5t...` |
 | 版本 | 测试 v54→v55（归档提示文案），测试部署 @55；正式 v6，正式部署 @6；改 10 个文件（`ConstantsWrite.js`、`WriteSupport.js`、`BoardData.js`、`ConstantsUiWrite.js`、`ConstantsUx3.js`、`ConstantsUiUx3.js`、`js_dialogs.html`、`js_drawer_save.html`、`js_archived.html`、`ArchivedWrite.js`） | `clasp deployments` |
 
-## 21. Round 11 UI 升级 P0 设计 Token 地基（测试部署 @56，正式待核对后推）
+## 21. Round 11 UI 升级 P0 设计 Token 地基（测试 @58 / 正式 v7 @7）
 
 依据 `rounds/round-8/ui-refresh-proposal.md` 第 4/8/9 节，本轮只做 P0，不动 DOM / JS / 后端。详见 `rounds/round-11/`。
 
@@ -333,4 +333,5 @@
 | Token 注入 | `css_main.html` 新增品牌/主操作、冷灰中性色阶、四套语义色、状态色 `--st-1..6/--st-closed`、圆角/阴影/Z-index、字体/动效 `--focus-ring`；U12/U13 旧变量名保留并映射到新 Token | `rounds/round-11/impl-log.md` §1 |
 | 硬编码映射 | 表面/边框/文字/语义胶囊/看板默认色/风险提示/弹窗/时间轴网格与浮层等基础色值映射到 Token；时间轴条块状态色、日历标签、品牌红激活态等留给后续阶段 | `rounds/round-11/impl-log.md` §2 |
 | 五态基础 | 全局 `:focus-visible` 焦点环、`.is-selected`、`:disabled`、按钮 `.is-saving` 圆环、`.tnum/.num`；`body` 用 `--font-sans` + `tabular-nums`；`css_brand.html` 焦点环/ hover 阴影改用 Token | `rounds/round-11/impl-log.md` §3-4 |
-| 验证 | `<style>` 标签完整、花括号平衡；测试部署 @56；回读测试项目哈希与本地一致；正式未推，待主人在测试环境核对 1440/1024 视觉 | `rounds/round-11/test-report.md` |
+| 验证 | `<style>` 标签完整、花括号平衡；测试部署 @56 → @58；回读测试项目/正式项目哈希与本地一致；正式 v7 / @7 已发布，页面只读验证 0 error、无测试徽章、时间轴/看板/风险清单计数正常 | `rounds/round-11/test-report.md` |
+| 拖拽修复（v57→v58） | 状态看板拖动实时高亮目标列（原生 dragover + `--col-active`）：有卡片列显示「松手改为 X」、空窄列实线框 + 竖排「松手」；已归档卡片管理员可拖（1–5 确认后 `apiReopenArchived` 重新打开、6–8 `apiUpdateArchivedStatus` 改 Closed OP 状态、9.Hold 提示不支持）；非管理员/无编号立即 toast。测试 `[TEST]` 行 6653 / 99001 全流程通过并清理；正式已随 v7 / @7 发布（只读验证通过，未写正式表） | `rounds/round-11/test-report.md` 补充测试、`rounds/round-11/impl-log.md` §6 |

@@ -44,3 +44,23 @@
 - 测试部署：`v56`，`AKfycbxedk4...@56`；从测试项目 `clasp pull --force` 回读比对，`css_main.html`、`css_brand.html`、`css_ux3.html` 与本地一致。
 - 正式环境：**本轮未推**，等主人在测试环境核对后再决定。
 - 包装/语法检查：三份 CSS 均 `<style>` 1 开 1 闭，花括号 261/261、29/29、48/48 平衡。
+
+## 6. 补充修复（测试 v57→v58）：状态看板拖拽与提示
+
+- **问题定位**：`6.已完成` 列大部分卡片来自 Closed OP（带「已归档」标签），旧逻辑 `onMove` 对 `item.closed` 直接返回 false 且无提示，看起来「拖不进去」；另一方面拖动经过目标列时没有高亮反馈，空列的 Sortable `onMove` 在窄条上不持续触发，首版高亮会停在中间列。
+- `src/js_kanban.html`：
+  - 新增 `KANBAN_DRAG` 状态与 `onZoneDragOver` 原生 `dragover` 监听，按实际指针所在列实时刷新 `is-drop-target`。
+  - 新增 `canDragItem_`：未归档卡片按原权限可拖；已归档卡片仅 `EDIT_ARCHIVED + REOPEN_ARCHIVED`（管理员）可拖。
+  - 新增目标列高亮 `setDropTarget_` / `resetDropTarget_` / `clearDropTarget_` / `clearDragState_`：源列加 `is-drag-source`，目标列加深底色 + 状态色双圈 + 顶部「松手改为 X」标签；空列竖条显示「松手」并把虚线框变实线；拖拽结束/取消清理全部状态。
+  - 拖拽开始 `onCardDragStart`：无编号或非管理员拖已归档时立刻 toast，不再静默失败。
+  - `onArchivedCardDropped_`：拖到 1–5 走 `reopenArchivedCard_`（确认后调用 `apiReopenArchived` 重新打开并写目标状态）；拖到 6/7/8 走 `saveArchivedStatusCard_`（乐观移列、保存中、调用 `apiUpdateArchivedStatus`，失败退回）；拖到 9.Hold 提示不支持并放回。
+  - `renderKanban` 给每列写入 `dataset.label` / `dataset.kind`；`applyStatusColor_` 增加 `--col-active` 拖拽加强底色。
+  - 提示文案 `ConstantsUi.js` 新增 `KANBAN_DROP_RELEASE`、`KANBAN_DROP_TARGET_PREFIX`；`ConstantsUiWrite.js` 新增 `DRAG_ARCHIVED_FORBIDDEN`、`DRAG_ARCHIVED_HOLD`、`REOPEN_CARD_CONFIRM_PREFIX/SUFFIX`；`KANBAN_HINT` 注明已归档卡片仅管理员可拖。
+- `src/ArchivedWrite.js` + `ConstantsUx3.js`：新增 `apiUpdateArchivedStatus(number, targetStatus, expected)`（仅 `EDIT_ARCHIVED` 管理员），只允许改成 6.已完成 / 7.已取消 / 8.已合并，带旧状态冲突检查，只改 Closed OP 的 Status 并写日志 `ARCHIVED_LOG.STATUS_REASON`。
+- `src/css_main.html`：新增 `.kcol.is-drag-source` 淡化、`.kcol.is-drop-target` 整列高亮/双圈/顶部标签、`.kcol.is-empty.is-drop-target` 实线框与「松手」加强。
+- `src/css_dialogs.html`：`.kcard.drag-ghost` 改为 `--blue-soft` 底 + `--blue-border` 边 + `--shadow-md` + 轻旋转。
+
+## 7. 版本
+
+- 测试部署：`v56`（P0）→ `v57`（拖拽基础）→ `v58`（空列实时高亮修复），当前测试部署 **@58**。
+- 正式环境：2026-12-18 推送 **v7 / @7**（差异仅本轮 8 个文件，回读哈希一致；页面只读验证通过，未写正式表）。

@@ -224,6 +224,19 @@
   .kcol.is-empty .klist:hover { background: rgba(255, 255, 255, .88); border-color: var(--col-color); }
   .kcol.is-empty .empty { display: block; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 3px;
     font-size: 11px; color: var(--col-color); opacity: .8; padding: 0; pointer-events: none; }
+  /* 拖拽反馈：源列淡化；目标列整列加深底色 + 状态色外圈 + 「松手改为 X」标签；空列竖条变实线并显示「松手」 */
+  .kcol.is-drag-source { opacity: .68; }
+  .kcol.is-drop-target { background: var(--col-active, var(--col-bg)); border-color: var(--col-color) !important;
+    box-shadow: 0 0 0 2px var(--col-color), 0 0 0 6px var(--col-soft), var(--shadow-md); }
+  .kcol.is-drop-target .klist { position: relative; }
+  .kcol.is-drop-target .klist::after { content: attr(data-drop-label); position: absolute; left: 50%; top: 8px;
+    transform: translateX(-50%); z-index: 6; padding: 3px 10px; border-radius: var(--radius-full);
+    background: var(--col-color); color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap;
+    pointer-events: none; box-shadow: var(--shadow-sm); }
+  .kcol.is-empty.is-drop-target .klist { border-style: solid; border-width: 2px; border-color: var(--col-color);
+    background: var(--surface); }
+  .kcol.is-empty.is-drop-target .empty { opacity: 1; font-weight: 700; }
+  .kcol.is-empty.is-drop-target .klist::after { display: none; }
   @media (prefers-reduced-motion: reduce) {
     .kcol, .kcol .kcard { transition: none; }
     .kcol .kcard:hover { transform: none; }

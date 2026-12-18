@@ -103,8 +103,12 @@ const ARCHIVED_MESSAGES = Object.freeze({
   DONE_DATE_REQUIRED: '完成日期必填（清空会让这条需求从看板上消失）',
   TECH_LOCKED: '这条需求有排期明细，Tech Owner 由排期明细维护',
   STATUS_INVALID: '重新打开的状态只能是 1–5：',
+  STATUS_CLOSED_INVALID: '已归档需求的状态只能改成 6.已完成、7.已取消、8.已合并：',
   ALREADY_OPEN: 'OP List 里已经有这个编号，不能重新打开：'
 });
+
+/** 已归档需求在 Closed OP 里允许直接切换的终态（状态看板拖拽到归档列时用，仅管理员） */
+const ARCHIVED_STATUS_KINDS = Object.freeze([STATUS_KIND.DONE, STATUS_KIND.CANCELLED, STATUS_KIND.MERGED]);
 
 /** 「重新打开」弹窗里默认选中的目标状态 */
 const REOPEN_DEFAULT_STATUS = '4.开发中';
@@ -113,6 +117,7 @@ const REOPEN_DEFAULT_STATUS = '4.开发中';
 const ARCHIVED_LOG = Object.freeze({
   REOPEN_FIELD: '重新打开',
   SAVE_REASON: '管理员修改已归档需求（D24）',
+  STATUS_REASON: '管理员在看板拖动调整已归档需求状态',
   REOPEN_REASON: '管理员重新打开已归档需求（D24、R30）'
 });
 

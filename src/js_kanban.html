@@ -80,6 +80,8 @@
       const empty = !list.length;
       const color = OB.ui.STATUS_COLORS[col.kind] || OB.ui.STATUS_COLORS[OB.ui.STATUS_KIND.UNKNOWN];
       const column = el('div', 'kcol' + (empty ? ' is-empty' : ''));
+      column.dataset.label = col.text;
+      column.dataset.kind = col.kind;
       applyStatusColor_(column, color, empty);
       const head = append(el('h3'), [el('span', '', col.text), el('span', 'n', String(list.length))]);
       head.style.borderBottomColor = color;
@@ -119,6 +121,8 @@
     column.style.setProperty('--col-bg', hexToRgba_(color, empty ? 0.14 : 0.055));
     column.style.setProperty('--col-border', hexToRgba_(color, empty ? 0.4 : 0.28));
     column.style.setProperty('--col-soft', hexToRgba_(color, 0.1));
+    // 拖拽悬停到目标列时的加强底色（空列更深，整条竖栏都有明显反馈）
+    column.style.setProperty('--col-active', hexToRgba_(color, empty ? 0.24 : 0.12));
   }
 
   /**
@@ -139,21 +143,149 @@
   /** 状态看板的拖动实例，每次重画前销毁，避免重复绑定 */
   const KANBAN_SORTABLES = [];
 
+  /** 当前拖动状态：是否有卡片在拖、这张卡片是否允许落列（原生 dragover 用，避免空列目标高亮滞后） */
+  const KANBAN_DRAG = { active: false, allowed: false };
+
+  /** 卡片拖过某一列时，按实际指针所在列刷新目标高亮（Sortable 的 onMove 在空列上不会每次更新） */
+  function onZoneDragOver(evt) {
+    if (!KANBAN_DRAG.active || !KANBAN_DRAG.allowed) {
+      return;
+    }
+    setDropTarget_(evt.currentTarget);
+  }
+
   /**
    * 让一列可以接收和拖出卡片（技术组和管理员）。放到另一列 = 改状态；已归档的和没有编号的不能拖。
    * @param {HTMLElement} zone 列的卡片容器
    * @return {void}
    */
   function enableDrag(zone) {
+    zone.addEventListener('dragover', onZoneDragOver);
     KANBAN_SORTABLES.push(Sortable.create(zone, {
       group: 'kanban', sort: false, animation: 120, ghostClass: 'drag-ghost',
       filter: '.empty', draggable: '.kcard',
+      onStart: function (evt) { onCardDragStart(evt); },
       onMove: function (evt) {
         const item = OB.itemsById[evt.dragged.dataset.id];
-        return !!item && !item.closed && !!item.number;
+        const allowed = canDragItem_(item);
+        KANBAN_DRAG.allowed = allowed;
+        if (allowed) {
+          setDropTarget_(evt.to);
+        } else {
+          clearDropTarget_();
+        }
+        return allowed;
       },
-      onEnd: function (evt) { onCardDropped(evt); }
+      onEnd: function (evt) {
+        clearDragState_(evt.item);
+        onCardDropped(evt);
+      }
     }));
+  }
+
+  /** 哪些卡片能开始拖：技术组/管理员可拖未归档卡片；已归档卡片只有管理员可拖（1–5 重新打开，6–8 改归档状态） */
+  function canDragItem_(item) {
+    if (!item || !item.number) {
+      return false;
+    }
+    if (!item.closed) {
+      return true;
+    }
+    return can(WR.ACTIONS.EDIT_ARCHIVED) && can(WR.ACTIONS.REOPEN_ARCHIVED);
+  }
+
+  /**
+   * 拖动开始：源列淡化，给不能拖的卡片（没有编号 / 非管理员拖已归档）明确提示，不再静默失败。
+   * @param {Object} evt Sortable 事件
+   * @return {void}
+   */
+  function onCardDragStart(evt) {
+    const item = OB.itemsById[evt.item.dataset.id];
+    KANBAN_DRAG.active = true;
+    KANBAN_DRAG.allowed = canDragItem_(item);
+    document.body.classList.add('is-card-dragging');
+    const source = evt.from && evt.from.closest ? evt.from.closest('.kcol') : null;
+    if (source) {
+      source.classList.add('is-drag-source');
+    }
+    if (!item || !item.number) {
+      showToast(WT.DRAG_NO_NUMBER, true);
+    } else if (item.closed && !KANBAN_DRAG.allowed) {
+      document.body.classList.add('is-drag-blocked');
+      showToast(WT.DRAG_ARCHIVED_FORBIDDEN, true);
+    }
+  }
+
+  /**
+   * 高亮当前拖到的目标列：整列按状态色加深底色 + 外圈强调，空列竖条显示「松手」，
+   * 有卡片的列在卡片区顶部显示「松手改为 X」，拖到源列本身时不提示。
+   * @param {HTMLElement} list 目标列的卡片容器
+   * @return {void}
+   */
+  function setDropTarget_(list) {
+    const column = list && list.closest ? list.closest('.kcol') : null;
+    const target = column && !column.classList.contains('is-drag-source') ? column : null;
+    Array.from(document.querySelectorAll('#kanban .kcol')).forEach(function (col) {
+      if (col !== target) {
+        resetDropTarget_(col);
+      }
+    });
+    if (!target || target.classList.contains('is-drop-target')) {
+      return;
+    }
+    resetDropTarget_(target);
+    target.classList.add('is-drop-target');
+    const zone = target.querySelector('.klist');
+    if (!zone) {
+      return;
+    }
+    if (target.classList.contains('is-empty')) {
+      const hint = zone.querySelector('.empty');
+      if (hint) {
+        hint.textContent = OB.T.KANBAN_DROP_RELEASE;
+      }
+    } else if (target.dataset.label) {
+      zone.dataset.dropLabel = OB.T.KANBAN_DROP_TARGET_PREFIX + target.dataset.label;
+    }
+  }
+
+  /** 清掉一列的目标高亮和提示文字，恢复空列默认的「拖入改状态」 */
+  function resetDropTarget_(column) {
+    column.classList.remove('is-drop-target');
+    const zone = column.querySelector('.klist');
+    if (!zone) {
+      return;
+    }
+    delete zone.dataset.dropLabel;
+    const hint = zone.querySelector('.empty');
+    if (hint && hint.textContent !== OB.T.KANBAN_DROP_HINT) {
+      hint.textContent = OB.T.KANBAN_DROP_HINT;
+    }
+  }
+
+  /** 清空所有拖拽中的高亮和状态类（拖拽结束或取消时调用） */
+  function clearDropTarget_() {
+    Array.from(document.querySelectorAll('#kanban .kcol')).forEach(function (column) {
+      resetDropTarget_(column);
+    });
+  }
+
+  /**
+   * 拖动结束先清掉高亮、源列淡化和提示；如果卡片被留在别的列，onCardDropped 会接着处理保存或退回。
+   * @param {HTMLElement} item 被拖的卡片
+   * @return {void}
+   */
+  function clearDragState_(item) {
+    KANBAN_DRAG.active = false;
+    KANBAN_DRAG.allowed = false;
+    document.body.classList.remove('is-card-dragging', 'is-drag-blocked');
+    if (item) {
+      item.classList.remove('drag-blocked');
+    }
+    Array.from(document.querySelectorAll('#kanban .kcol')).forEach(function (column) {
+      column.classList.remove('is-drag-source');
+      resetDropTarget_(column);
+    });
   }
 
   /**
@@ -171,9 +303,13 @@
     const target = OB.ui.STATUS_COLUMNS.find(function (col) { return col.kind === toKind; });
     // 不保存或保存失败时，用手上的数据立即重画，卡片马上回到原来的列，不用等后台重读（U6）
     const putBack = function () { renderActiveView(); };
-    if (item.closed || !item.number || !target) {
+    if (!item.number || !target) {
       showToast(WT.DRAG_NO_NUMBER, true);
       putBack();
+      return;
+    }
+    if (item.closed) {
+      onArchivedCardDropped_(item, target, evt, putBack);
       return;
     }
     const proceed = statusArchives(target.text) ?
@@ -208,6 +344,95 @@
     }).catch(function (err) {
       // saveField 已提示失败原因，这里只记录，卡片已放回
       console.warn('状态看板保存失败', err);
+    });
+  }
+
+  /**
+   * 已归档卡片放下（仅管理员）：拖到 1–5 走「重新打开」移回 OP List；拖到 6/7/8 改 Closed OP 里的状态；
+   * 拖到 9.Hold 不支持，给出明确提示并放回原位。
+   * @param {Object} item 已归档条目
+   * @param {{kind: string, text: string}} target 目标状态列
+   * @param {Object} evt Sortable 事件
+   * @param {Function} putBack 退回原列并重画
+   * @return {void}
+   */
+  function onArchivedCardDropped_(item, target, evt, putBack) {
+    if (!canDragItem_(item)) {
+      showToast(WT.DRAG_ARCHIVED_FORBIDDEN, true);
+      putBack();
+      return;
+    }
+    if (target.kind === OB.ui.STATUS_KIND.HOLD) {
+      showToast(WT.DRAG_ARCHIVED_HOLD, true);
+      putBack();
+      return;
+    }
+    if (WR.NEW_ITEM_STATUS_OPTIONS.indexOf(target.text) >= 0) {
+      reopenArchivedCard_(item, target, evt, putBack);
+      return;
+    }
+    saveArchivedStatusCard_(item, target, putBack);
+  }
+
+  /**
+   * 已归档卡片拖到 1–5：确认后调用 apiReopenArchived 把需求移回 OP List 并写成目标状态。
+   * @param {Object} item 已归档条目
+   * @param {{kind: string, text: string}} target 目标状态列
+   * @param {Object} evt Sortable 事件
+   * @param {Function} putBack 取消或失败时放回原列
+   * @return {void}
+   */
+  function reopenArchivedCard_(item, target, evt, putBack) {
+    confirmModal(WT.REOPEN_CARD_CONFIRM_PREFIX + target.text + WT.REOPEN_CARD_CONFIRM_SUFFIX).then(function (ok) {
+      if (!ok) {
+        putBack();
+        return null;
+      }
+      evt.item.classList.add('is-saving');
+      beginQuietSave();
+      return callServer('apiReopenArchived', item.number, target.text,
+        { status: item.status, doneDate: item.doneDate }).then(function () {
+        endQuietSave();
+        showToast(UXT.REOPEN_DONE);
+        reloadBoard(true);
+      }).catch(function (err) {
+        endQuietSave();
+        putBack();
+        writeFailed(err);
+        flushPendingData();
+      });
+    });
+  }
+
+  /**
+   * 已归档卡片在 6/7/8 之间拖动：先在本地移列并标「保存中」，调用 apiUpdateArchivedStatus 改 Closed OP 的 Status，
+   * 失败退回原列并提示；成功后后台重读刷新。
+   * @param {Object} item 已归档条目
+   * @param {{kind: string, text: string}} target 目标状态列
+   * @param {Function} putBack 失败时放回原列
+   * @return {void}
+   */
+  function saveArchivedStatusCard_(item, target, putBack) {
+    const before = { status: item.status, statusKind: item.statusKind };
+    item.status = target.text;
+    item.statusKind = target.kind;
+    LOCAL_SAVING[item.id] = true;
+    renderKanban();
+    beginQuietSave();
+    callServer('apiUpdateArchivedStatus', item.number, target.text, { status: before.status }).then(function () {
+      delete LOCAL_SAVING[item.id];
+      endQuietSave();
+      showToast(WT.SAVED);
+      renderKanban();
+      reloadBoard(true);
+    }).catch(function (err) {
+      item.status = before.status;
+      item.statusKind = before.statusKind;
+      delete LOCAL_SAVING[item.id];
+      endQuietSave();
+      putBack();
+      writeFailed(err);
+      flushPendingData();
     });
   }
 </script>

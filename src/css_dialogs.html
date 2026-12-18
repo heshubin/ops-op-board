@@ -94,7 +94,8 @@
   .klist { min-height: 56px; }
   .kcard { cursor: pointer; }
   .kcard.draggable { cursor: grab; }
-  .kcard.drag-ghost { opacity: .45; background: #eaf1ff; }
+  .kcard.drag-ghost { opacity: .55; background: var(--blue-soft); border-color: var(--blue-border);
+    box-shadow: var(--shadow-md); transform: rotate(1deg); }
   .kcard.is-saving { opacity: .72; outline: 2px dashed var(--blue); outline-offset: 1px; }
   .kcard .saving-tag { display: none; }
   .kcard.is-saving .saving-tag { display: inline-block; }
