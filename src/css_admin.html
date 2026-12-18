@@ -25,14 +25,14 @@
     font-weight: 800; font-size: 11px; line-height: 14px; margin-left: 2px; }
 
   /* ===== 泳道头的负载：老版紧凑风格 + 统一固定块宽（预留 3 位数百分比），始终直接显示「周日期 + 百分比」 ===== */
-  .grp .lane-load { display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 4px; justify-content: start;
-    margin-top: 6px; width: 100%; }
+  .grp .lane-load { display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 3px; justify-content: start;
+    margin-top: 4px; width: 100%; }
   .ld { box-sizing: border-box; width: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 3px 2px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text-3);
-    cursor: pointer; line-height: 1.15; text-align: center; position: relative; }
-  .ld small { font-size: 9.5px; font-weight: 400; line-height: 1.15; color: var(--text-3); opacity: .78; white-space: nowrap;
+    padding: 1.5px 2px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text-3);
+    cursor: pointer; line-height: 1.08; text-align: center; position: relative; }
+  .ld small { font-size: 9.5px; font-weight: 400; line-height: 1.08; color: var(--text-3); opacity: .78; white-space: nowrap;
     font-variant-numeric: tabular-nums; }
-  .ld b { font-size: 11px; font-weight: 600; line-height: 1.2; margin-top: 1px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ld b { font-size: 11px; font-weight: 600; line-height: 1.08; margin-top: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ld.ld-normal { background: var(--success-bg); border-color: var(--success-border); }
   .ld.ld-normal b { color: var(--success-text); }
   .ld.ld-warn { background: var(--warning-bg); border-color: var(--warning-border); }

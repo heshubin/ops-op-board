@@ -420,3 +420,12 @@
 | Gemini 网页版分析 | 同会话 `f4c7b285f8b8cf1e` 上传老版紧凑块与 v74 过宽 Grid 两张截图，建议固定 48px + `repeat(auto-fill, 48px)` + justify start，gap 4px、padding 3px 2px、圆角 6px、日期 9.5px、百分比 11px，无需季度紧凑态；回答存 `C:\Users\Willi\rounds\round-17\gemini-load-answer2.txt` | `rounds/round-19/plan.md`、`impl-log.md` |
 | 实现 | `css_admin` `.lane-load` 改 `repeat(auto-fill, 48px)`，`.ld` 固定宽 48px、padding 3px 2px、radius 6px，日期 9.5 / 百分比 11px；`js_admin_load` 去掉按周数列数与 `is-compact` 分支 | `rounds/round-19/impl-log.md` |
 | 验证与发布 | 浏览器实测：4 周 1 行、8 周 2 行、季度 12 周 2 行，均 48×33、容器 330、每行 6 列、0 溢出 / 0 error；截图 `timeline-load-v75.png` 已查看；未推正式仍 v7 @7 | `rounds/round-19/test-report.md` |
+
+## 30. Round 20 泳道负载块再收紧内间距/行距（测试 @76，正式未推）
+
+主人反馈 v75 仍偏高，要求更紧凑矮一些、保持等宽不错位。详见 `rounds/round-20/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 实现 | 只改 `css_admin.html`：`.lane-load` gap 4→3px、margin-top 6→4px；`.ld` padding 3px 2px→1.5px 2px、line-height 1.15→1.08；`.ld small` 1.08；`.ld b` 1.08、margin-top 0；列宽仍 `repeat(auto-fill, 48px)` 固定 48px | `rounds/round-20/impl-log.md` |
+| 验证与发布 | 浏览器实测 4 周 / 8 周 / 季度均 48×27.1（原 33）、每行 6 个、`badW=0`、`overflow=0`、0 error，同周纵向对齐；截图 `timeline-load-v76-quarter.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-20/test-report.md` |
