@@ -359,3 +359,13 @@
 | P2 时间轴 | 分段控件浅灰槽+白底蓝字选中；周卡片白底+本周 1.5px 蓝描边/蓝胶囊/4px 进度条/0 天弱化；泳道负载单行等宽（>5 周 8px 热力条）；固定列 `--surface-2`+`--shadow-sticky`；本周粉红底移除、仅当天红圆点白字；今天线 0.55；条块不透明实色浅底（实线 16%/虚线 8%）+1px 同色描边+左 3px 状态条+圆角+`--z-bar`；`‹/›` 柔和截断角标；归档完成点 24px 胶囊 max 360 省略；待排期紧凑 | `rounds/round-13/impl-log.md` §2、`test-report.md` §2 |
 | P2 状态看板 | hint 紧凑；`--surface-2` 槽底列+3px 状态顶条；空列 54px 浅底虚线 Rail、`text-orientation:mixed`、点击列头手动展开/收起且不随 Hover 拉宽；卡片去左侧状态粗边、顶行左右分组、标题 2 行截断、空日期不渲染、人天右下浅灰胶囊、Adhoc 柔和浅红胶囊 | `rounds/round-13/impl-log.md` §3、`test-report.md` §2 |
 | 验证与发布 | 静态 `checked 70 bad 0`、`include_` 32、CSS 标签/花括号通过；测试 v61–v65，回读 77 个文件 SHA256 changed 0；未改后端/写回/权限/拖拽；正式未推仍 v7 / @7；本轮 Playwright MCP 不可用、browser_use 被 Google 登录拦截，**真实浏览器走查未完成**，待主人核对 @65 | `rounds/round-13/test-report.md` §1–§3 |
+
+## 24. Round 14 状态看板拖动反馈修复（测试 @66，正式未推）
+
+主人反馈「P2 改动后状态看板拖动时的动态反馈不如上一版」。详见 `rounds/round-14/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 目标列高亮发灰/闪烁 | P2 把 `.kcol` 底改为 `--surface-2` 实色，但 `--col-active` 仍为半透明 `rgba`；改为 `hexTint_` 不透明混白浅色（非空 14%、空列 22%） | `rounds/round-14/impl-log.md`、`test-report.md` |
+| 拖动卡片微倾角与状态色 | 新增高优先级 `.kcol .kcard.drag-ghost` 与 `:hover`：`opacity .62`、蓝浅底、`transform: rotate(1.2deg) translateY(-1px)`、`transition:none`、`--shadow-md` + `inset 3px 0 0 var(--col-color)` 状态色左边条 | 同上 |
+| 验证与发布 | 静态 `checked 70 bad 0`；测试 v66 回读 77 文件哈希 0 diff；拖拽/保存/权限未改；未推正式（仍 v7 / @7）；浏览器工具本轮不可用，待主人拖动实测 @66 | `rounds/round-14/test-report.md` |

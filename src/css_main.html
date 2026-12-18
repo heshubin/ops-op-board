@@ -252,6 +252,13 @@
   .kcol .kcard { margin-bottom: 8px; cursor: pointer; transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
   .kcol .kcard:last-child { margin-bottom: 0; }
   .kcol .kcard:hover { box-shadow: var(--shadow-sm); transform: translateY(-1px); border-color: var(--border-strong); }
+  /* 拖动时的浮起微倾角反馈：用更高优先级保证 hover 样式不会盖掉倾斜，保留状态色左侧细条与浮起阴影（恢复上一版观感） */
+  .kcol .kcard.drag-ghost { opacity: .62; background: var(--blue-soft); border-color: var(--blue-border);
+    box-shadow: var(--shadow-md), inset 3px 0 0 var(--col-color, var(--blue));
+    transform: rotate(1.2deg) translateY(-1px); transition: none; }
+  .kcol .kcard.drag-ghost:hover { background: var(--blue-soft); border-color: var(--blue-border);
+    box-shadow: var(--shadow-md), inset 3px 0 0 var(--col-color, var(--blue));
+    transform: rotate(1.2deg) translateY(-1px); }
   .kcol .empty { color: var(--sub); font-size: 12px; text-align: center; padding: 18px 0; }
   .kcol.is-empty { padding: 8px 4px 6px; background: var(--surface-2); border: 1px dashed var(--border-strong);
     border-top: 3px solid var(--col-color, var(--border-strong)); }

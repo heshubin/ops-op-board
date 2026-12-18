@@ -141,8 +141,25 @@
     column.style.setProperty('--col-bg', hexToRgba_(color, empty ? 0.14 : 0.055));
     column.style.setProperty('--col-border', hexToRgba_(color, empty ? 0.4 : 0.28));
     column.style.setProperty('--col-soft', hexToRgba_(color, 0.1));
-    // 拖拽悬停到目标列时的加强底色（空列更深，整条竖栏都有明显反馈）
-    column.style.setProperty('--col-active', hexToRgba_(color, empty ? 0.24 : 0.12));
+    // 拖拽悬停到目标列时的加强底色：用不透明浅色混白（P2 列底已改成 surface-2，半透明 rgba 会发灰闪烁）
+    column.style.setProperty('--col-active', hexTint_(color, empty ? 0.22 : 0.14));
+  }
+
+  /**
+   * #rrggbb 按比例混白，得到不透明浅色；颜色缺失时退回浅灰。
+   * @param {string} hex 颜色
+   * @param {number} ratio 状态色占比 0–1
+   * @return {string} #rrggbb
+   */
+  function hexTint_(hex, ratio) {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) {
+      return '#f1f5f9';
+    }
+    const value = parseInt(match[1], 16);
+    const mix = function (c) { return Math.round(255 - (255 - c) * ratio); };
+    return '#' + [mix((value >> 16) & 255), mix((value >> 8) & 255), mix(value & 255)]
+      .map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
   }
 
   /**
