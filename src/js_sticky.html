@@ -1,0 +1,111 @@
+<!--
+  顶部三层吸顶的滚动状态和高度同步（Round 23）：
+  - 用 ResizeObserver 实测 topbar/tabs/filterbar 高度，写入 CSS 变量，兼容窄屏折行和最大化；
+  - 页面向下滚动超过阈值时给 body 挂 is-page-scrolled，阴影自然渐显；滚回顶部取消；
+  - 页面大幅滚动时收起脱离锚点的 fixed 帮助 / 日历弹层，窄屏 topbar 滚走后收起页头菜单和铃铛面板；
+  - 切换标签页时记住各自滚动位置（滚到底部看风险后切到时间轴不会掉进待排期）。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 触发吸顶阴影的滚动阈值（像素），回退阈值更小，避免在临界点抖动 */
+  const STICKY_SCROLL_ENTER_PX = 6;
+  const STICKY_SCROLL_EXIT_PX = 2;
+  /** 外层页面滚动超过这个距离时收起 fixed 的日历/帮助弹层（像素） */
+  const POPOVER_SCROLL_DISMISS_PX = 24;
+
+  let stickyScrollRaf = 0;
+  let stickyScrolled = false;
+  let popoverAnchorScrollY = 0;
+  /** 每个标签页上次离开时的页面滚动位置 */
+  const TAB_SCROLL_MEMORY = {};
+
+  /** 实测吸顶元素高度并同步到 CSS 变量；最大化下 topbar/tabs 隐藏，全部按 0 处理 */
+  function syncStickyMetrics() {
+    const root = document.documentElement;
+    const topbar = document.querySelector('.topbar');
+    const tabs = document.querySelector('.tabs');
+    const filterbar = document.getElementById('filterbar');
+    const topbarSticky = topbar && window.getComputedStyle(topbar).position === 'sticky';
+    const topbarH = topbarSticky ? topbar.offsetHeight : 0;
+    const tabsH = tabs && !tabs.hidden ? tabs.offsetHeight : 0;
+    const filterH = filterbar && !filterbar.hidden ? filterbar.offsetHeight : 0;
+    root.style.setProperty('--sticky-tabs-top', topbarH + 'px');
+    root.style.setProperty('--sticky-filter-top', (topbarH + tabsH) + 'px');
+    root.style.setProperty('--sticky-total-h', (topbarH + tabsH + filterH) + 'px');
+    root.style.scrollPaddingTop = document.body.classList.contains('tl-max') ? '0px' : '';
+  }
+
+  /** 帮固定定位的弹层记录打开时的滚动基准（js_help、js_header_mark 打开弹层时调用） */
+  function markPopoverOpenScroll() {
+    popoverAnchorScrollY = window.scrollY || window.pageYOffset || 0;
+  }
+
+  /** 按当前滚动位置更新吸顶阴影状态，并收起滚远的浮层/菜单 */
+  function updateStickyScrollState() {
+    const y = window.scrollY || window.pageYOffset || 0;
+    if (!stickyScrolled && y > STICKY_SCROLL_ENTER_PX) {
+      stickyScrolled = true;
+      document.body.classList.add('is-page-scrolled');
+    } else if (stickyScrolled && y <= STICKY_SCROLL_EXIT_PX) {
+      stickyScrolled = false;
+      document.body.classList.remove('is-page-scrolled');
+    }
+    const topbar = document.querySelector('.topbar');
+    if (topbar && topbar.getBoundingClientRect().bottom <= 0) {
+      if (typeof setHeaderMenuOpen_ === 'function') {
+        setHeaderMenuOpen_(false);
+      }
+      const panel = document.getElementById('bell-panel');
+      if (panel) {
+        panel.hidden = true;
+      }
+    }
+    const popOpen = document.getElementById('tl-help') || document.getElementById('cal-pop');
+    if (popOpen && Math.abs(y - popoverAnchorScrollY) > POPOVER_SCROLL_DISMISS_PX && typeof closeFloatingPops === 'function') {
+      closeFloatingPops();
+    }
+  }
+
+  /** 滚动时用 rAF 合并处理，避免频繁重排 */
+  function onStickyWindowScroll() {
+    if (stickyScrollRaf) {
+      return;
+    }
+    stickyScrollRaf = requestAnimationFrame(function () {
+      stickyScrollRaf = 0;
+      updateStickyScrollState();
+    });
+  }
+
+  /** 离开某个标签页前记下页面滚动位置 */
+  function rememberTabScroll(tab) {
+    if (tab) {
+      TAB_SCROLL_MEMORY[tab] = window.scrollY || window.pageYOffset || 0;
+    }
+  }
+
+  /** 切到某个标签页后恢复它上次的滚动位置（首次进入为 0）并同步吸顶状态 */
+  function restoreTabScroll(tab) {
+    window.scrollTo(0, TAB_SCROLL_MEMORY[tab] || 0);
+    syncStickyMetrics();
+    updateStickyScrollState();
+  }
+
+  /** 启动吸顶：同步高度、初始状态，监听滚动/缩放和元素高度变化 */
+  function initStickyHeader() {
+    syncStickyMetrics();
+    updateStickyScrollState();
+    window.addEventListener('scroll', onStickyWindowScroll, { passive: true });
+    window.addEventListener('resize', syncStickyMetrics, { passive: true });
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(syncStickyMetrics);
+      ['.topbar', '.tabs', '#filterbar'].forEach(function (selector) {
+        const node = document.querySelector(selector);
+        if (node) {
+          ro.observe(node);
+        }
+      });
+    }
+  }
+</script>

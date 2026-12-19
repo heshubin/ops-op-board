@@ -68,6 +68,11 @@
 
   /** 进出最大化后：重画工具栏和周卡片，等布局稳定后校正时间轴宽高 */
   function afterMaximizeChanged() {
+    // 最大化隐藏页头、把筛选条移到时间轴内，重新同步吸顶变量（退出后恢复）
+    if (typeof syncStickyMetrics === 'function') {
+      syncStickyMetrics();
+      updateStickyScrollState();
+    }
     if (!OB.data || !TL.timeline) {
       return;
     }

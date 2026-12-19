@@ -79,8 +79,10 @@
     entries.forEach(function (entry) {
       byType[entry.type] = (byType[entry.type] || []).concat(fmtMd(entry.date) + (entry.person ? ' ' + entry.person : ''));
     });
+    // 追加到图例第 4 组的日历例外槽位，保留分组结构
+    const target = document.getElementById('tl-legend-cal-slot') || box;
     AD.CALENDAR_TYPE_LIST.filter(function (type) { return byType[type]; }).forEach(function (type) {
-      box.appendChild(append(el('span', 'cal-legend'), [el('span', 'tag ' + CAL_TAG_CLASS[type], type),
+      target.appendChild(append(el('span', 'cal-legend'), [el('span', 'tag ' + CAL_TAG_CLASS[type], type),
         ' ' + byType[type].join(OB.T.LIST_JOINER)]));
     });
   };

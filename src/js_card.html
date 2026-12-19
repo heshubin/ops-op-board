@@ -32,6 +32,7 @@
     document.body.classList.add('card-open');
     placeItemCard(card, x, y);
     focusPanel(card);
+    scheduleUpdateEdges();
   }
 
   /**
@@ -64,6 +65,7 @@
     CARD.node = null;
     CARD.itemId = '';
     document.body.classList.remove('card-open');
+    scheduleUpdateEdges();
   }
 
   /**

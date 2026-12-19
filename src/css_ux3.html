@@ -32,8 +32,12 @@
   .cal-pop .pop-list { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
   .cal-pop select, .cal-pop input { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff; }
   .cal-pop input { width: 100%; box-sizing: border-box; margin: 4px 0; }
-  .tl-help { width: 420px; }
-  .tl-help ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+  /* 使用说明（Round 23）：分组、最大高度内部滚动，标题栏与关闭按钮同图例 */
+  .tl-help { width: 440px; padding: 0; max-height: min(460px, calc(100vh - 96px)); overflow-y: auto; }
+  .help-body { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 12px; }
+  .help-group-title { margin: 0 0 3px; font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: .02em; }
+  .help-body ul { margin: 0; padding-left: 16px; line-height: 1.55; }
+  .help-body li { margin: 2px 0; font-size: 12px; color: var(--text-2); }
   .toolbar .info-icon.is-link { cursor: pointer; color: var(--blue); }
 
   /* ===== 设置弹窗（U8）：页签、状态行、人员表 ===== */

@@ -448,3 +448,15 @@
 | 样式 | `css_main.html` `.bar-out` 去掉白底/边框/阴影/padding，改透明文字直接写在条块上（`left:0; color:inherit`），`.out-left` 改 `right:0` 向左溢出 | `rounds/round-22/impl-log.md` |
 | 定位 | `js_timeline.html` `placeOutLabels_` 去掉邻近条块避让，按可视面板左右剩余空间选方向，`maxWidth = min(剩余, OUT_LABEL_MAX_PX=170px)`；删除 `OUT_LABEL_GAP_PX`；`js_timeline_items.html` 更新注释 | 同上 |
 | 验证与发布 | 浏览器实测 8 周视图 3 处窄条块直接显示文字、`background: transparent`、`border: 0`、`white=0`、越界 0、0 error；移到右边缘后 5 处自动 `out-left` 且仍在面板内；截图 `timeline-inline-label-v78.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-22/test-report.md` |
+
+## 33. Round 23 四项交互优化（测试 @82，正式未推）
+
+主人提出 4 项交互优化，要求先分析代码再交 Gemini（选最适合模型 + 思考等级最高）分析完善。使用 Gemini 网页版 `f4c7b285f8b8cf1e`，模式 Carbon（代码和复杂工作）+ 思考等级 高（超级详尽），答复存 `rounds/round-23/gemini-answer.txt`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 1 短条块点击后文字 | 根因：vis 选中替换 `.it` 节点且不触发 changed，`.bar-out` 类丢失。新增 MutationObserver（`js_item_refresh.html` 仅监听 `.vis-item` 内 childList）→ `scheduleUpdateEdges()`（rAF 合并 `pinPointLabels + updateEdges`），并在 `openItemCard/closeItemCard/showDrawerFor/closeDrawer`、拖动 `callback(null)`、hover 选中处补触发。v82 实测卡片开着/关闭后 `.it` 保留 `text-off out-right show-out`、`.bar-out` visible 170px | `rounds/round-23/impl-log.md`、`test-report.md` |
+| 2 铃铛角标 | `css_admin.html` flex 居中 + 16px 正圆 + 外扩 2px 白环；`ConstantsUiAdmin` 加阈值常量；`formatBellBadge()`：1–9 `is-single`、10–99 `is-double`、≥100 `99+` `is-overflow`；title/aria 写真实数量。实测 1/9=16×16、10/99=21×16、100/999=26×16，文字中心偏差 ≤0.25px；0 不显示 | `rounds/round-23/test-report.md` |
+| 3 顶部吸顶 | `css_main.html` topbar/tabs/filterbar 桌面 sticky（0/52/96），滚动阈值挂 `is-page-scrolled` 渐显阴影；≤1180px/≤680px topbar 退回 relative；`body.tl-max` 强制 filterbar static 且 scroll-padding 0；新增 `js_sticky.html`（高度同步 ResizeObserver、滚动 rAF、页签滚动记忆、弹层收起、铃铛面板）；`switchTab`、`afterMaximizeChanged`、帮助/日历弹层接入。实测滚动 320 三层停 0/52/96，最大化无空白吸顶条、退出恢复 135，切页签恢复 320，风险页同样吸顶 | `rounds/round-23/impl-log.md`、`test-report.md` |
+| 4 图例 / 使用说明 | 新增 `js_legend.html`：图例 4 组（排期条状态/风险与节点/产能与负载/周期与日历）、真实 `--st-1..6` 微缩条块、逾期框/缓冲/负载四色/泳道底色/⚠、标题栏+关闭、`#tl-legend-cal-slot` 追加日历例外；修正终态文案（去掉不上看板的 9 Hold，Closed OP 保留）；使用说明改 4 组（Browse/条块/负载/日历），补季度、最大化、周卡片按钮、负载下钻、修正 Ctrl+滚轮（删不支持的 ⌘）；两弹层统一标题栏/关闭/Esc/互斥/视口夹取，帮助/日历打开后页面滚动超 24px 自动收起。实测图例 680×366、帮助 440×447 均在视口内；Esc 在最大化下先关图例再退出最大化；模拟日历例外 `放假 12/25` 渲染正常；console 0 error | `rounds/round-23/test-report.md` |
+| 发布 | `clasp push -f` Pushed 80 files → `clasp version v79/v80/v81/v82` → `clasp deploy -i <测试部署> -V 82`；静态检查 `checked 73 bad 0`；未写表格；未推正式仍 v7 @7 | `rounds/round-23/impl-log.md` |

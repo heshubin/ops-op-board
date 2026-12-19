@@ -12,8 +12,9 @@
   /** 铃铛图标（静态 SVG，不含任何表格文字） */
   const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>';
 
-  /** 铃铛面板外面点一下就收起，只绑一次 */
+  /** 铃铛面板外面点一下就收起，只绑一次；面板与铃铛下沿的间距（像素） */
   let bellOutsideBound = false;
+  const BELL_PANEL_GAP_PX = 6;
 
   /**
    * 页头按钮（P1）：原来的新增 / 排序 / 批量来自 js_write；管理员再加「日历」次级按钮（插在「管理 ▾」前），
@@ -35,6 +36,22 @@
     renderBell();
   };
 
+  /**
+   * 铃铛角标的展示信息（纯展示格式，不改计数）：1–9 正圆、10–99 胶囊、>=100 显示 99+。
+   * @param {?number} rawCount 未处理提醒数
+   * @return {{visible: boolean, text: string, variantClass: string, exactCount: number}} 展示信息
+   */
+  function formatBellBadge(rawCount) {
+    const count = Number(rawCount) || 0;
+    if (count <= 0) {
+      return { visible: false, text: '', variantClass: '', exactCount: 0 };
+    }
+    const variantClass = count <= ADT.BELL_BADGE_SINGLE_MAX ? 'is-single' :
+      (count <= ADT.BELL_BADGE_MAX ? 'is-double' : 'is-overflow');
+    const text = count <= ADT.BELL_BADGE_MAX ? String(count) : ADT.BELL_BADGE_OVERFLOW_TEXT;
+    return { visible: true, text: text, variantClass: variantClass, exactCount: count };
+  }
+
   /** 铃铛和未处理数量。只有管理员有提醒数据，其他人整个隐藏 */
   function renderBell() {
     const bell = document.getElementById('hdr-bell');
@@ -47,14 +64,22 @@
     }
     bell.hidden = false;
     bell.innerHTML = BELL_SVG;
-    bell.title = ADT.BELL_TITLE;
-    if (reminders.open > 0) {
-      bell.appendChild(el('span', 'badge', String(reminders.open)));
+    const badgeInfo = formatBellBadge(reminders.open);
+    const a11yLabel = badgeInfo.visible ?
+      ADT.BELL_BADGE_ARIA_PREFIX + badgeInfo.exactCount + ADT.BELL_BADGE_ARIA_UNIT : ADT.BELL_BADGE_ARIA_NONE;
+    bell.title = a11yLabel;
+    bell.setAttribute('aria-label', a11yLabel);
+    if (badgeInfo.visible) {
+      const badgeEl = el('span', 'badge ' + badgeInfo.variantClass, badgeInfo.text);
+      badgeEl.setAttribute('aria-hidden', 'true');
+      bell.appendChild(badgeEl);
     }
     bell.onclick = function (event) {
       event.stopPropagation();
       panel.hidden = !panel.hidden;
       if (!panel.hidden) {
+        // 跟着铃铛实际位置走：吸顶、窄屏两行页头下都不会压住页头或悬空
+        panel.style.top = Math.round(bell.getBoundingClientRect().bottom + BELL_PANEL_GAP_PX) + CSS_PX;
         renderBellPanel();
       }
     };

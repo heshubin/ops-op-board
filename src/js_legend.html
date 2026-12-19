@@ -1,0 +1,178 @@
+<!--
+  时间轴图例（Round 23）：按「排期条状态 / 风险与节点 / 产能与负载 / 周期与日历」4 组展示，
+  样例色和真实条块、负载块同源（--st-1..6、逾期框、负载四色），带标题栏和关闭按钮，支持 Esc。
+  从 js_timeline.html 拆出，避免主文件超过 800 行；由 js_admin_viewfix.html 追加日历例外。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 图例里的固定文案（纯展示） */
+  const LEGEND_TEXT = {
+    TITLE: '图例说明',
+    STYLE_GROUP: '排期条状态',
+    RISK_GROUP: '风险与节点',
+    LOAD_GROUP: '产能与负载',
+    CAL_GROUP: '周期与日历',
+    UNCONFIRMED: '未确认（虚线）：1 需求中 · 2 待确认 · 未填状态',
+    CONFIRMED: '已确认（实线）：3 待开发 · 4 开发中 · 5 测试中',
+    TERMINAL: '终态 / 已归档：6 已完成 · 7 已取消 · 8 已合并 · Closed OP',
+    BUFFER: '缓冲期：不计入人员投入',
+    LATE_DEV: '开发逾期（已过有效 ETA）',
+    LATE_CONFIRM: '确认逾期（已过确认截止）',
+    PLAN_PREFIX: '统计窗口：',
+    CAL_TAGS: '表头标记：假 放假 · 班 调休 · 加 加班 · 请 请假 · ? 待定 · → 计入下周',
+    LOAD_EMPTY: '0% 空闲',
+    LOAD_NORMAL: '1–79% 正常',
+    LOAD_WARN: '80–100% 饱和',
+    LOAD_OVER: '>100% 超载',
+    LOAD_DAYS_NOTE: '按天统计的成员显示天数',
+    SQUEEZED: '当周有低优需求被挤后',
+    LANE_WARN: '该成员当周饱和',
+    LANE_OVER: '该成员当周超载'
+  };
+
+  /** 图例里一个分组：小标题 + 若干条目 */
+  function legendGroup(title, items) {
+    const body = el('div', 'lg-items');
+    items.forEach(function (item) { body.appendChild(item); });
+    return append(el('div', 'lg-group'), [el('div', 'lg-group-title', title), body]);
+  }
+
+  /** 图例条目：若干色块/图标 + 一段说明文字 */
+  function legendItem(swatches, text) {
+    const node = el('span', 'lg-item');
+    swatches.forEach(function (swatch) { node.appendChild(swatch); });
+    node.appendChild(document.createTextNode(text));
+    return node;
+  }
+
+  /** 图例微缩条块：只设状态色变量，实线/虚线/灰/缓冲由 CSS 决定 */
+  function legendBar(kind) {
+    return el('span', 'lg-bar ' + kind);
+  }
+
+  /** 图例微缩负载块：空/正常/饱和/超载 */
+  function legendLoad(kind) {
+    return el('span', 'lg-load is-' + kind);
+  }
+
+  /** 图例里的标记/负载共用的色块占位 */
+  function legendChip(cls, text) {
+    return el('span', cls, text || '');
+  }
+
+  /**
+   * 时间轴图例：4 组内容 + 标题栏 + 关闭按钮；日历例外由 js_admin_viewfix.html 追加到 #tl-legend-cal-slot。
+   * @return {void}
+   */
+  function renderLegend() {
+    const T = OB.T;
+    const box = document.getElementById('tl-legend');
+    box.innerHTML = '';
+    const close = el('button', 'pop-close', '×');
+    close.type = 'button';
+    close.title = UXT.CLOSE;
+    close.setAttribute('aria-label', UXT.CLOSE);
+    close.onclick = function (event) {
+      event.stopPropagation();
+      closeLegend();
+    };
+    const body = el('div', 'lg-body');
+    body.appendChild(legendGroup(LEGEND_TEXT.STYLE_GROUP, [
+      legendItem([legendBar('lg-s1 is-dashed'), legendBar('lg-s2 is-dashed'), legendBar('lg-s0 is-dashed')], LEGEND_TEXT.UNCONFIRMED),
+      legendItem([legendBar('lg-s3 is-solid'), legendBar('lg-s4 is-solid'), legendBar('lg-s5 is-solid')], LEGEND_TEXT.CONFIRMED),
+      legendItem([legendBar('is-grey')], LEGEND_TEXT.TERMINAL),
+      legendItem([legendBar('is-buffer')], LEGEND_TEXT.BUFFER)
+    ]));
+    const glyphDiamond = append(el('span', 'mk-confirm'), [el('span', 'glyph mk-glyph', T.DIAMOND)]);
+    const glyphFlag = append(el('span', 'mk-flag'), [el('span', 'glyph mk-glyph', T.FLAG)]);
+    body.appendChild(legendGroup(LEGEND_TEXT.RISK_GROUP, [
+      legendItem([legendBar('lg-s3 is-solid is-late-dev')], LEGEND_TEXT.LATE_DEV),
+      legendItem([legendBar('lg-s3 is-solid is-late-confirm')], LEGEND_TEXT.LATE_CONFIRM),
+      legendItem([glyphDiamond], T.LEGEND_DIAMOND),
+      legendItem([glyphFlag], T.LEGEND_FLAG),
+      legendItem([el('span', 'today-sw')], T.LEGEND_TODAY + ' ' + fmtMdw(OB.data.today)),
+      legendItem([el('span', 'pill adhoc', T.ADHOC)], T.LEGEND_ADHOC)
+    ]));
+    body.appendChild(legendGroup(LEGEND_TEXT.LOAD_GROUP, [
+      legendItem([legendLoad('empty'), legendLoad('normal'), legendLoad('warn'), legendLoad('over')],
+        LEGEND_TEXT.LOAD_EMPTY + ' · ' + LEGEND_TEXT.LOAD_NORMAL + ' · ' + LEGEND_TEXT.LOAD_WARN + ' · ' + LEGEND_TEXT.LOAD_OVER),
+      legendItem([legendChip('lg-warn-mark', '⚠')], LEGEND_TEXT.SQUEEZED),
+      legendItem([legendChip('lg-lane-warn'), legendChip('lg-lane-over')],
+        LEGEND_TEXT.LANE_WARN + ' / ' + LEGEND_TEXT.LANE_OVER),
+      legendItem([], LEGEND_TEXT.LOAD_DAYS_NOTE)
+    ]));
+    const calSlot = el('div', 'lg-cal-slot');
+    calSlot.id = 'tl-legend-cal-slot';
+    const calGroup = append(el('div', 'lg-group'), [
+      el('div', 'lg-group-title', LEGEND_TEXT.CAL_GROUP),
+      append(el('div', 'lg-note'), [T.PLAN_WINDOW + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end)]),
+      append(el('div', 'lg-note'), [LEGEND_TEXT.CAL_TAGS]),
+      calSlot
+    ]);
+    body.appendChild(calGroup);
+    append(box, [append(el('div', 'pop-head'), [el('span', 'pop-title', LEGEND_TEXT.TITLE), close]), body]);
+  }
+
+  /** 关闭图例并同步「图例」按钮的展开状态；返回是否真的关掉了 */
+  function closeLegend() {
+    const pop = document.getElementById('tl-legend');
+    const btn = document.querySelector('#tl-toolbar .legend-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    if (!pop || pop.hidden) {
+      return false;
+    }
+    pop.hidden = true;
+    return true;
+  }
+
+  /** 图例弹出层贴在「图例」按钮下方（最大化时筛选条移到了工具栏上面，不能用固定位置） */
+  function positionLegendPopup(button) {
+    const pop = document.getElementById('tl-legend');
+    const viewTop = document.getElementById('view-timeline').getBoundingClientRect().top;
+    pop.style.top = (button.getBoundingClientRect().bottom - viewTop + LEGEND_POP_GAP_PX) + CSS_PX;
+  }
+
+  /**
+   * 工具栏「图例」按钮：点一下弹出图例，再点、点外面或按 Esc 收起；打开时收起其它浮层。
+   * @return {HTMLElement} 按钮
+   */
+  function legendButton() {
+    const button = el('button', 'btn btn-small legend-btn', OB.T.LEGEND);
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    button.onclick = function (event) {
+      event.stopPropagation();
+      const pop = document.getElementById('tl-legend');
+      if (!pop.hidden) {
+        closeLegend();
+        return;
+      }
+      closeFloatingPops();
+      if (typeof setHeaderMenuOpen_ === 'function') {
+        setHeaderMenuOpen_(false);
+      }
+      const panel = document.getElementById('bell-panel');
+      if (panel) {
+        panel.hidden = true;
+      }
+      pop.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      positionLegendPopup(button);
+      markPopoverOpenScroll();
+    };
+    if (!TL.legendOutsideBound) {
+      TL.legendOutsideBound = true;
+      document.addEventListener('click', function (event) {
+        const pop = document.getElementById('tl-legend');
+        if (pop && !pop.hidden && !pop.contains(event.target)) {
+          closeLegend();
+        }
+      });
+    }
+    return button;
+  }
+</script>

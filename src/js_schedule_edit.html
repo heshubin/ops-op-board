@@ -344,6 +344,7 @@
     const row = rows.find(function (r) { return r.segId === vis.seg.id; });
     if (!row || !original) {
       callback(null);
+      scheduleUpdateEdges();
       return;
     }
     let start = vis.start;
@@ -358,6 +359,7 @@
     if (moved.start === row.start && moved.end === row.end && moved.person === row.person) {
       // 落点吸附回原位：不发请求，但要告诉主人「位置没有变化」，否则分不清拖动失败和没位移（R1-2）
       callback(null);
+      scheduleUpdateEdges();
       showToast(WT.DRAG_UNCHANGED);
       return;
     }
@@ -392,17 +394,20 @@
     const original = TL.itemSet.get(vis.id);
     if (!item || !original || !item.buffer || !item.number || !item.details || !item.details.length) {
       callback(null);
+      scheduleUpdateEdges();
       return;
     }
     const lastEnd = item.details.reduce(function (max, row) { return row.end > max ? row.end : max; }, '');
     const newEta = dateToIso(addDays(vis.end, -1));
     if (!newEta || newEta < lastEnd) {
       callback(null);
+      scheduleUpdateEdges();
       showToast(WT.ETA_DRAG_BEFORE_END, true);
       return;
     }
     if (newEta === item.effectiveEta) {
       callback(null);
+      scheduleUpdateEdges();
       showToast(WT.DRAG_UNCHANGED);
       return;
     }

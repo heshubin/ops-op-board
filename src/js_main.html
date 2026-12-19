@@ -76,6 +76,8 @@
 
   /** @param {string} tab 切换标签页并记住 */
   function switchTab(tab) {
+    // 先记下离开的标签页滚到哪，切过去后恢复目标页自己的位置（避免滚到底部切到时间轴直接掉进待排期）
+    rememberTabScroll(VS.tab);
     // 最大化只用于时间轴：切到其他标签页时先退出
     if (tab !== TAB.TIMELINE && typeof exitMaximize === 'function') {
       exitMaximize();
@@ -84,6 +86,7 @@
     saveViewState();
     renderTabs();
     renderActiveView();
+    restoreTabScroll(tab);
   }
 
   /** 只显示当前标签页；例会视图不用筛选条 */
@@ -131,6 +134,7 @@
       showSkeleton(true);
       refreshQuietly(true);
     }
+    initStickyHeader();
     startVersionCheck();
   }
 

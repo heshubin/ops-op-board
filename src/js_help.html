@@ -20,14 +20,24 @@
     }
     icon.classList.add('is-link');
     icon.title = UXT.HELP_TITLE;
+    icon.setAttribute('role', 'button');
+    icon.setAttribute('aria-haspopup', 'true');
+    icon.setAttribute('aria-expanded', 'false');
     icon.onclick = function (event) {
       event.stopPropagation();
       toggleTimelineHelp(icon);
     };
   };
 
+  /** 使用说明里的一组小标题 + 若干条 */
+  function helpGroupNode(group) {
+    const list = el('ul');
+    group.lines.forEach(function (line) { list.appendChild(el('li', '', line)); });
+    return append(el('div', 'help-group'), [el('div', 'help-group-title', group.title), list]);
+  }
+
   /**
-   * 打开或收起使用说明，贴在「ⓘ」下方，不超出窗口右边。
+   * 打开或收起使用说明，贴在「ⓘ」下方，不超出窗口左右和底部；打开时收起图例和其它浮层。
    * @param {HTMLElement} icon 「ⓘ」
    * @return {void}
    */
@@ -35,21 +45,34 @@
     const old = document.getElementById('tl-help');
     if (old) {
       old.remove();
+      icon.setAttribute('aria-expanded', 'false');
       return;
     }
     closeFloatingPops();
+    if (typeof setHeaderMenuOpen_ === 'function') {
+      setHeaderMenuOpen_(false);
+    }
+    const panel = document.getElementById('bell-panel');
+    if (panel) {
+      panel.hidden = true;
+    }
     const box = el('div', 'tl-help');
     box.id = 'tl-help';
-    const list = el('ul');
-    UXT.HELP_LINES.forEach(function (line) { list.appendChild(el('li', '', line)); });
-    const close = el('button', 'btn btn-small', UXT.CLOSE);
+    const close = el('button', 'pop-close', '×');
     close.type = 'button';
-    close.onclick = function () { box.remove(); };
-    append(box, [append(el('h4'), [el('span', '', UXT.HELP_TITLE), close]), list]);
+    close.title = UXT.CLOSE;
+    close.setAttribute('aria-label', UXT.CLOSE);
+    close.onclick = function () { box.remove(); icon.setAttribute('aria-expanded', 'false'); };
+    const body = el('div', 'help-body');
+    UXT.HELP_GROUPS.forEach(function (group) { body.appendChild(helpGroupNode(group)); });
+    append(box, [append(el('div', 'pop-head'), [el('span', 'pop-title', UXT.HELP_TITLE), close]), body]);
     document.body.appendChild(box);
+    icon.setAttribute('aria-expanded', 'true');
+    markPopoverOpenScroll();
     const rect = icon.getBoundingClientRect();
     const width = box.getBoundingClientRect().width;
-    box.style.top = (rect.bottom + UX.POP_OFFSET_PX) + CSS_PX;
+    const top = Math.min(rect.bottom + UX.POP_OFFSET_PX, window.innerHeight - box.getBoundingClientRect().height - UX.POP_EDGE_PX);
+    box.style.top = Math.max(UX.POP_EDGE_PX, top) + CSS_PX;
     box.style.left = Math.max(UX.POP_EDGE_PX, Math.min(rect.left, window.innerWidth - width - UX.POP_EDGE_PX)) + CSS_PX;
   }
 </script>

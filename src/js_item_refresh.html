@@ -1,0 +1,30 @@
+<!--
+  vis-timeline 在选中条块时会整块替换 .vis-item 里的 .it 节点，且不触发 changed 事件，
+  导致 updateEdges 加的 text-off / show-out / out-right 等类全部丢失（短条块描述消失）。
+  这里只监听条块内部的 childList 变化，发现重绘就合并到下一帧补算一次文字和溢出标签。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 监听 #timeline 内条块内容被 vis 重绘，合并到下一帧调用 scheduleUpdateEdges */
+  function observeItemContentRebuild() {
+    const host = document.getElementById('timeline');
+    if (!host || host.__itemObserver || typeof MutationObserver !== 'function') {
+      return;
+    }
+    const observer = new MutationObserver(function (mutations) {
+      const itemChanged = mutations.some(function (mutation) {
+        return mutation.type === 'childList' && mutation.target &&
+          mutation.target.closest && mutation.target.closest('.vis-item');
+      });
+      if (itemChanged && typeof scheduleUpdateEdges === 'function') {
+        scheduleUpdateEdges();
+      }
+    });
+    observer.observe(host, { childList: true, subtree: true });
+    host.__itemObserver = observer;
+  }
+
+  // 脚本在页面底部引入，#timeline 容器已存在；vis 之后才往容器里建条块，监听随子树生效
+  observeItemContentRebuild();
+</script>

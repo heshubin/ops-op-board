@@ -146,8 +146,10 @@
     const selected = TL.timeline.getSelection();
     if (over && selected[0] !== visId) {
       TL.timeline.setSelection([visId]);
+      scheduleUpdateEdges();
     } else if (!over && selected.length === 1 && selected[0] === visId) {
       TL.timeline.setSelection([]);
+      scheduleUpdateEdges();
     }
   }
 
@@ -158,6 +160,7 @@
       (hovered.role === TL_ROLE.BUFFER ? can(WR.ACTIONS.EDIT_ETA) : can(WR.ACTIONS.EDIT_SCHEDULE));
     if (allowed) {
       TL.timeline.setSelection([TL.hoverVisId]);
+      scheduleUpdateEdges();
     }
   }
 
@@ -507,6 +510,21 @@
     placeOutLabels_(outNodes, center);
   }
 
+  /** 合并同一帧内的多次边缘/文字重算请求（vis 选中时会替换条块内容，需要补算一次） */
+  let edgesRafId = 0;
+  function scheduleUpdateEdges() {
+    if (edgesRafId) {
+      return;
+    }
+    edgesRafId = requestAnimationFrame(function () {
+      edgesRafId = 0;
+      if (typeof pinPointLabels === 'function') {
+        pinPointLabels();
+      }
+      updateEdges();
+    });
+  }
+
   /**
    * 窄条块内部是否已经放不下可读文字：按人/子行在整段隐藏或只剩一两个字母时，用外侧标签展示。
    * @param {HTMLElement} node 条块内容
@@ -713,30 +731,6 @@
     append(bar, [el('span', 'grow'), info, legendButton()]);
   }
 
-  /** @return {HTMLElement} 「图例」按钮：点一下弹出图例，再点或点外面收起 */
-  function legendButton() {
-    const button = el('button', 'btn btn-small legend-btn', OB.T.LEGEND);
-    button.type = 'button';
-    button.onclick = function (event) {
-      event.stopPropagation();
-      const pop = document.getElementById('tl-legend');
-      pop.hidden = !pop.hidden;
-      // 弹出层贴在按钮下方（最大化时筛选条移到了工具栏上面，不能用固定的位置）
-      const viewTop = document.getElementById('view-timeline').getBoundingClientRect().top;
-      pop.style.top = (button.getBoundingClientRect().bottom - viewTop + LEGEND_POP_GAP_PX) + 'px';
-    };
-    if (!TL.legendOutsideBound) {
-      TL.legendOutsideBound = true;
-      document.addEventListener('click', function (event) {
-        const pop = document.getElementById('tl-legend');
-        if (!pop.hidden && !pop.contains(event.target)) {
-          pop.hidden = true;
-        }
-      });
-    }
-    return button;
-  }
-
   /**
    * 工具栏放不下、换成两行时，改用短文字（「◀ 上一周」→「◀」、「⛶ 最大化」→「⛶」、去掉「跳到」），
    * 尽量留在一行，不让最后一两个按钮单独占一行（信息栏打开时时间轴本来就窄）。
@@ -809,23 +803,6 @@
     }
     const shift = (action === TL_NAV.PREV ? -1 : 1) * view.DAYS_PER_WEEK;
     TL.timeline.setWindow(addDays(win.start, shift), addDays(win.end, shift));
-  }
-
-  /** 图例：虚线 / 实线 / 灰色、菱形、旗标、今天 */
-  function renderLegend() {
-    const T = OB.T;
-    const box = document.getElementById('tl-legend');
-    box.innerHTML = '';
-    const swatch = function (cls, text) { return append(el('span'), [el('span', 'sw ' + cls), text]); };
-    const glyph = function (cls, mark, text) { return append(el('span', cls), [el('span', 'glyph mk-glyph', mark), text]); };
-    append(box, [
-      swatch('dashed', T.LEGEND_UNCONFIRMED), swatch('solid', T.LEGEND_CONFIRMED), swatch('grey', T.LEGEND_GREY),
-      swatch('buffer', T.LEGEND_BUFFER),
-      glyph('mk-confirm', T.DIAMOND, T.LEGEND_DIAMOND), glyph('mk-flag', T.FLAG, T.LEGEND_FLAG),
-      append(el('span'), [el('span', 'today-sw'), T.LEGEND_TODAY + ' ' + fmtMdw(OB.data.today)]),
-      append(el('span'), [el('span', 'pill adhoc', T.ADHOC), ' ' + T.LEGEND_ADHOC]),
-      el('span', 'hint', T.PLAN_WINDOW + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end))
-    ]);
   }
 
   /**

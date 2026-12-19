@@ -85,6 +85,12 @@
           const node = document.getElementById(id);
           if (node && !node.contains(event.target) && !(event.target.closest && event.target.closest('.info-icon'))) {
             node.remove();
+            if (id === 'tl-help') {
+              const icon = document.querySelector('#tl-toolbar .info-icon');
+              if (icon) {
+                icon.setAttribute('aria-expanded', 'false');
+              }
+            }
           }
         });
       }, true);
@@ -137,7 +143,7 @@
     return x >= rect.left && x <= rect.right;
   }
 
-  /** @return {boolean} 关掉表头菜单和帮助（Esc 用，js_card closeTopLayer）；有可关的为 true */
+  /** @return {boolean} 关掉表头菜单、帮助和图例（Esc 用，js_card closeTopLayer）；有可关的为 true */
   function closeFloatingPops() {
     let closed = false;
     ['cal-pop', 'tl-help'].forEach(function (id) {
@@ -147,6 +153,13 @@
         closed = true;
       }
     });
+    if (typeof closeLegend === 'function' && closeLegend()) {
+      closed = true;
+    }
+    const icon = document.querySelector('#tl-toolbar .info-icon');
+    if (icon) {
+      icon.setAttribute('aria-expanded', 'false');
+    }
     return closed;
   }
 
@@ -163,6 +176,7 @@
     pop.id = 'cal-pop';
     calendarPopBody(pop, iso);
     document.body.appendChild(pop);
+    markPopoverOpenScroll();
     const rect = pop.getBoundingClientRect();
     pop.style.left = Math.max(UX.POP_EDGE_PX, Math.min(x + UX.POP_OFFSET_PX, window.innerWidth - rect.width - UX.POP_EDGE_PX)) + CSS_PX;
     pop.style.top = Math.max(UX.POP_EDGE_PX, Math.min(y + UX.POP_OFFSET_PX, window.innerHeight - rect.height - UX.POP_EDGE_PX)) + CSS_PX;

@@ -1,0 +1,793 @@
+零、前置独立审阅：对你现有分析的确认、补充与纠偏
+
+你的前期打点分析抓住了核心机制，但在正式落代码前，有 4 处关键遗漏或潜在陷阱 需要先纠偏，否则上线后会出现二次缺陷：
+
+问题 1（短条块文字消失）——仅在 openItemCard / closeItemCard 补 updateEdges() 会漏掉 4 条必现路径
+
+截图证据：对比图 3（点击前）
+ 与图 1、图 2（点击/关闭后）
+，不仅被点击的蓝色短条块 OP-41517 变成了 W.，左下角未被点击的灰色短条块 OP-41440 也同时从完整标题变成了 W.
+。   
+2d9ed1c3-87ab-4246-90cd-70db8bd3d0f4_aef02e9e-8e55-4245-9ce6-7cc6c59025bb_image.png
++ 2
+
+根因补充：vis-timeline 7.7.3 在选中态变化时，会同时把新选中项和刚被取消选中的旧项标记为 dirty 并同步重写 .vis-item-content 的 innerHTML（销毁旧 .it 节点）。除了单击打开卡片外，以下 4 个场景同样会重写 .it 且不触发 changed 事件：
+
+悬停选中（itemover → selectDraggableOnHover → TL.timeline.setSelection([visId])）：vis 中编程式调用 setSelection() 既不触发 changed，也不触发 select 事件，技术/管理员仅鼠标划过可拖短条块就会把文字抹掉。
+
+点击时间轴空白处取消选中：只触发 select（items: []），不经过 openItemCard / closeItemCard。
+
+浮窗打开期间鼠标移向浮窗途中扫过其他可拖条块：若 selectDraggableOnHover 在 body.card-open 期间不暂停，会半路抢走选中态并触发多余重绘。
+
+拖拽校验未通过回滚（onMove 中 callback(null)）与 restoreHoverSelection()。
+
+问题 2（铃铛角标）——除 border-box 扣减外，还有 125% 缩放亚像素与中文字体基线两个隐患
+
+你指出的 17px - 4px border = 13px 内容高 配 line-height: 17px 是图 4 数字 2 压到底部白边的主因
+。   
+2e063cfa-7d1f-468b-ae8b-7e207bcd8853_b3c5a56d-1a3c-4b30-a86d-a055f32ce847_image.png
+
+补充两点：① 当前测试环境视口 1536×769 对应 Windows 125% 系统缩放（DPR = 1.25），17px 奇数高度乘 1.25 得 21.25 物理像素，必然产生半像素取整偏移；将红底本体定为 4 的倍数 16px（1.25x 下恰好 20 整数物理像素），并用外扩 box-shadow: 0 0 0 2px var(--surface) 替代内缩 border，可一次性根治扣减计算与亚像素偏移。② 中文页面默认继承 Microsoft YaHei / PingFang SC 时数字基线偏低，角标需显式优先声明西文 UI 数字字体栈 + line-height: 1。
+
+问题 3（顶部吸顶）——3 个极易踩坑的架构红线
+
+红线 A（层叠上下文遮挡「管理 ▾」下拉）：.hdr-menu 是 .topbar 内 position: absolute（z-index: 35）。若 .topbar、.tabs、.filterbar 都设为 position: sticky; z-index: 40，DOM 顺序靠后的 .tabs 和 .filterbar 会盖住 .topbar 的整个层叠上下文，导致点击「管理 ▾」时下拉菜单被下方吸顶条截断！三层必须用递减层级 40 > 39 > 38。
+
+红线 B（最大化 DOM 搬移兼容）：enterMaximize() 会把 #filterbar 从原父节点抽走移入 #view-timeline，退出时按原父节点归还。因此不要新建包裹层 <div class="sticky-wrap"> 去包住它们，保持现有平级 DOM 结构最稳妥。
+
+红线 C（禁止滚动阈值动态缩高 + 需处理切 Tab 滚动残留）：在文档流内对 sticky 元素做「滚过阈值缩小高度」，当页面总高仅超出视口 10～30px 时会引发 scrollY 反复跨阈值的高频抖动死循环；此外吸顶后从已滚到底部的「风险清单」点 Tab 切到「时间轴」，若不管理每个 Tab 的 scrollY，用户会直接落到页面底部的「待排期」而看不见时间轴画布。
+
+问题 4（图例与使用说明）——图例色块必须与真实渲染同源，说明需去内部编号
+
+从图 1～3 可直观看到
+：OP-41517（3.待开发 + 开发逾期）和 OP-32977（5.测试中 + 开发逾期）实际渲染是保留状态色左粗条与外框 + 叠加红色内框与浅红底，而 OP-41305 / OP-41440（6.已完成）实际走 barStyleOf_ 的灰色终态
+。图例不能手写死黄/蓝/灰三个假色块，而应复用真实条块 CSS 变量与叠加结构。   
+7efe1d5c-1188-44b1-a68e-9ea0847c5815_dafa2dd4-e8ba-424d-8084-888b774fbdc6_image.png
++ 2
+
+使用说明第 3 条的 （R10） 属于内部需求编号外露；第 7 条「设置 → 显示范围」实际藏在管理员专属的「管理 ▾」下拉内，普通角色找不到「设置」，文案需去黑话并兼顾全角色。
+
+问题 1：短需求条块点击/悬停后描述文字消失
+1. 根因与判断
+
+直接根因：vis-timeline 7.7.3 在选中或取消选中任意 item（含用户单击、空白处取消选中、编程式 setSelection、拖拽取消回滚）时，内部 Item.redraw() 会基于原始模板字符串重建 .vis-item-content 内的 .it 节点，导致 updateEdges() 先前动态挂载在 .it 上的 text-off out-right show-out 类全部丢失，且此过程不触发 timeline 的 changed 事件。
+
+需求确认：浮窗（.item-card）打开期间不需要隐藏条块溢出文字（.item-card 挂在 body 下且 z-index 远高于 --z-bar-label: 6，卡片压住处自然覆盖、未压住处保持清晰可读，如图 2 左上方 OP-41517 位置
+）。   
+286e46aa-9d39-4f41-aede-6f9b46c245fd_58ce67ad-4351-4c22-8972-c62e09246cce_image.png
+
+2. 推荐方案与备选对比
+
+推荐方案：统一帧合并调度器 scheduleUpdateEdges() + setTimelineSelection() 封装 + 全入口挂载
+
+用 requestAnimationFrame 做单帧去重合并：同一事件循环内无论触发多少次 select / itemover / click，updateEdges() 只在浏览器重绘（Paint）前执行 1 次，连 1 帧的 W. 闪烁都不会出现。
+
+封装 setTimelineSelection(ids) 替代所有裸调 TL.timeline.setSelection(ids)：先比对当前选中集，ID 未变时直接短路跳过（避免鼠标在同一条块内移动时反复触发 vis 销毁重建 DOM），有变化时执行选中并立即调用 scheduleUpdateEdges()；同时在 body.card-open 期间暂停 selectDraggableOnHover 抢夺选中态。
+
+被否掉的备选方案：
+
+仅在 openItemCard / closeItemCard 后补调：漏掉悬停选中、点空白取消选中、旧选中项失焦（图 1 OP-41440
+）和拖拽回滚。   
+7efe1d5c-1188-44b1-a68e-9ea0847c5815_dafa2dd4-e8ba-424d-8084-888b774fbdc6_image.png
+
+MutationObserver 监听 .vis-itemset 子树或定时轮询：在横向平移、缩放和批量 DataSet 更新期间触发过于频繁，浪费主线程性能。
+
+把 text-off 预算写进 DataSet 的 content 字符串：文字是否放得下依赖当前缩放比例下的真实像素宽度，无法静态写死在数据层。
+
+3. 实现细节（文件 / 函数 / 关键代码）
+
+① js_timeline.html：新增单帧合并调度器与安全选中封装，并接入所有重绘入口
+
+JavaScript
+// ==================== 短条块溢出文字重算调度 ====================
+var edgeUpdateRafId = 0;
+
+/**
+ * 合并同一帧内的多次溢出文字重算请求，确保在浏览器绘制前补齐 .it 的 show-out 类
+ */
+function scheduleUpdateEdges() {
+  if (edgeUpdateRafId) return;
+  edgeUpdateRafId = window.requestAnimationFrame(function () {
+    edgeUpdateRafId = 0;
+    if (TL && TL.timeline) {
+      updateEdges();
+    }
+  });
+}
+
+/**
+ * 判断两个选中 ID 数组是否完全一致，避免重复 setSelection 导致 vis 重建 .it 节点
+ */
+function isSameSelection(prevIds, nextIds) {
+  if (prevIds.length !== nextIds.length) return false;
+  for (var i = 0; i < prevIds.length; i++) {
+    if (String(prevIds[i]) !== String(nextIds[i])) return false;
+  }
+  return true;
+}
+
+/**
+ * 统一封装 vis 编程式选中：短路重复调用，并在 DOM 替换后补跑溢出文字计算
+ */
+function setTimelineSelection(ids) {
+  if (!TL || !TL.timeline) return;
+  var targetIds = Array.isArray(ids) ? ids : (ids ? [ids] : []);
+  var currentIds = TL.timeline.getSelection() || [];
+  if (isSameSelection(currentIds, targetIds)) return;
+  TL.timeline.setSelection(targetIds);
+  scheduleUpdateEdges();
+}
+
+
+② 同在 js_timeline.html：改造 4 个具体挂载点
+
+初始化事件绑定处（紧挨 TL.timeline.on('changed', onTimelineChanged)）：
+
+JavaScript
+// 用户单击选中或点空白取消选中时，vis 会重建新/旧条块的 .it 节点但不会触发 changed
+TL.timeline.on('select', function () {
+  scheduleUpdateEdges();
+});
+
+
+selectDraggableOnHover(visId, isOver)：
+
+JavaScript
+function selectDraggableOnHover(visId, isOver) {
+  // 小卡片浮窗打开期间，锁定当前选中项，防止鼠标移向浮窗途中扫过其他条块抢走选中态
+  if (document.body.classList.contains('card-open')) return;
+  // 原有权限与可拖拽判定保持不变...
+  if (!canDragVisItem(visId)) return;
+  setTimelineSelection(isOver ? [visId] : []);
+}
+
+
+restoreHoverSelection()：将其中的 TL.timeline.setSelection(...) 替换为 setTimelineSelection(...)。
+
+onMove 拖拽回调拒绝回滚分支（凡是调用 callback(null) 取消移动的分支，包含权限拦截、冲突弹窗取消等）：
+
+JavaScript
+callback(null);
+scheduleUpdateEdges();
+
+
+暴露给外部模块调用：在 OB.timeline（或现有全局命名空间）导出 scheduleUpdateEdges: scheduleUpdateEdges。
+
+③ js_card.html 与 js_drawer.html：兜底同步
+
+openItemCard() 末尾、closeItemCard() 末尾（js_card.html）以及 openDrawer() / closeDrawer() 末尾（js_drawer.html）各加一行兜底：
+
+JavaScript
+if (window.OB && OB.timeline && OB.timeline.scheduleUpdateEdges) {
+  OB.timeline.scheduleUpdateEdges();
+}
+
+4. 边界与风险
+
+组件销毁/切 Tab 时 rAF 悬空：scheduleUpdateEdges() 内检查 if (TL && TL.timeline)；若 #view-timeline 处于 display: none，updateEdges() 测到的 offsetWidth 可能为 0——需确认现有 updateEdges() 顶部有 if (!TL.el || !TL.el.offsetParent) return; 防护（若无则补上这一行，且切回时间轴 Tab 时原本就会触发重算）。
+
+连续快速点击不同短条块：isSameSelection 放行真实变化，edgeUpdateRafId 将旧项失焦与新项聚焦合并为单次 updateEdges()，无性能抖动。
+
+5. 验证清单
+
+[ ] 单击 0.5 天 / 1 天短条块（如 OP-41517）：浮窗弹出期间，条块右侧溢出标题依然完整显示，不退化为 W.。
+
+[ ] 关闭浮窗（点「关闭」、点外部空白、按 Esc）：该条块及此前曾选中的其他短条块（如 OP-41440）溢出文字均保持可见。
+
+[ ] 技术/管理员角色将鼠标连续划过多个短条块（触发 itemover / itemout）：所有短条块文字零闪烁、零丢失。
+
+[ ] 浮窗打开时，鼠标穿过另一可拖短条块移向浮窗「打开详情」按钮：原条块选中框不被抢走，点击「打开详情」进入右侧信息栏及关闭信息栏后，所有短条块文字正常。
+
+[ ] 拖拽短条块到非法位置或取消冲突确认（回滚回原位）：回滚后溢出文字立即恢复。
+
+问题 2：菜单栏提醒铃铛角标居中与 1 位 / 2 位 / >99 兼容
+1. 根因与判断
+
+纵向偏下：.hdr-bell .badge 设了 height: 17px; border: 2px solid #fff; box-sizing: border-box;，实际内容区仅 13px，却写了 line-height: 17px，导致数字下沉压住底边
+。   
+2e063cfa-7d1f-468b-ae8b-7e207bcd8853_b3c5a56d-1a3c-4b30-a86d-a055f32ce847_image.png
+
+横向微偏与单字变椭圆：1 位数时 padding: 0 4px + 4px 边框使总宽变成 18px（高 17px），且 17px 奇数尺寸在 1.25x 缩放（1536×769）下产生亚像素取整偏差。
+
+展示规则拍板：
+
+<= 0：不渲染 .badge。
+
+1–9（1 位）：显示原数字，正圆（16×16px 红底 + 2px 白色外环），padding: 0。
+
+10–99（2 位，99 本身显示 99）：显示原数字，紧凑胶囊（高 16px，min-width: 20px，padding: 0 4px）。
+
+>= 100（超过 99）：显示 99+，紧凑胶囊（高 16px，padding: 0 4px，字号微缩至 10px 并收紧字距），同时把真实完整条数写入按钮 title 和 aria-label。
+
+2. 推荐方案与备选对比
+
+推荐方案：16px 偶数红底 + inline-flex 居中 + 外扩 box-shadow 白环 + 分档修饰类
+
+红底本体固定 height: 16px（在 100% / 125% / 150% / 200% 缩放下分别为 16 / 20 / 24 / 32 整数物理像素），用 box-shadow: 0 0 0 2px var(--surface, #fff) 绘制白边，彻底避开 border-box 高度扣减。
+
+右侧探出量控制在 right: -5px（单字）至 right: -7px（99+），页头上方留有 10px 余量、右侧距 William He 留有约 10–12px 间距
+，既不会被页头顶边裁切，也不会推挤相邻元素产生布局跳动。   
+2981f660-fa37-4b70-9f92-cf5708aecb45_a0cf1bba-af2d-43e7-b025-7e9429ebc1d6_image.png
+
+被否掉的备选方案：
+
+把 .badge 改成静态流内元素撑宽铃铛按钮：有提醒和无提醒时页头按钮宽度会跳动。
+
+统一用 padding: 0 5px 不区分 1 位与多位：1 位数会被撑成扁椭圆，不够精致。
+
+3. 实现细节（文件 / 函数 / 关键代码）
+
+① css_admin.html：替换 .hdr-bell .badge 样式
+
+CSS
+.hdr-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  padding: 0;
+  overflow: visible;
+}
+
+.hdr-bell .badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red, #ef4444);
+  color: #fff;
+  /* 优先西文 UI 字体度量，避免中文字体基线偏低导致数字下沉 */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  /* 外扩 2px 白环，不挤占 16px 红色内容区高度 */
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* 2 位数（10–99）：胶囊态 */
+.hdr-bell .badge.is-double {
+  right: -6px;
+  min-width: 20px;
+  padding: 0 4px;
+}
+
+/* >99（99+）：微缩字号控制总宽在 ~25px，既不盖住铃铛主体也不碰右侧用户名 */
+.hdr-bell .badge.is-overflow {
+  right: -7px;
+  min-width: 24px;
+  padding: 0 4px;
+  font-size: 10px;
+  letter-spacing: -0.03em;
+}
+
+
+② js_admin_panels.html：提取常量与格式化纯函数，改造 renderBell()
+
+JavaScript
+// ==================== 铃铛角标展示常量 ====================
+var BELL_BADGE_SINGLE_MAX = 9;
+var BELL_BADGE_MAX = 99;
+var BELL_BADGE_OVERFLOW_TEXT = '99+';
+
+/**
+ * 格式化铃铛提醒角标展示信息（纯展示格式化，不改任何计数逻辑）
+ */
+function formatBellBadge(rawCount) {
+  var count = Number(rawCount) || 0;
+  if (count <= 0) {
+    return { visible: false, text: '', variantClass: '', exactCount: 0 };
+  }
+  if (count <= BELL_BADGE_SINGLE_MAX) {
+    return { visible: true, text: String(count), variantClass: 'is-single', exactCount: count };
+  }
+  if (count <= BELL_BADGE_MAX) {
+    return { visible: true, text: String(count), variantClass: 'is-double', exactCount: count };
+  }
+  return { visible: true, text: BELL_BADGE_OVERFLOW_TEXT, variantClass: 'is-overflow', exactCount: count };
+}
+
+
+在 renderBell() 中替换原 bell.appendChild(el('span','badge',...)) 片段：
+
+JavaScript
+var badgeInfo = formatBellBadge(reminders && reminders.open);
+var a11yLabel = badgeInfo.visible
+  ? '待处理提醒 ' + badgeInfo.exactCount + ' 条'
+  : '提醒（无待处理）';
+bell.setAttribute('aria-label', a11yLabel);
+bell.setAttribute('title', a11yLabel);
+
+if (badgeInfo.visible) {
+  var badgeEl = el('span', 'badge ' + badgeInfo.variantClass, badgeInfo.text);
+  // 按钮本身已带完整数量 aria-label，避免读屏重复播报 "128 条 99+"
+  badgeEl.setAttribute('aria-hidden', 'true');
+  bell.appendChild(badgeEl);
+}
+
+4. 边界与风险
+
+异常值防护：若后端或快照初始化瞬间 reminders.open 为 undefined / null / 0 / -1，Number(rawCount) || 0 均安全归零隐藏。
+
+页头深浅背景：白环引用 var(--surface, #fff) 与 .topbar 底色保持同步，不写死纯白。
+
+5. 验证清单
+
+[ ] 0 条（或提醒关闭/隐藏）：不渲染 .badge，title 显示「提醒（无待处理）」。
+
+[ ] 1、2、9 条：角标为正圆，数字在 100% 与 125% 屏幕缩放下均严格水平、垂直居中。
+
+[ ] 10、88、99 条：角标呈匀称圆角胶囊，99 正常显示为 99（不变 99+）。
+
+[ ] 100、999 条：角标显示 99+，不遮挡铃铛主体、顶部不被红条裁切、右侧不触碰 William He，悬停 title 显示「待处理提醒 100 条 / 999 条」。
+
+问题 3：页面滚动时顶部必要内容自然吸顶
+1. 诉求合理性与深度拆解（哪些该吸、哪些不该吸）
+
+用户的诉求非常合理，但不能把顶部所有东西一股脑吸住。结合 1536×769 的真实屏高与 4 个 Tab 的使用场景逐层拆解：
+
+为什么不能把时间轴 toolbar（30px）和 #tl-team 周卡片（98px）吸顶？
+
+时间轴主画布（.tl-card，高 489px）内部自带 vis verticalScroll 纵向滚动；用户在看甘特图排期时根本不需要滚动外层页面，这两栏本来就在眼前。
+
+时间轴页唯一会触发外层整页滚动的场景，是往下滚去看高 629px 的 #tl-pending（待排期列表）。此时甘特图已经滚出屏幕，2周/4周/上一周 工具栏和团队周产能卡片对待排期列表毫无作用，若跟着吸顶会白白吞掉 269px（占 769px 屏高的 35%），视野极度压抑。
+
+那全局三层（topbar 52px + tabs 44px + filterbar 39px = 135px）怎么取舍？对比 3 个方案：
+
+维度	方案 A：仅吸 tabs + filterbar（topbar 滚走）	方案 B（推荐拍板）：桌面端三层整体吸顶 + 窄屏/矮屏自动退让为双层	方案 C：滚动后折叠合并成单行紧凑条
+吸顶占屏比（769px 高）	83px（10.8%）	桌面 135px（17.6%，留给内容 634px，刚好完整装下 629px 的待排期）；窄屏 ≤1180px 或屏高 ≤680px 自动降为 83px	~48px，但水平放不下 4 个 Tab + 5 个筛选器 + 操作按钮
+核心工作流连续性	滚到底部看风险/待排期时，丢了今天日期/当前周期参照、丢了「+ 新增需求 / 刷新 / 铃铛」	完整保留日期周期参照、新增/刷新/提醒、4 视图切换（带风险数角标）及当前筛选条件	筛选器被迫收进二级弹层，违背高密度工作台「一眼看清当前过滤态」原则
+现有弹层/抽屉兼容	.bell-panel 原 fixed top:58px 在滚走后悬空（虽按钮也滚走）	与现有 .bell-panel（top:58px）、placeDrawerBelowHeader()（贴 topbar.bottom）天然严丝合缝	需重写所有弹层定位，且动态改高度易引发滚动阈值震荡
+
+最终拍板（方案 B）：
+
+桌面常规屏（> 1180px 且视口高 > 680px）：topbar + tabs + filterbar 三层原高度平级 position: sticky 吸顶（总高 135px），绝不在滚动途中动态改变盒子高度（零布局跳动、零阈值震荡）。
+
+窄屏（≤ 1180px，此时 .topbar 折成两行约 92px）或超矮屏（max-height: 680px）：通过媒体查询自动让 .topbar 随页面自然滚走，仅吸顶 tabs + filterbar（约 83px）。
+
+视觉“自然贴合”机制：在页面顶部（scrollY <= 2px）时，三层保持原有扁平细分割线，不加任何外阴影；一旦向下滚动（scrollY > 6px，带 2px~6px 迟滞防抖），body 挂上 .is-page-scrolled，最底部的 #filterbar 渐显柔和悬浮阴影与微透毛玻璃质感（180ms 过渡），同时弱化三层内部多余阴影使其融为一体。
+
+2. 实现架构与全量兼容清单
+
+不加 DOM 包裹层：保持 header.topbar → nav.tabs → #filterbar → main 原有兄弟结构，完全不碰 js_maximize.html 搬移 #filterbar 的父子引用逻辑。
+
+递减 z-index 层叠链：
+
+.topbar: z-index: var(--z-header)（40）——保证内部绝对定位的 .hdr-menu（「管理 ▾」）永远压在 .tabs 和 .filterbar 之上！
+
+.tabs: z-index: 39（新增 --z-sticky-tabs: 39）
+
+.filterbar: z-index: 38（新增 --z-sticky-filter: 38）
+
+下方内容层：时间轴表头 20 < 图例 30 < 普通下拉 35 < 吸顶三层 38..40 < 铃铛面板 46 < 信息栏 drawer 50 < 日历/帮助弹层 55 < 模态框 60 < Toast 70。
+
+动态 top 变量（告别写死 52px / 96px）：用 ResizeObserver 实测 .topbar 与 .tabs 高度写入 <html> 的 CSS 变量 --sticky-tabs-top、--sticky-filter-top、--sticky-total-h，并给 html 设置 scroll-padding-top: var(--sticky-total-h, 135px) 防止锚点/键盘聚焦被遮挡。
+
+与 9 项既有功能的逐一兼容处理：
+
+最大化（body.tl-max + 原生全屏）：body.tl-max #view-timeline > .filterbar 强制重置 position: static; top: auto; box-shadow: none; backdrop-filter: none;，html 在 tl-max 下 scroll-padding-top: 0；退出最大化在 afterMaximizeChanged() 中调一次 syncStickyMetrics() 即可恢复。
+
+时间轴高度计算 fitTimelineHeight()：由于非 sticky 元素 #timeline 的 rect.top + window.scrollY 是文档绝对纵坐标，且我们不改变头部高度，计算结果恒定不变，零回归。
+
+右侧信息栏 placeDrawerBelowHeader()：桌面端 topbar.bottom 恒为 52px，抽屉（z-index: 50）贴在 topbar 下方并自然覆盖右侧的 tabs/filterbar；窄屏 topbar 滚走后 bottom <= 0，抽屉自动升至 top: 0；tl-max 下 topbar 隐藏，抽屉同样 top: 0，逻辑完全自洽。
+
+铃铛面板 .bell-panel：打开时改为按 bellBtn.getBoundingClientRect().bottom + 6 动态算 top（兜底 58px），顺带修掉窄屏双行页头下 top: 58px 压住第二行页头的老问题；窄屏若页头滚出视口则自动收起铃铛面板与管理菜单。
+
+图例 #tl-legend：维持 #view-timeline 内 position: absolute; z-index: 30，随时间轴工具栏一起滚动；滚到吸顶区下方时因 30 < 38 会自然滑入 #filterbar 下方，不会穿透压在筛选器上。
+
+帮助 #tl-help 与表头日历 .cal-pop：它们是 position: fixed; z-index: 55，记录打开时的 window.scrollY，当外层页面滚动超过 POPOVER_SCROLL_DISMISS_PX = 24 时自动收起，防止锚点按钮滚走后弹层孤立悬空。
+
+Tab 切换滚动位置记忆：在 switchTab(nextTab) 中记录离开 Tab 的 window.scrollY，切入目标 Tab 时恢复该 Tab 上次位置（首次进入默认 0），彻底避免「在风险清单滚到底部后点吸顶 Tab 切到时间轴，结果直接掉进待排期而看不见甘特图」的体验断层。
+
+3. 实现细节（文件 / 函数 / 关键代码）
+
+① CSS（放入全局布局样式文件如 css_base.html / css_layout.html）
+
+CSS
+:root {
+  --z-sticky-filter: 38;
+  --z-sticky-tabs: 39;
+  /* --z-header 保持 40 */
+  --sticky-tabs-top: 52px;
+  --sticky-filter-top: 96px;
+  --sticky-total-h: 135px;
+}
+
+html {
+  scroll-padding-top: var(--sticky-total-h, 135px);
+}
+
+body.tl-max {
+  scroll-padding-top: 0;
+}
+
+/* 桌面端：三层平级吸顶，严格递减 z-index 确保 .topbar 内 .hdr-menu 下拉不被遮挡 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header, 40);
+  background: var(--surface, #fff);
+  transition: box-shadow 180ms ease;
+}
+
+/* 三层贴合在一起时，去掉 topbar 投向 tabs 的多余阴影，由最底部的 filterbar 统一承载吸顶阴影 */
+body.is-page-scrolled:not(.tl-max) .topbar {
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs {
+  position: sticky;
+  top: var(--sticky-tabs-top, 52px);
+  z-index: var(--z-sticky-tabs, 39);
+  background: var(--surface, #fff);
+}
+
+.filterbar {
+  position: sticky;
+  top: var(--sticky-filter-top, 96px);
+  z-index: var(--z-sticky-filter, 38);
+  background: var(--surface, #fff);
+  transition: box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+/* 滚动吸顶态：自然浮起柔和阴影与微透质感 */
+body.is-page-scrolled:not(.tl-max) .filterbar {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: saturate(180%) blur(8px);
+  -webkit-backdrop-filter: saturate(180%) blur(8px);
+  border-bottom-color: rgba(15, 23, 42, 0.10);
+  box-shadow:
+    0 6px 16px -6px rgba(15, 23, 42, 0.08),
+    0 2px 4px -2px rgba(15, 23, 42, 0.04);
+}
+
+/* 窄屏（两行页头）或超矮屏：topbar 自然滚走节省纵向空间，仅吸顶 tabs + filterbar */
+@media (max-width: 1180px), (max-height: 680px) {
+  .topbar {
+    position: relative;
+    top: auto;
+  }
+}
+
+/* 最大化强隔离：确保被移入 #view-timeline 的 #filterbar 绝对不触发 sticky 或残留阴影 */
+body.tl-max #view-timeline > .filterbar {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+
+② JS（若主文件接近 800 行上限，建议新建轻量 js_sticky.html 并在 Index.html include，约 85 行）
+
+JavaScript
+(function () {
+  // ==================== 吸顶交互可调常量 ====================
+  var STICKY_SCROLL_ENTER_PX = 6;       // 触发吸顶阴影的滚动阈值
+  var STICKY_SCROLL_EXIT_PX = 2;        // 取消吸顶阴影的回退阈值（迟滞防抖）
+  var POPOVER_SCROLL_DISMISS_PX = 24;   // 外层滚动超过此距离自动收起 fixed 悬浮说明/日历小窗
+
+  var scrollRafId = 0;
+  var isPageScrolled = false;
+  var lastAnchorScrollY = 0;
+  var tabScrollMap = {};                // 记录各 Tab 独立纵向滚动位置
+
+  /**
+   * 实测 topbar / tabs 当前高度并同步至 CSS 变量，兼容窄屏退让与字号缩放
+   */
+  function syncStickyMetrics() {
+    if (document.body.classList.contains('tl-max')) return;
+    var root = document.documentElement;
+    var topbar = document.querySelector('.topbar');
+    var tabs = document.querySelector('.tabs');
+    var filterbar = document.getElementById('filterbar');
+
+    var topbarSticky = topbar && window.getComputedStyle(topbar).position === 'sticky';
+    var topbarH = (topbar && topbarSticky) ? topbar.offsetHeight : 0;
+    var tabsH = tabs ? tabs.offsetHeight : 0;
+    var filterH = filterbar ? filterbar.offsetHeight : 0;
+
+    root.style.setProperty('--sticky-tabs-top', topbarH + 'px');
+    root.style.setProperty('--sticky-filter-top', (topbarH + tabsH) + 'px');
+    root.style.setProperty('--sticky-total-h', (topbarH + tabsH + filterH) + 'px');
+  }
+
+  /**
+   * 根据 window.scrollY 更新吸顶阴影状态，并在外层大幅滚动时收起脱离锚点的 fixed 浮层
+   */
+  function updateStickyScrollState() {
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (!isPageScrolled && y > STICKY_SCROLL_ENTER_PX) {
+      isPageScrolled = true;
+      document.body.classList.add('is-page-scrolled');
+    } else if (isPageScrolled && y <= STICKY_SCROLL_EXIT_PX) {
+      isPageScrolled = false;
+      document.body.classList.remove('is-page-scrolled');
+    }
+
+    // 窄屏下 topbar 滚出视口时，收起页头下拉菜单与铃铛面板
+    var topbar = document.querySelector('.topbar');
+    if (topbar && topbar.getBoundingClientRect().bottom <= 0) {
+      if (window.OB && OB.ui && OB.ui.closeHeaderMenus) OB.ui.closeHeaderMenus();
+    }
+
+    // 外层页面滚动超过阈值时，收起锚定在非吸顶按钮上的 fixed 帮助窗
+    if (Math.abs(y - lastAnchorScrollY) > POPOVER_SCROLL_DISMISS_PX) {
+      if (window.OB && OB.help && OB.help.close) OB.help.close();
+    }
+  }
+
+  function onWindowScroll() {
+    if (scrollRafId) return;
+    scrollRafId = window.requestAnimationFrame(function () {
+      scrollRafId = 0;
+      updateStickyScrollState();
+    });
+  }
+
+  /**
+   * 供帮助弹层等打开时记录基准 scrollY，以及供 Tab 切换时存取各自滚动条位置
+   */
+  function markPopoverOpenScroll() {
+    lastAnchorScrollY = window.scrollY || window.pageYOffset || 0;
+  }
+
+  function onBeforeTabSwitch(currentTabId) {
+    if (currentTabId) {
+      tabScrollMap[currentTabId] = window.scrollY || window.pageYOffset || 0;
+    }
+  }
+
+  function onAfterTabSwitch(nextTabId) {
+    var targetY = tabScrollMap[nextTabId] || 0;
+    window.scrollTo(0, targetY);
+    syncStickyMetrics();
+    updateStickyScrollState();
+  }
+
+  function initStickyHeader() {
+    syncStickyMetrics();
+    updateStickyScrollState();
+    window.addEventListener('scroll', onWindowScroll, { passive: true });
+    window.addEventListener('resize', syncStickyMetrics, { passive: true });
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(syncStickyMetrics);
+      var topbar = document.querySelector('.topbar');
+      var tabs = document.querySelector('.tabs');
+      var filterbar = document.getElementById('filterbar');
+      if (topbar) ro.observe(topbar);
+      if (tabs) ro.observe(tabs);
+      if (filterbar) ro.observe(filterbar);
+    }
+  }
+
+  window.OB = window.OB || {};
+  OB.sticky = {
+    init: initStickyHeader,
+    sync: syncStickyMetrics,
+    markPopoverOpenScroll: markPopoverOpenScroll,
+    onBeforeTabSwitch: onBeforeTabSwitch,
+    onAfterTabSwitch: onAfterTabSwitch
+  };
+})();
+
+
+(接线点：页面初始化时调 OB.sticky.init()；js_maximize.html 的 afterMaximizeChanged() 末尾调 OB.sticky.sync()；Tab 切换函数切换前后调 onBeforeTabSwitch / onAfterTabSwitch。)
+
+4. 边界与风险
+
+旧版浏览器不支持 backdrop-filter：已配置 rgba(255, 255, 255, 0.96) 高不透明白底兜底，即使无模糊也不会透字混乱。
+
+筛选栏在窄窗口折成两行：因为 #filterbar 是吸顶栈最底下一层，它折成两行不会影响上面两层的 top 值，ResizeObserver 也会同步更新 --sticky-total-h。
+
+5. 验证清单
+
+[ ] 时间轴页向下滚至「待排期」：桌面端 topbar + tabs + filterbar 平稳贴顶、阴影柔和渐显，时间轴 toolbar 和「团队周卡片」正常滚走不占屏。
+
+[ ] 状态看板 / 风险清单 / 例会 3 个 Tab 长列表滚动：吸顶效果一致；在「风险清单」滚到底部后点击吸顶的「时间轴」Tab，页面回到时间轴顶部（scrollY = 0），再切回「风险清单」恢复原滚动位置。
+
+[ ] 滚动吸顶状态下点击页头「管理 ▾」和「🔔」：下拉菜单完整盖在 tabs 和 filterbar 之上，绝不被遮挡或错位。
+
+[ ] 滚动吸顶状态下打开、关闭右侧详情信息栏（.drawer）：抽屉紧贴 topbar 下沿，无空白缝隙或穿透。
+
+[ ] 点击「⛶ 最大化」进入全屏及按 Esc 退出最大化：全屏下无空白吸顶占位，退出后 #filterbar 归位并恢复吸顶。
+
+[ ] 窗口缩窄至 ≤ 1180px：两行 .topbar 随滚动自然滚走，tabs + filterbar 自动置顶（top: 0）。
+
+问题 4：图例与使用说明准确性修正及精益求精
+1. 准确性逐项审计表
+模块	现状文案 / 视觉展示	是否准确	审计结论与修正建议
+图例	固定黄色虚线块 1/2 未确认（虚线）	色值失真 + 漏项	实际 1 为紫（--st-1）、2 为橙（--st-2），且未知/空状态也走虚线。应改为真实虚线左色条样式并注明含未填状态。
+图例	固定蓝色实线块 3/4/5 已确认（实线）	色值过于简化	实际 3/4/5 分别为蓝（--st-3）、深蓝（--st-4）、青绿（--st-5），带 3px 实心左条 + 16% 浅底。应展示真实左色条样例并附 3/4/5 三色点。
+图例	灰块 6/7/8 已完成 · 已取消 · 已合并（灰）	漏掉 2 类终态	BoardData.js barStyleOf_ 中 9 Hold 与 已关闭（Closed OP） 同样归为灰条（注：若 barCss() 对未关闭的 6 使用 --st-6 绿、仅对 barStyle==='gray' 用灰，代码实现时直接复用 barCss 同源逻辑生成样例，文案补齐 9 Hold · 已关闭）。
+图例	（缺失） 开发逾期 / 确认逾期条块叠加态	严重缺失	
+
+图 1/3 中 OP-41517、OP-32977 呈现「状态色外框 + 红色内框浅红底」
+，用户看图例完全查不到含义。必须补上开发逾期与确认逾期样例。 
+7efe1d5c-1188-44b1-a68e-9ea0847c5815_dafa2dd4-e8ba-424d-8084-888b774fbdc6_image.png
++ 1
+
+
+图例	（缺失） 个人周负载四色块 + ⚠ + 泳道超载底色	重要缺失	泳道头 0% / 1–79% / 80–100% / >100% 四色、⚠ 挤后标记及泳道 5% 黄/红底色是核心决策信号，应精炼补入图例。
+图例	缓冲期 / ◆ 确认截止 / ⚑ 发布日 / 今天 / Adhoc / 未来4周 / 日历例外	准确，但缺分组与无例外态	平铺 flex-wrap 混在一起难扫读；改成 4 个紧凑分组，无日历例外时展示一行表头标记速查（假/班/加/请/?/→）。
+使用说明 #1	缩放：Ctrl + 滚轮，或工具栏的 2 周 / 4 周 / 8 周	漏项	漏了 季度 预设，且未提 ⛶ 最大化 与 Mac ⌘ + 滚轮。
+使用说明 #2	单击条块看小卡片，双击条块打开信息栏；技术和管理员可以拖动…	基本准确	补充小卡片内也可点「打开详情」，语义更闭环。
+使用说明 #3	…产能和负载仍按周二到周六统计（R10）。	内部黑话外露	删除内部规则编号 （R10），并顺带点明「默认仅展示周二至周六列」。
+使用说明 #4	周日的加班/调休计入下一周（带「→」）；周一的计入同一周，统计周从周二开始	准确但易绕晕	优化措辞：「周一归入当周（周二–周六周期），周日带 → 归入下一统计周」，一眼看懂。
+使用说明 #5, #6	管理员单击表头标 假/班/加/请/?、勾「显示全部日期」或点「日历」	准确	合并为「日历标记（管理员）」一组，两条变一条半，更紧凑。
+使用说明 #7	打开看板、点「今天」按「设置 → 显示范围」显示…	入口名称不准	页头并无「设置」按钮（配置项在管理员的「管理 ▾」内）。改为全角色通用表述。
+使用说明（缺失）	（缺失） 顶部团队周卡片折叠 & 点击泳道头个人负载块查看明细/被挤后需求	高频功能缺失	用户容易不知道泳道头的周负载块可以点击下钻，必须补上。
+
+(注：窄条块溢出文字与待排期列表不放进图例——前者文字本身即自解释，后者是独立列表区块，避免图例过载。)
+
+2. 图例（#tl-legend）最终信息架构与精确中文文案
+
+改为 带标题栏（含 × 关闭）+ 4 行紧凑分组网格（宽度 min(680px, calc(100vw - 32px))）：
+
+头部：图例说明（右上角 × 按钮，支持 Esc 关闭）
+
+分组 1 · 排期条状态：
+
+[虚线左条块] 未确认（虚线）：1 需求中(紫) · 2 待确认(橙) · 未填状态
+
+[实线左条块] 已确认（实线）：3 待开发(蓝) · 4 开发中(深蓝) · 5 测试中(青绿)
+
+[实心灰左条块] 终态 / 已关闭：6 已完成 · 7 已取消 · 8 已合并 · 9 Hold · Closed
+
+[斜纹块] 缓冲期：不计入人员投入
+
+分组 2 · 风险与节点：
+
+[状态左条+红内框浅红底] 开发逾期（已过有效 ETA）
+
+[状态左条+橙框] 确认逾期（已过确认截止）
+
+◆ 确认截止 ⚑ 发布日（有效 ETA） [红虚线] 今天 {动态日期} [Adhoc 红胶囊] 紧急需求（置顶）
+
+分组 3 · 产能与负载：
+
+[灰 0%] 空闲 · [绿 1–79%] 正常 · [黄 80–100%] 饱和 · [红 >100%] 超载（按天统计成员显示天数）
+
+⚠ 当周有低优需求被挤后 [淡黄/淡红泳道底] 该成员当周饱和 / 超载
+
+分组 4 · 周期与日历：
+
+统计窗口：未来 N 周计划 {起止日期} · 表头标记：假 放假 · 班 调休 · 加 加班 · 请 请假 · ? 待定 · → 计入下周
+
+（若有当期日历例外，紧随其后展示原有的具体例外胶囊列表 js_admin_viewfix.html）
+
+3. 使用说明（#tl-help）最终分组结构与精确中文文案
+
+控制在 4 个微分组、共 6 条短句（宽 440px，每条 ≤ 2 行，30 秒扫读完毕）：
+
+头部：时间轴使用说明（右上角 × 按钮）
+
+浏览与视图
+
+平移与缩放：拖动空白处或 Shift + 滚轮 左右平移；Ctrl / ⌘ + 滚轮 或点 2周 / 4周 / 8周 / 季度 切换范围（当前会话内自动保留位置）。
+
+视角与全屏：支持 按人 / 按需求 切换；点 ⛶ 最大化 进入全屏排期，按 Esc 逐层关闭浮窗或退出全屏。
+
+条块与排期
+
+查看与拖拽：单击条块看摘要小卡片，双击（或点卡片「打开详情」）打开右侧信息栏；技术与管理员可拖动条块改期、跨泳道换人。
+
+产能与负载
+
+统计周口径：默认仅显示周二至周六（5 个工作日，勾「显示全部日期」可展开周日、周一）；周一加班/调休归当周，周日（带 →）归下一统计周。
+
+负载下钻：顶部「周卡片」可折叠查看团队产能；单击左侧个人周负载块可查看当周排期构成与 ⚠ 被挤后需求。
+
+日历标记（管理员）
+
+单击日期表头可标 假 / 班 / ? 或按人标 加 / 请；标周日/周一请先勾「显示全部日期」，或右键表头 / 点页头「日历」批量维护。
+
+4. 两个弹层的视觉精修规格与互斥关闭机制
+
+视觉规格统一：
+
+容器：background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+
+最大高度保护：max-height: min(460px, calc(100vh - 96px)); overflow-y: auto;（季度视图日历例外极多时内部优雅滚动，绝不撑出 769px 屏幕底边）。
+
+头部栏：padding: 10px 14px 8px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between;，标题 13px / 600 / #0f172a，关闭按钮 24×24px 圆角 6px 悬停浅灰底 #f1f5f9。
+
+分组排版：组间距 10px，组标题 11px / 600 / #64748b，正文 12px / 400 / #334155 / line-height: 1.5，关键词 font-weight: 600; color: #0f172a;。
+
+图例条块微缩色块（.lg-bar）：width: 22px; height: 12px; border-radius: 3px; position: relative;，左侧直接用 border-left: 3px solid var(--st-3) 还原真实条块结构，颜色直接绑定 var(--st-1)..var(--st-6) 与现有 .is-dev-late / .is-confirm-late 同款色值。
+
+弹层互斥与 Esc 优先级栈：
+
+互斥：打开 #tl-legend 时自动关闭 #tl-help、.cal-pop；打开 #tl-help 时自动关闭 #tl-legend、.cal-pop、.bell-panel、.hdr-menu；同步维护触发按钮的 aria-expanded="true/false" 与激活态样式。
+
+Esc 统一剥洋葱顺序（单次按键只关最顶层，阻止事件继续冒泡触发退出最大化）：
+日历小菜单(.cal-pop) / 帮助(#tl-help) / 图例(#tl-legend) / 铃铛面板(.bell-panel) / 管理菜单(.hdr-menu) → 条块小卡片(.item-card) → 右侧信息栏(.drawer) → 退出最大化(body.tl-max)。
+
+5. 涉及的文件与函数改动清单
+文件	涉及函数 / 选择器	改动说明
+css_timeline.html	#tl-legend, .lg-head, .lg-group, .lg-bar, #tl-help, .help-group	升级分组样式、真实左色条样例、最大高度内部滚动及关闭按钮样式
+js_timeline.html	renderLegend(), toggleLegend(), closeLegend()	重构为 4 分组结构，接入 --st-* 真实状态色、逾期样例、负载四色与 ⚠；补 closeLegend() 导出及打开时关闭 #tl-help
+js_admin_viewfix.html	追加日历例外逻辑（如 appendCalendarExceptionsToLegend）	将日历例外挂载到图例第 4 分组的 #tl-legend-cal-slot 容器内，不破坏分组结构
+js_help.html	renderHelp() / openHelp() / closeHelp()	更新为 4 分组 6 条精炼文案；横向坐标加右边界防溢出 Math.min(left, innerWidth - HELP_POPOVER_WIDTH_PX - POPOVER_VIEWPORT_MARGIN_PX)；打开时关闭 #tl-legend 并调用 OB.sticky.markPopoverOpenScroll()
+js_maximize.html（或全局键盘处理处）	onGlobalKeyDown(e)	在 Escape 分支最前方优先检查并关闭 cal-pop / tl-help / tl-legend / bell-panel / hdr-menu，命中任一时 return 不再往下关卡片或退全屏
+
+关键定位防溢出片段（js_help.html）：
+
+JavaScript
+var HELP_POPOVER_WIDTH_PX = 440;
+var POPOVER_VIEWPORT_MARGIN_PX = 16;
+var POPOVER_OFFSET_Y_PX = 6;
+
+function positionHelpPopover(helpEl, triggerBtn) {
+  var rect = triggerBtn.getBoundingClientRect();
+  var maxLeft = window.innerWidth - HELP_POPOVER_WIDTH_PX - POPOVER_VIEWPORT_MARGIN_PX;
+  var left = Math.max(POPOVER_VIEWPORT_MARGIN_PX, Math.min(rect.left, maxLeft));
+  var top = rect.bottom + POPOVER_OFFSET_Y_PX;
+  helpEl.style.width = HELP_POPOVER_WIDTH_PX + 'px';
+  helpEl.style.left = left + 'px';
+  helpEl.style.top = top + 'px';
+}
+
+6. 边界与风险
+
+js_admin_viewfix.html 追加节点兼容：原逻辑可能是直接往 #tl-legend 末尾 appendChild；在 renderLegend() 中保留或指定第 4 分组容器（或让追加逻辑优先查找 #tl-legend-cal-slot、找不到则降级 #tl-legend），确保日历例外不错位。
+
+单个文件行数红线（≤ 800 行）：改前先检查 js_timeline.html 当前行数；若已接近 750+ 行，将 renderLegend / toggleLegend / closeLegend 与 js_help.html 合并或拆至 js_help.html（改名或维持原 include），严格守住单文件 ≤ 800 行、单函数 ≤ 120 行。
+
+7. 验证清单
+
+[ ] 图例中 1～5 状态色、6～9/Closed 灰条、开发逾期（红内框浅红底）、确认逾期（橙框）、四色负载块及 ⚠ 与画布真实元素逐一比对完全一致。
+
+[ ] 切换到「季度」且存在多条日历例外时打开图例：弹层不超出 769px 屏幕底部，内部可平滑滚动。
+
+[ ] 依次点击「图例」→「ⓘ」→「图例」：两个弹层严格互斥，不会叠罗汉。
+
+[ ] 在普通模式与 ⛶ 最大化（CSS tl-max 态）下打开图例或使用说明，按一次 Esc：仅关闭当前图例/说明，不误关底层抽屉或退出最大化。
+
+五、总体实施顺序与全量回归清单
+推荐分步实施顺序（小步快跑、便于在测试环境 v79 逐项验收）
+
+Step 1（独立低风险）：落地 问题 2（铃铛角标）（仅动 css_admin.html + js_admin_panels.html），控制台模拟 0 / 2 / 9 / 10 / 99 / 100 / 999 截图确认像素居中。
+
+Step 2（核心交互修复）：落地 问题 1（短条块 scheduleUpdateEdges + setTimelineSelection），重点测试单击、悬停、空白失焦、浮窗跳详情、拖拽回滚。
+
+Step 3（全局布局升级）：落地 问题 3（顶部吸顶 css + js_sticky.html），接入 afterMaximizeChanged 与 switchTab，验证 4 个 Tab 滚动、下拉层级与最大化切换。
+
+Step 4（内容与弹层打磨）：落地 问题 4（图例 + 使用说明重构与 Esc/互斥治理），核对各文件行数均 ≤ 800 行、函数 ≤ 120 行、无魔法数字。
+
+既有业务功能防退化回归清单（上线前必测）
+
+[ ] 拖拽排期与冲突检测：技术/管理员横向改期、跨泳道换人、与休假/并行任务冲突时的提示与回滚（callback(null)）正常写回。
+
+[ ] 角色权限隔离：普通业务角色（只读/非技术）悬停、单击、双击查看正常，不可拖动的条块不出现误可拖态；非管理员看不到管理员专属日历写入口。
+
+[ ] 快照刷新与数据同步：点击吸顶后的「刷新」按钮，数据重新拉取后时间轴溢出文字、铃铛角标、吸顶状态、筛选条件全部正常保持。
+
+[ ] 日历标记与例外统计：单击/右键日期表头、页头「日历」批量增删假/班/加/请/?，负载重算与图例第 4 分组的日历例外同步刷新。
+
+[ ] 延期、发布日期同步与邮件/提醒：右侧信息栏修改有效 ETA、计划开始、延期原因保存后，条块逾期样式（is-dev-late）、风险清单计数与铃铛提醒计数正常联动更新。
+
+[ ] 界面最大化全链路：进入最大化 → 筛选器过滤 → 打开/关闭图例与说明 → 打开小卡片与详情抽屉 → Esc / 按钮退出最大化，#filterbar 位置与吸顶行为 100% 复原。
