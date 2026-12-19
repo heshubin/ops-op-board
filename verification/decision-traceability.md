@@ -460,3 +460,12 @@
 | 3 顶部吸顶 | `css_main.html` topbar/tabs/filterbar 桌面 sticky（0/52/96），滚动阈值挂 `is-page-scrolled` 渐显阴影；≤1180px/≤680px topbar 退回 relative；`body.tl-max` 强制 filterbar static 且 scroll-padding 0；新增 `js_sticky.html`（高度同步 ResizeObserver、滚动 rAF、页签滚动记忆、弹层收起、铃铛面板）；`switchTab`、`afterMaximizeChanged`、帮助/日历弹层接入。实测滚动 320 三层停 0/52/96，最大化无空白吸顶条、退出恢复 135，切页签恢复 320，风险页同样吸顶 | `rounds/round-23/impl-log.md`、`test-report.md` |
 | 4 图例 / 使用说明 | 新增 `js_legend.html`：图例 4 组（排期条状态/风险与节点/产能与负载/周期与日历）、真实 `--st-1..6` 微缩条块、逾期框/缓冲/负载四色/泳道底色/⚠、标题栏+关闭、`#tl-legend-cal-slot` 追加日历例外；修正终态文案（去掉不上看板的 9 Hold，Closed OP 保留）；使用说明改 4 组（Browse/条块/负载/日历），补季度、最大化、周卡片按钮、负载下钻、修正 Ctrl+滚轮（删不支持的 ⌘）；两弹层统一标题栏/关闭/Esc/互斥/视口夹取，帮助/日历打开后页面滚动超 24px 自动收起。实测图例 680×366、帮助 440×447 均在视口内；Esc 在最大化下先关图例再退出最大化；模拟日历例外 `放假 12/25` 渲染正常；console 0 error | `rounds/round-23/test-report.md` |
 | 发布 | `clasp push -f` Pushed 80 files → `clasp version v79/v80/v81/v82` → `clasp deploy -i <测试部署> -V 82`；静态检查 `checked 73 bad 0`；未写表格；未推正式仍 v7 @7 | `rounds/round-23/impl-log.md` |
+
+## 34. Round 24 恢复「今天」红色虚线（测试 @83，正式未推）
+
+主人反馈今天红线不见了。今天 12/20 是周日，默认视图隐藏周末，今天线 x=704 与 12/22 周分隔线 `.wk-line`（z-index 1）重合；`.vis-custom-time.board-today` 自初始版本 `z-index:0`，被周分隔线盖住（v79–v82 未改此处）。详见 `rounds/round-24/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 修改 | `css_main.html`：`--z-today: 8→4`；`.vis-custom-time.board-today` 改 `z-index: var(--z-today)`（高于网格/周线 1、低于条块 5），加注释 | `rounds/round-24/impl-log.md` |
+| 验证与发布 | v83 实测 today rect x=704 h=488、border 2px dashed red、z-index=4；截图 `today-fixed-v83.png` 已查看，红线在周分隔线位置可见；console 0 error；只改 CSS 未写表格；未推正式仍 v7 @7 | `rounds/round-24/test-report.md` |

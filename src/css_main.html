@@ -30,7 +30,7 @@
     --shadow-sm: 0 1px 3px rgba(16, 24, 40, .06), 0 1px 2px rgba(16, 24, 40, .04);
     --shadow-md: 0 8px 24px rgba(16, 24, 40, .12);
     --shadow-sticky: 4px 0 10px -4px rgba(16, 24, 40, .08);
-    --z-grid: 1; --z-bar: 5; --z-bar-label: 6; --z-today: 8; --z-sticky-col: 15; --z-sticky-head: 20;
+    --z-grid: 1; --z-today: 4; --z-bar: 5; --z-bar-label: 6; --z-sticky-col: 15; --z-sticky-head: 20;
     --z-dropdown: 35; --z-sticky-filter: 38; --z-sticky-tabs: 39; --z-header: 40; --z-drawer: 50; --z-modal: 60; --z-toast: 70;
     --sticky-tabs-top: 52px; --sticky-filter-top: 96px; --sticky-total-h: 135px;
     /* 6. 字体、动效与无障碍焦点环 */
@@ -460,8 +460,10 @@
   .cur-week-band { display: none; }
   .vis-panel.vis-top .vis-time-axis { position: relative; z-index: 1; }
 
-  /* 今天：红色虚线，标签在线的底部（底部时间轴那一行），不遮挡条块；P2 不透明度降到 0.55 */
-  .vis-custom-time.board-today { background: transparent; width: 0; border-left: 2px dashed var(--red); opacity: .55; pointer-events: none; z-index: 0; }
+  /* 今天：红色虚线，标签在线的底部（底部时间轴那一行）；层级必须高于网格/周分隔线（1）又低于条块（5），
+     否则今天落在被隐藏的周日/周一时会与周分隔线重合而被盖住 */
+  .vis-custom-time.board-today { background: transparent; width: 0; border-left: 2px dashed var(--red); opacity: .55;
+    pointer-events: none; z-index: var(--z-today); }
   .vis-custom-time.board-today > .vis-custom-time-marker { position: absolute; top: auto; bottom: 3px; left: 4px; padding: 1px 7px;
     border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
 
