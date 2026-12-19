@@ -26,8 +26,8 @@
   /** 条块里各部分之间的间距（像素，和 css_main 里 .it 的 gap 一致） */
   const BAR_ITEM_GAP_PX = 6;
 
-  /** 很窄的条块：外侧文字标签与条块的间距、离时间轴可视边缘的最小留白（像素） */
-  const OUT_LABEL_GAP_PX = 6;
+  /** 很窄的条块：溢出文字的最大宽度、离时间轴可视边缘的最小留白（像素） */
+  const OUT_LABEL_MAX_PX = 170;
   const OUT_LABEL_EDGE_PAD_PX = 2;
 
   /** 条块放得下多少文字：全部、只放 OP 号、只放 Adhoc 标签、都不放（伸出可视范围的只留箭头） */
@@ -534,8 +534,9 @@
   }
 
   /**
-   * 放置窄条块的外侧标签：优先放条块右侧，右侧放不下或被邻近条块/标记占用时改放左侧，两边都放不下就保持原样。
-   * @param {Array<HTMLElement>} nodes 需要外侧标签的条块内容
+   * 放置窄条块的溢出文字：默认从条块左侧起向右溢出，右侧空间更大时向右、否则从条块右侧起向左；
+   * 宽度不超过可视区域剩余空间和 OUT_LABEL_MAX_PX，过长省略，避免超出屏幕或挡住操作。
+   * @param {Array<HTMLElement>} nodes 需要溢出显示文字的条块内容
    * @param {HTMLElement} center 时间轴中间面板
    * @return {void}
    */
@@ -544,43 +545,22 @@
       return;
     }
     const panelRect = center.getBoundingClientRect();
-    const obstacles = Array.prototype.map.call(document.querySelectorAll('#timeline .vis-item:not(.vis-background)'), function (el) {
-      return { el: el, rect: el.getBoundingClientRect() };
-    });
+    const inset = BAR_CONTENT_INSET_PX / 2;
     const plans = nodes.map(function (node) {
       const box = node.closest('.vis-item');
-      const outRect = node.querySelector('.bar-out').getBoundingClientRect();
       const boxRect = box.getBoundingClientRect();
-      const width = outRect.width;
-      const height = outRect.height || boxRect.height;
-      const y1 = boxRect.top + (boxRect.height - height) / 2;
-      const y2 = y1 + height;
-      const rightX = boxRect.right + OUT_LABEL_GAP_PX;
-      const leftX = boxRect.left - OUT_LABEL_GAP_PX - width;
-      function fits(x) {
-        if (x < panelRect.left + OUT_LABEL_EDGE_PAD_PX || x + width > panelRect.right - OUT_LABEL_EDGE_PAD_PX) {
-          return false;
-        }
-        return !obstacles.some(function (o) {
-          if (o.el === box || o.rect.width <= 0 || o.rect.height <= 0) {
-            return false;
-          }
-          return o.rect.bottom > y1 && o.rect.top < y2 && o.rect.right > x && o.rect.left < x + width;
-        });
-      }
-      let dir = '';
-      if (fits(rightX)) {
-        dir = 'right';
-      } else if (fits(leftX)) {
-        dir = 'left';
-      }
-      return { node: node, box: box, dir: dir };
+      const roomRight = panelRect.right - OUT_LABEL_EDGE_PAD_PX - (boxRect.left + inset);
+      const roomLeft = (boxRect.right - inset) - panelRect.left - OUT_LABEL_EDGE_PAD_PX;
+      const dir = roomRight >= roomLeft ? 'right' : 'left';
+      const room = Math.max(dir === 'right' ? roomRight : roomLeft, 0);
+      return { node: node, box: box, dir: dir, maxWidth: Math.min(room, OUT_LABEL_MAX_PX) };
     });
     plans.forEach(function (plan) {
+      plan.node.style.maxWidth = Math.floor(plan.maxWidth) + CSS_PX;
       plan.node.classList.toggle('out-right', plan.dir === 'right');
       plan.node.classList.toggle('out-left', plan.dir === 'left');
-      plan.node.classList.toggle('show-out', !!plan.dir);
-      plan.box.classList.toggle('out-label', !!plan.dir);
+      plan.node.classList.toggle('show-out', true);
+      plan.box.classList.toggle('out-label', true);
     });
   }
 

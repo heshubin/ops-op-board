@@ -438,3 +438,13 @@
 |---|---|---|
 | 实现 | 只改 `css_admin.html`：`.lane-load` 列宽与 `.ld` 宽度 48→40px；gap 3px、padding 1.5px 2px、行高、字号、颜色不变 | `rounds/round-21/impl-log.md` |
 | 验证与发布 | 浏览器实测 4 周 7 单行、8 周 7+1、季度 7+5，块 40×27.1、每行 7 个、`badW=0`、`overflow=0`、裁切 0、0 error；截图 `timeline-load-v77-quarter.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-21/test-report.md` |
+
+## 32. Round 22 窄条块文字直接溢出显示、去掉白色附加块（测试 @78，正式未推）
+
+主人反馈窄条块旁的白色标签块不好，要求「可以直接在过窄的需求条上，展示文字，超出来即可……不要太长超出屏幕或者影响其它功能即可」。详见 `rounds/round-22/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 样式 | `css_main.html` `.bar-out` 去掉白底/边框/阴影/padding，改透明文字直接写在条块上（`left:0; color:inherit`），`.out-left` 改 `right:0` 向左溢出 | `rounds/round-22/impl-log.md` |
+| 定位 | `js_timeline.html` `placeOutLabels_` 去掉邻近条块避让，按可视面板左右剩余空间选方向，`maxWidth = min(剩余, OUT_LABEL_MAX_PX=170px)`；删除 `OUT_LABEL_GAP_PX`；`js_timeline_items.html` 更新注释 | 同上 |
+| 验证与发布 | 浏览器实测 8 周视图 3 处窄条块直接显示文字、`background: transparent`、`border: 0`、`white=0`、越界 0、0 error；移到右边缘后 5 处自动 `out-left` 且仍在面板内；截图 `timeline-inline-label-v78.png` 已查看；未写表格；未推正式仍 v7 @7 | `rounds/round-22/test-report.md` |

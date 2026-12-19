@@ -441,13 +441,11 @@
   .vis-item.vis-range .it.nm-off > .nm { display: none; }
   .vis-item.vis-range .it.text-off > :not(.edge):not(.bar-out) { display: none; }
   .vis-item.vis-range .it.pill-only > :not(.edge):not(.pill):not(.bar-out) { display: none; }
-  /* 很窄的条块（1 天等）：内部放不下文字时，在条块外侧显示完整可读的小标签，不改变条块宽度和拖拽 */
-  .vis-item.vis-range .it > .bar-out { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  /* 很窄的条块（1 天等）：内部放不下文字时，直接把文字写在条块上并允许溢出，不加白底附加块，不改变条块宽度和拖拽 */
+  .vis-item.vis-range .it > .bar-out { position: absolute; left: 0; top: 50%; transform: translateY(-50%);
     visibility: hidden; width: max-content; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border);
-    box-shadow: var(--shadow-xs); color: var(--ink); font-size: 11px; font-weight: 500; line-height: 16px;
-    pointer-events: none; z-index: 4; }
-  .vis-item.vis-range .it.out-left > .bar-out { left: auto; right: calc(100% + 6px); }
+    color: inherit; font-size: 11px; font-weight: 500; line-height: 16px; pointer-events: none; z-index: 4; }
+  .vis-item.vis-range .it.out-left > .bar-out { left: auto; right: 0; }
   .vis-item.vis-range.out-label > .vis-item-overflow { overflow: visible !important; }
   .vis-item.vis-range .it.show-out > .bar-out { visibility: visible; }
   .vis-item.vis-range .it.show-out > .op, .vis-item.vis-range .it.show-out > .nm, .vis-item.vis-range .it.show-out > .sub { display: none; }

@@ -409,7 +409,7 @@
     const right = el('span', 'edge edge-r', T.EDGE_RIGHT_SOFT);
     right.title = fmtMd(seg.end);
     node.appendChild(right);
-    // 很窄的条块内部放不下文字时，在条块外侧显示可读标签（位置由 js_timeline 的 updateEdges 决定）
+    // 很窄的条块内部放不下文字时，直接把文字写在条块上并允许溢出（位置和最大宽度由 js_timeline 的 updateEdges 决定）
     if (data.role !== TL_ROLE.SUM) {
       node.appendChild(el('span', 'bar-out', barOutText(item, data)));
     }
