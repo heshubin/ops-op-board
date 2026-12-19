@@ -479,3 +479,13 @@
 | 视觉 | `css_main.html`：`is-hidden-day` 时 `.board-today` 改 3px 红实线 + 左右白描边；胶囊白描边、hover 提亮、可点；普通日期保持原虚线 | `rounds/round-25/impl-log.md` |
 | 交互 | 新增 `js_today.html`：`isTodayColumnHidden()` 判断今天落在隐藏周日/周一（`!VS.showAllDates`、`HIDDEN_WEEKDAYS`、`CAL.extra` 无今日）；隐藏态胶囊 `今天 12/20（日） · 点击显示`、title、role=button；点击复用工具栏 `all-dates-switch` 开关展开今日列；取消勾选自动恢复隐藏提示；`renderTimeline` 每次同步；`ConstantsUiUx3` 加文案与帮助一条 | 同上 |
 | 验证与发布 | v84 实测隐藏态 class `is-hidden-day`、border `3px solid red`、白 shadow、胶囊 159×23 可点；真实点击后 `VS.showAllDates=true`、checkbox 勾选、红线 x 704→682 进周日列、恢复 `2px dashed`、胶囊回 `今天 12/20`；取消勾选回到隐藏提示；截图 `v84-today-hidden-label.png`、`v84-today-revealed.png` 已查看；0 error；未写表格；未推正式仍 v7 @7 | `rounds/round-25/test-report.md` |
+
+## 36. Round 26 正式环境发布 v8（@7 → @8）
+
+主人确认「对比后推送并发布正式环境」。详见 `rounds/round-26/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 发布前对比 | 正式线上源码与 git `c633afc`（正式 v7）逐文件一致（`PROD MATCHES c633afc (v7) EXACTLY`），无正式漂移/独有文件；差异仅为测试 @84 已验收改动 | `rounds/round-26/test-report.md` |
+| 发布 | `clasp -P .clasp.prod.json push -f`（81 文件）→ `version "v8: ..."`（Created version 8）→ `deploy -i <正式部署> -V 8`（@8）；未新建部署、未动「PD 看板 应用」 | `rounds/round-26/impl-log.md` |
+| 验证 | 回读正式项目 81 文件与本地哈希一致（`PROD REMOTE MATCHES LOCAL`）；正式入口只读打开标题 Ops Board、tabs 108/108/9/例会、新版视觉与 `syncTodayMarker` 生效、console 0 error、截图 `prod-v8-check.png` 已查看；未写正式表 | `rounds/round-26/test-report.md` |
