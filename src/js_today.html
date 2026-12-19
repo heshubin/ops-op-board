@@ -1,0 +1,73 @@
+<!--
+  今天红线增强（Round 25）：
+  - 今天落在默认隐藏的周日/周一（或红线和周分隔线重合）时，给今天线加 is-hidden-day：
+    变实线 + 白边，底部「今天 12/20」胶囊变成「今天 12/20（日）· 点击显示」；
+  - 点击胶囊等价于勾选工具栏「显示全部日期」，立刻展开今天所在列，红线不再和周分隔线叠在一起。
+  - 普通日期（今天在可见列内）保持原来的红色虚线，不显示点击提示。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 今天所在列当前是否被隐藏（周日 / 周一且未显示全部日期，且没有调休上班 / 加班等例外） */
+  function isTodayColumnHidden() {
+    if (!OB.data || VS.showAllDates) {
+      return false;
+    }
+    const todayIso = OB.data.today;
+    const weekday = isoToDate(todayIso).getDay();
+    if (OB.ui.VIEW.HIDDEN_WEEKDAYS.indexOf(weekday) < 0) {
+      return false;
+    }
+    const extra = (typeof CAL !== 'undefined' && CAL && CAL.extra) || {};
+    return !extra[todayIso];
+  }
+
+  /** 让「显示全部日期」开关和今天的红线 / 胶囊样式与当前状态一致 */
+  function syncTodayMarker() {
+    const node = document.querySelector('#timeline .vis-custom-time.board-today');
+    const marker = node ? node.querySelector('.vis-custom-time-marker') : null;
+    if (!node || !marker || !OB.data) {
+      return;
+    }
+    const hidden = isTodayColumnHidden();
+    node.classList.toggle('is-hidden-day', hidden);
+    const normalText = OB.T.TODAY + ' ' + fmtMd(OB.data.today);
+    const hiddenText = OB.T.TODAY + ' ' + fmtMdw(OB.data.today) + UXT.TODAY_HIDDEN_SUFFIX;
+    const text = hidden ? hiddenText : normalText;
+    if (marker.textContent !== text) {
+      marker.textContent = text;
+    }
+    const title = hidden ? UXT.TODAY_HIDDEN_TITLE : '';
+    marker.title = title;
+    node.title = title;
+    marker.setAttribute('role', hidden ? 'button' : '');
+    marker.setAttribute('aria-label', hidden ? hiddenText + OB.T.SEPARATOR + UXT.TODAY_HIDDEN_TITLE : '');
+    if (!node.__todayBound) {
+      node.__todayBound = true;
+      node.addEventListener('click', function (event) {
+        if (!node.classList.contains('is-hidden-day')) {
+          return;
+        }
+        event.stopPropagation();
+        const checkbox = document.querySelector('#tl-toolbar .all-dates-switch input');
+        if (checkbox && !checkbox.checked) {
+          checkbox.click();
+        }
+        syncTodayMarker();
+      });
+    }
+  }
+
+  const baseTodayRenderTimeline = renderTimeline;
+  renderTimeline = function () {
+    baseTodayRenderTimeline.apply(null, arguments);
+    syncTodayMarker();
+    const checkbox = document.querySelector('#tl-toolbar .all-dates-switch input');
+    if (checkbox && !checkbox.__todayBound) {
+      checkbox.__todayBound = true;
+      checkbox.addEventListener('change', function () {
+        setTimeout(syncTodayMarker, 0);
+      });
+    }
+  };
+</script>

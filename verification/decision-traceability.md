@@ -469,3 +469,13 @@
 |---|---|---|
 | 修改 | `css_main.html`：`--z-today: 8→4`；`.vis-custom-time.board-today` 改 `z-index: var(--z-today)`（高于网格/周线 1、低于条块 5），加注释 | `rounds/round-24/impl-log.md` |
 | 验证与发布 | v83 实测 today rect x=704 h=488、border 2px dashed red、z-index=4；截图 `today-fixed-v83.png` 已查看，红线在周分隔线位置可见；console 0 error；只改 CSS 未写表格；未推正式仍 v7 @7 | `rounds/round-24/test-report.md` |
+
+## 35. Round 25 今天落在隐藏列时的直观视觉 + 一键展开（测试 @84，正式未推）
+
+主人问「红色虚线和底线叠一起时不好识别，有什么刚好的交互吗」。详见 `rounds/round-25/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 视觉 | `css_main.html`：`is-hidden-day` 时 `.board-today` 改 3px 红实线 + 左右白描边；胶囊白描边、hover 提亮、可点；普通日期保持原虚线 | `rounds/round-25/impl-log.md` |
+| 交互 | 新增 `js_today.html`：`isTodayColumnHidden()` 判断今天落在隐藏周日/周一（`!VS.showAllDates`、`HIDDEN_WEEKDAYS`、`CAL.extra` 无今日）；隐藏态胶囊 `今天 12/20（日） · 点击显示`、title、role=button；点击复用工具栏 `all-dates-switch` 开关展开今日列；取消勾选自动恢复隐藏提示；`renderTimeline` 每次同步；`ConstantsUiUx3` 加文案与帮助一条 | 同上 |
+| 验证与发布 | v84 实测隐藏态 class `is-hidden-day`、border `3px solid red`、白 shadow、胶囊 159×23 可点；真实点击后 `VS.showAllDates=true`、checkbox 勾选、红线 x 704→682 进周日列、恢复 `2px dashed`、胶囊回 `今天 12/20`；取消勾选回到隐藏提示；截图 `v84-today-hidden-label.png`、`v84-today-revealed.png` 已查看；0 error；未写表格；未推正式仍 v7 @7 | `rounds/round-25/test-report.md` |

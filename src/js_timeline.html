@@ -715,6 +715,7 @@
       saveViewState();
       TL.timeline.setOptions({ hiddenDates: hiddenDatesFor(TL.timeline.getWindow()) });
     });
+    allDates.classList.add('all-dates-switch');
     append(bar, [groupSeg, zoomSeg, navSeg, append(el('label', 'switch'), [el('span', 'lbl-long', T.JUMP), jump]), allDates]);
     if (OB.visitor.isAdmin) {
       const showAll = checkField(T.SHOW_ALL, VS.showAll, function (on) {
