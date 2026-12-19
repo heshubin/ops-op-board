@@ -489,3 +489,12 @@
 | 发布前对比 | 正式线上源码与 git `c633afc`（正式 v7）逐文件一致（`PROD MATCHES c633afc (v7) EXACTLY`），无正式漂移/独有文件；差异仅为测试 @84 已验收改动 | `rounds/round-26/test-report.md` |
 | 发布 | `clasp -P .clasp.prod.json push -f`（81 文件）→ `version "v8: ..."`（Created version 8）→ `deploy -i <正式部署> -V 8`（@8）；未新建部署、未动「PD 看板 应用」 | `rounds/round-26/impl-log.md` |
 | 验证 | 回读正式项目 81 文件与本地哈希一致（`PROD REMOTE MATCHES LOCAL`）；正式入口只读打开标题 Ops Board、tabs 108/108/9/例会、新版视觉与 `syncTodayMarker` 生效、console 0 error、截图 `prod-v8-check.png` 已查看；未写正式表 | `rounds/round-26/test-report.md` |
+
+## 37. Round 27 两日窄条块也显示完整溢出标题（测试 @86，正式仍 v8 @8）
+
+主人截图反馈「占一个日期的标题出来了，占两个日期的标题没有展示出来」。详见 `rounds/round-27/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 根因与修改 | `outLabelNeeded_()` 原来只在 `BAR_FIT.NONE/PILL_ONLY` 返回 true；两日条块 `BAR_FIT.OP_ONLY` 不加外侧标签，内部只剩 `OP-4…`。`js_timeline.html` 条件加入 `BAR_FIT.OP_ONLY` | `rounds/round-27/impl-log.md` |
+| 验证与发布 | v86 实测两日条块 `OP-41622 APP 升级…` boxW 63 → `nm-off out-right show-out`、外侧完整文字宽 170px、在面板内；`nm-off/text-off` 未显示 0、越界 0、刷新后 0 error；截图 `v86-two-day-title.png` 已查看；只改前端渲染，未写表格；正式仍 v8 @8 | `rounds/round-27/test-report.md` |

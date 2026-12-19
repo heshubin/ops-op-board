@@ -537,7 +537,8 @@
     if (!out || node.classList.contains('role-sum')) {
       return false;
     }
-    if (fit === BAR_FIT.NONE || fit === BAR_FIT.PILL_ONLY) {
+    // 连 OP 号 + 名称都放不下（只剩「OP-4…」）时也显示外侧文字，避免占两天的条块只看到被截断的 OP 号
+    if (fit === BAR_FIT.NONE || fit === BAR_FIT.PILL_ONLY || fit === BAR_FIT.OP_ONLY) {
       return true;
     }
     if (!node.classList.contains('role-child')) {
