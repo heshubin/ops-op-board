@@ -1,0 +1,574 @@
+针对天天打开的高密度内部工作台，设计升级的核心准则是：平时安静隐形、等待时消解焦虑、关键节点给一点克制的温度，且在空闲状态下保持 0fps（无常驻循环耗电动画）。
+
+以下按 6 个专题给出可直接落地的视觉参数、CSS/JS 代码片段、文案与素材处理方案。
+
+1. 标题与页头 Lockup 重塑（含页头吉祥物评估）
+现状诊断
+
+目前在 32px 红色圆形 Logo 右侧，「YAMI 亚米」粗体在上、「Ops × Tech 看板」以 12px #6b7280 灰字缩在下方，导致母品牌压过了实际高频使用的工具名称，显得松散且缺少年轻科技团队的利落感
+。   
+03-header-closeup.png
+
+两个重设计方案（均保留红标 Logo +「YAMI 亚米」字标，适配 52px 页头）
+
+方案 A（保守精致 · 推荐）：单行面包屑级联式（Linear / Stripe 工具流）
+
+结构：[红圆 Logo 30px] + YAMI 亚米（紧凑品牌前缀） + 1px 斜向/垂直浅灰分割线 + Ops × Tech 看板（提格为 15px 主标题） + [测试] 微胶囊。
+
+精髓：把原本上下两行摊开成紧凑单行，主标题字号升至 15px、#111827 深色；中间的 × 使用品牌红 #e60012 并略微加粗，与左侧红圆 Logo 里的白色交叉符号形成几何呼应。1440px 宽屏下页头中部原本有约 350px+ 留白，横向完全放得下
+。   
+01-timeline.png
++ 1
+
+方案 B（稍有个性）：双行主次反转式（更省横向宽度）
+
+结构：保留双行纵向叠放，但上下权重对调——第一行做 10.5px 精致眉标 YAMI 亚米 · WORKBENCH（字距拉开 0.08em，深灰 #6b7280）；第二行做 15px 主标题 Ops × Tech 看板（#111827，font-weight: 700），其中 × 放在一个极淡的 16×16px 浅红圆角底块（rgba(230, 0, 18, 0.08)，字色 #e60012）里，像一枚精致的连接铆钉。
+
+与右侧「环境徽章 + 今天/周期胶囊」的视觉平衡
+
+测试 徽章：紧跟主标题右侧（间距 8px），高度从略显松散的胶囊收紧为 20px 高的小方圆标签（border-radius: 5px; font-size: 11px; padding: 0 6px），明确归属“系统名称+环境”这一组。
+
+CN 今天… 胶囊：与左侧品牌组拉开 14px 间距；把开头的 CN 做成胶囊内嵌浅灰底小块（background: #eef0f4; color: #374151; font-weight: 600; border-radius: 4px; padding: 1px 5px），日期与周期数字统一开启 tabular-nums，中间圆点 · 设为 #cbd5e1，信息层次立刻清晰。
+
+可直接落地的 CSS（以推荐的方案 A 为例，兼容 1440 与 1180 窄屏）
+CSS
+/* 页头左侧品牌与环境区 */
+.hdr-brand-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hdr-logo {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.hdr-lockup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* 母品牌前缀：紧凑克制 */
+.hdr-org {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4b5563;
+  letter-spacing: 0.05em;
+}
+
+/* 14度微倾分割线，比死板竖线更有现代感 */
+.hdr-sep {
+  width: 1px;
+  height: 13px;
+  background: #d1d5db;
+  transform: rotate(14deg);
+  align-self: center;
+}
+
+/* 工具主标题：提气、高对比 */
+.hdr-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.hdr-title-cross {
+  color: #e60012;
+  font-weight: 700;
+  margin: 0 3px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* 环境微标签 */
+.hdr-env-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+
+/* 今天/周期胶囊精修 */
+.hdr-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  margin-left: 4px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #4b5563;
+  font-variant-numeric: tabular-nums;
+}
+
+.hdr-context-region {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* <= 1180px 窄屏适配：收紧间距，隐藏母品牌前缀只留红圆 Logo + 主标题，省出 ~72px */
+@media (max-width: 1180px) {
+  .hdr-org,
+  .hdr-sep {
+    display: none;
+  }
+  .hdr-title {
+    font-size: 14px;
+  }
+}
+
+页头是否放吉祥物？放哪、多大、怎么动？
+
+建议放 1 只，但不要放 3D 版，也不要紧挨左侧红色 Logo（红围巾吉祥物贴着红圆 Logo 会形成两团红色色块打架）。
+
+最佳位置与尺寸：选用 线稿风小米站立（图8），尺寸 22×22px，安静放在页头右侧 更新于 03:30 的左侧（作为“同步值班员”小图标）。
+
+动效克制原则：
+
+平时（99% 时间）：完全静止（opacity: 0.88），不眨眼、不乱晃。
+
+后台静默刷新时：随「正在同步…」做极轻的上下呼吸微摆（translateY(-1.5px) rotate(-3deg ~ 3deg)，周期 0.9s），同步结束即停。
+
+鼠标悬停彩蛋：Hover 时轻轻歪头致意一次（transform: rotate(8deg) translateY(-1px)，180ms cubic-bezier(.2,.7,.2,1)），title 提示 小米值班中 · 上次同步 03:30。
+
+2. 视图切换动效（「快而不飘」+ 避开 vis-timeline 陷阱）
+核心架构判断
+
+切忌双视图叠放交叉淡出（Cross-fade）：B2B 复杂表格/甘特图如果旧视图做 150ms 淡出，两个重 DOM 容器同时在文档流或绝对定位重叠，不仅文字重影显脏，还会造成滚动条闪烁。旧视图应立即 hidden，只给新视图做 160ms 极短进场。
+
+避开 vis-timeline 两个致命坑：
+
+不要对 #view-timeline 做 scale() 动画，否则动画中途 vis 测算列宽和条块溢出文字（updateEdges）会产生像素误差。
+
+动画结束后不能残留 transform: translateX(0)（不要用保留 transform 的 forwards），因为非 none 的 transform 会创建新的包含块，导致视图内部任何 position: fixed 弹层（如帮助窗、日历小弹窗）坐标基准全部错位！
+
+推荐参数与 CSS / JS 时序
+
+动效规格：时长 160ms，位移 方向感知 ±6px（从左往右切 Tab 时新视图从 +6px -> 0 滑入，从右往左切时从 -6px -> 0 滑入），缓动沿用现有 cubic-bezier(.2, .7, .2, 1)，不做卡片分层瀑布流（高频切换下分层错峰几周后就会让人觉得拖沓）。
+
+Tab 下划线：改为单根共享 .tabs-ink 指示条平滑滑行（180ms cubic-bezier(.2, .7, .2, 1)）。
+
+CSS
+/* Tab 栏共享滑动下划线 */
+.tabs {
+  position: relative;
+}
+.tabs .tab.active {
+  border-bottom-color: transparent; /* 原静态底边交由滑块接管 */
+}
+.tabs-ink {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: var(--ink-w, 64px);
+  background: #3a6fd8;
+  border-radius: 2px 2px 0 0;
+  transform: translateX(var(--ink-x, 24px));
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+
+/* 视图进场：快起稳停，结束后回到无 transform 的干净状态 */
+@keyframes obViewEnterFromRight {
+  from { opacity: 0; transform: translateX(6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes obViewEnterFromLeft {
+  from { opacity: 0; transform: translateX(-6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.view-panel.is-entering-right {
+  animation: obViewEnterFromRight 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.view-panel.is-entering-left {
+  animation: obViewEnterFromLeft 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs-ink { transition: none; }
+  .view-panel.is-entering-right,
+  .view-panel.is-entering-left { animation: none; }
+}
+
+JavaScript
+// 视图切换轻量时序（约 30 行，不触发 vis 重复重排）
+var TAB_ORDER = ['timeline', 'kanban', 'risk', 'meeting'];
+var tabScrollCache = {};
+
+function switchViewWithMotion(prevId, nextId, tabBtnEl) {
+  if (prevId === nextId) return;
+  // 1. 先存旧视图滚动位置
+  if (prevId) tabScrollCache[prevId] = window.scrollY || 0;
+
+  // 2. 驱动 Tab 底部蓝条滑行
+  var tabsNav = tabBtnEl && tabBtnEl.parentElement;
+  if (tabsNav && tabBtnEl) {
+    tabsNav.style.setProperty('--ink-x', tabBtnEl.offsetLeft + 'px');
+    tabsNav.style.setProperty('--ink-w', tabBtnEl.offsetWidth + 'px');
+  }
+
+  // 3. 同步显隐切换（旧视图立即隐藏，新视图立即挂载以保证测量宽度准确）
+  var prevEl = document.getElementById('view-' + prevId);
+  var nextEl = document.getElementById('view-' + nextId);
+  if (prevEl) prevEl.hidden = true;
+  if (!nextEl) return;
+  nextEl.hidden = false;
+
+  // 4. 同步恢复目标 Tab 滚动位置，避免闪烁
+  window.scrollTo(0, tabScrollCache[nextId] || 0);
+
+  // 5. 若切回时间轴，在首帧绘制前静默同步一次宽度/溢出文字（此时无 scale，尺寸精确）
+  if (nextId === 'timeline' && window.OB && OB.timeline) {
+    if (OB.timeline.onTabShown) OB.timeline.onTabShown();
+  }
+
+  // 6. 挂载 160ms 方向微进场类，动画结束即移除，确保常态 transform 为 none
+  var dirClass = TAB_ORDER.indexOf(nextId) >= TAB_ORDER.indexOf(prevId)
+    ? 'is-entering-right'
+    : 'is-entering-left';
+  nextEl.classList.remove('is-entering-right', 'is-entering-left');
+  void nextEl.offsetWidth; // 触发重启动画
+  nextEl.classList.add(dirClass);
+  nextEl.addEventListener('animationend', function clearAnim() {
+    nextEl.classList.remove('is-entering-right', 'is-entering-left');
+    nextEl.removeEventListener('animationend', clearAnim);
+  });
+}
+
+3. 加载与等待动效（化解 Apps Script 2–4 秒固定延迟）
+3a) 冷启动骨架屏：结构化甘特底纹 + 大米推车两段式反馈
+
+底层骨架：保留现有灰色骨架区域，但切成左 330px 人员列 + 右侧 5 行错落的浅灰圆角条块占位（透明度 0.55），叠加一层 1.6s 柔和扫光（#eef0f4 -> #f7f8fa -> #eef0f4），让大脑提前建立时间轴的空间预期。
+
+前景微舞台（不浮夸、有辨识度）：在骨架中央悬浮一张紧凑白底小卡（260×88px，圆角 12px，1px solid #e5e7eb）：
+
+左侧放压缩后的 3D 大米推购物车（图4，显示尺寸 52×48px）：做轻快的推行步态微弹（translateY(0 -> -2.5px) rotate(0 -> 1.2deg)，周期 0.52s ease-in-out infinite alternate），车轮后方用 2 个 4px 纯 CSS 浅灰小圆点做向后飘散的轻尘（无需拆解图片改车轮）。
+
+右侧配两段式诚实文案（利用人类对“阶段推进”的时间感知，把 3.5 秒拆成两段，体感等待缩短近一半）：
+
+0 ~ 1.8s：大米正在装载排期数据…
+
+1.8s 之后（定时器自动切换）：正在核算周产能与风险项…
+
+卡片底部嵌一条 2px 浅灰轨道，内含缓动推进的假进度条（前 2.5s 平滑走到 82% 悬停，数据返回瞬间 120ms 冲到 100% 并淡出）。
+
+3b) 后台静默刷新：复用顶部既有 2px 红条 + 值班小米微动
+
+页面最顶端已经有一条 2px 高的 #e60012 品牌红细线
+。直接复用这条 2px 顶条作为全局同步流光轨，零新增高度、完全不挡任何点击：   
+01-timeline.png
++ 2
+
+同步中（body.is-syncing）：
+
+顶部 2px 红条上滑过一道柔和的高光束（linear-gradient(90deg, transparent, rgba(255,255,255,0.85), transparent)，1.1s linear infinite）。
+
+页头右侧 22px 线稿小米轻轻上下微摆，旁边文字显示 正在同步…（刷新按钮图标保持低速旋转）。
+
+同步完成瞬间：小米停稳，文字变成 刚刚更新 · 03:32，左侧亮起一颗 6px 翠绿圆点（#10b981）停留 2.5s 后淡去。
+
+CSS
+/* 复用页头顶部 2px 品牌条作为静默刷新流光轨 */
+.topbar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #e60012;
+  overflow: hidden;
+  z-index: 2;
+}
+
+body.is-syncing .topbar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.88) 50%, transparent 100%);
+  animation: obTopSyncBeam 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@keyframes obTopSyncBeam {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(390%); }
+}
+
+/* 值班小米同步微动作 */
+body.is-syncing .hdr-mascot-xiaomi {
+  animation: obMascotBob 0.85s ease-in-out infinite alternate;
+}
+@keyframes obMascotBob {
+  from { transform: translateY(0) rotate(-2deg); }
+  to   { transform: translateY(-2px) rotate(3deg); }
+}
+
+3c) Canvas vs. 纯 CSS 评估与性能边界
+
+结论：全程优先纯 CSS（transform + opacity），不引入 Canvas 粒子循环。
+
+工程原因：GAS 接口返回数据的那一刻，JS 主线程正忙于解析 JSON、构建 vis.DataSet 和重算表格。此时若跑着 requestAnimationFrame 的 Canvas 动画，恰恰会在数据落地的 200ms 里掉帧卡顿；而纯 CSS transform / opacity 运行在浏览器合成器线程（Compositor Thread），主线程繁忙时依然能保持 60fps，且至少节省 70–100 行物理演算 JS 代码。
+
+严格资源指标：
+
+常态空闲帧率：0fps（无任何 infinite 动画在后台空跑）。
+
+冷启动骨架节点：仅在 #tl-skeleton 内存在，首屏渲染完成后直接 skeletonEl.remove() 释放 DOM。
+
+完成庆祝彩屑节点：单次最多生成 12 个 临时 <i> 节点，局部限制在右下角 Toast 上方 180×120px 区域（pointer-events: none），1150ms 动画结束后立即一次性从 DOM 销毁。
+
+4. 完成任务的小庆祝（「6.已完成」专属轻反馈）
+触发边界（防滥用、防打扰）
+
+唯一触发条件：仅当需求的 statusKind 从非 6 变更为 6（6.已完成），且后端写回/状态保存成功（含看板拖入 6.已完成 列确认归档后、或右侧抽屉改为 6.已完成 点击保存成功后）才触发。
+
+不触发场景：页面初始加载、快照刷新、已经是 6.已完成 的卡片修改其他字段、拖入 7.已取消 / 8.已合并 / 9.Hold、点击 Toast 上的「撤销」回滚。
+
+短时连击收敛：若用户在 15 秒 内连续完成多张卡，第 2 张起彩屑减半（6 粒），文案自动切换为连击计数，清爽不腻。
+
+视觉编排与文案设计
+
+空间位置：附着在现有的右下角成功 Toast 左上沿——线稿风小米举红旗（图9，42×42px） 从 Toast 顶边后面欢快探出头来，挥动两次小红旗，周围迸发 12 粒 微型几何彩屑，完全不遮挡 Toast 右侧的「撤销」按钮，也不阻挡画布任何点击。
+
+轮换中文文案池（简短、有职场伙伴感、不油腻）：
+
+常规随机 1：OP-41460 已完成 · 漂亮，又落袋一项
+
+常规随机 2：OP-41460 已归档完成 · 稳步推进中
+
+常规随机 3：OP-41460 已完成 · 辛苦啦，进度 +1
+
+若该需求带 Adhoc 标签：OP-41460 紧急项已拿下 · 响应神速
+
+当日该用户累计完成 >= 3 项：OP-41460 已完成 · 今日第 N 项收官
+
+彩屑精确参数：
+
+数量与尺寸：12 粒（5×3px 圆角小矩形与 4×4px 小菱形交替）。
+
+配色（严守现有 Token）：品牌红 #e60012（3 粒）、主操作蓝 #3a6fd8（3 粒）、完成绿 #10b981（4 粒）、暖琥珀 #f59e0b（2 粒）。
+
+轨迹与时长：利用 CSS 变量 --dx（-56px ~ +56px）、--dy（-26px ~ -54px）、--rot（-140deg ~ +160deg），时长 950ms ~ 1150ms，先快冲再微落淡出（cubic-bezier(.15, .8, .3, 1)）。
+
+CSS
+/* Toast 顶部探出举旗小米 */
+.toast.is-celebrating {
+  position: relative;
+  overflow: visible;
+  border-left: 3px solid #10b981;
+}
+
+.toast-mascot-cheer {
+  position: absolute;
+  top: -30px;
+  left: 12px;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+  transform-origin: 45% 90%;
+  animation:
+    obCheerPop 0.22s cubic-bezier(0.2, 0.85, 0.3, 1.15) forwards,
+    obFlagWave 0.32s 0.22s ease-in-out 2;
+}
+
+@keyframes obCheerPop {
+  from { opacity: 0; transform: translateY(12px) scale(0.82); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes obFlagWave {
+  0%, 100% { transform: rotate(0deg); }
+  40%      { transform: rotate(-6deg); }
+  80%      { transform: rotate(5deg); }
+}
+
+/* 12 粒轻量 CSS 变量彩屑 */
+.toast-confetti-wrap {
+  position: absolute;
+  top: -6px;
+  left: 32px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.toast-confetti-dot {
+  position: absolute;
+  width: 5px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--c, #10b981);
+  animation: obConfettiBurst var(--dur, 1s) cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes obConfettiBurst {
+  0%   { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  65%  { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 18px)) rotate(calc(var(--rot) * 1.3)) scale(0.85); }
+}
+
+/* 无障碍减动效降级：零彩屑、零弹跳，仅静态渐显举旗徽标 + 绿色左边框 */
+@media (prefers-reduced-motion: reduce) {
+  .toast-confetti-wrap { display: none !important; }
+  .toast-mascot-cheer {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+5. 大米与小米的角色分工、体积压缩红线与场景矩阵
+角色人格与风格分工
+
+风格统御原则：「3D 仅作开场舞台，线稿融入日常工作」。工作台内部全是 1px 描边、白底圆角卡片，线稿风黑边白底红点缀与 UI 语言浑然一体；3D 仅用于冷启动加载卡，避免日常界面里 3D 与扁平 UI 打架。
+
+大米 Dami（红围裙实干店长）：负责数据搬运、空状态兜底、风险清零表扬。
+
+小米 Xiaomi（红围巾敏捷信使）：圆润 1:1 比例在小尺寸下识别度远高于全身大米，专门负责页头 22px 同步状态陪伴与右下角完成举旗庆祝。
+
+素材压缩与内联体积预算（严守 GAS 单页加载速度与 800 行限制）
+
+原图若直接转 Base64 会增加约 33% 字符体积（例如 447KB 的图4会变成约 596KB 纯文本，拖慢 GAS 首屏 HTML 传输）。入库前请先做一次离线瘦身，并将所有 data: URI 集中存放在单独的 html_mascots.html（通过 JS 字典或 <template> 引用），不占业务 CSS/JS 文件的 800 行额度：
+
+原素材文件	原始规格	建议处理规格与格式	预计压缩后体积（Base64 后）	是否采用与定位
+图4：3D 大米推购物车	698×640 (447KB)	缩至 112×104px（2x 视网膜屏够用），转透明 WebP (Q80)	约 6–9KB（Base64 约 8–12KB）	
+
+采用：仅用于冷启动骨架屏中央加载卡
+ 
+08b010d2-b4a4-4f2a-8bae-43d4e09c9b03_c19bf594-3393-4277-ac2a-5618e4f151ab_大米.png
+
+
+图5：3D 小米飞包裹	293×228 (82KB)	建议暂不内联（若做重大版本更新弹窗，缩至 96×75px WebP）	0KB（若启用约 4–6KB）	
+
+暂存不用：避免与 3D 大米及日常线稿混用导致风格发散
+ 
+64d048f6-cc3f-4d4a-b3ce-cc88f9c1ef42_fb1412e2-3f45-447e-b35e-3d6879908285_小米.png
+
+
+图6：线稿大米抱心	2178×2178 PNG	优先转精简 SVG；或缩至 128×128px WebP (Q82)	约 2–4KB（Base64 约 3–5.5KB）	
+
+采用：仅用于「风险清单」当前范围 0 风险全清态
+ 
+6a1dab91-2195-418e-874e-79cff080039b_2e4eccbf-187c-47d2-9010-cab26ddad4ad_YAMI Mascot-Dami (3).png
+
+
+图7：线稿大米站立	2178×2178 PNG	优先转精简 SVG；或缩至 120×120px WebP (Q82)	约 2–4KB（Base64 约 3–5.5KB）	
+
+采用：筛选结果为空（0 条匹配需求）或例会未设基线提示
+ 
+8620444d-a88d-43b4-b809-93607819f070_aacf3e2d-dfc5-44aa-8806-42730062db00_YAMI Mascot-Dami (5).png
+
+
+图8：线稿小米站立	2178×2178 PNG	优先转精简 SVG；或缩至 64×64px WebP (Q85)	约 1.5–2.5KB（Base64 约 2–3.5KB）	
+
+采用：页头右侧「更新于」旁常驻同步陪伴微标
+ 
+256cd654-80dd-4b4d-99d8-1469d55ee7dd_45dd6b84-89a8-488c-b94d-a73de3308453_YAMI Mascot-Xiaomi (1).png
+
+
+图9：线稿小米举红旗	2178×2178 PNG	优先转精简 SVG；或缩至 96×96px WebP (Q85)	约 2–3.5KB（Base64 约 3–5KB）	
+
+采用：任务迁入「6.已完成」时 Toast 左上角欢呼
+ 
+58e10f48-3a74-412c-a6c6-8c135732c2d9_06efb237-7f1e-49ca-ad47-484594fe5341_YAMI Mascot-Xiaomi (3).png
+
+(注：整套 5 张启用素材压缩后总 Base64 增量通常控制在 19–32KB 以内，对 GAS 首屏传输几乎无感。)
+
+全场景投放与微动效规格表（铁律：同一时刻视口内最多只见 1 只主形象）
+界面场景	选用形象	CSS 渲染尺寸	透明度	动效类型与周期	交互与退场规则
+页头「更新于」左侧	图8 线稿小米站立	22×22px	常态 0.88，同步中 1.0	常态静止；静默同步时上下轻摆 translateY(-2px) rotate(-2deg~3deg)，周期 0.85s	窄屏 <= 1180px 自动隐藏省空间；Hover 歪头 8deg 一次
+冷启动时间轴骨架	图4 3D 大米推车	52×48px	1.0	推行步态轻弹 translateY(-2.5px) rotate(1.2deg)，周期 0.52s + 车后 2 粒淡灰尘点	首包数据渲染完毕随骨架容器一起 remove() 销毁
+完成任务 Toast 庆祝	图9 线稿小米举旗	40×40px	1.0	220ms 探头弹出 + 320ms × 2 摇旗两次后静止停靠	随 Toast 4s/8s 消失；若点「撤销」则 140ms 缩回退场
+风险清单「0 风险」全清	图6 线稿大米抱心	56×56px	0.95	进场时一次轻柔呼吸放大 scale(0.94 -> 1)（260ms），之后完全静止	配文案 当前筛选范围 0 风险 · 排期很稳，有正向激励感
+筛选无结果 / 例会无基线	图7 线稿大米站立	48×48px（例会横条 32×32px）	0.85	完全静止（空状态不需要动画抢戏）	配操作引导（如 未找到匹配需求，试试重置筛选）
+状态看板彩色空列	不放吉祥物	—	—	保持现有「彩色浅底+虚线拖入区+竖排状态字」	9 列并排若在空列塞吉祥物会严重破坏紧凑度与专业感
+6. 克制清单、优先级排期与浅色界面对比度精修
+Top 5 最值得做的微惊喜（全部服务于效率与确定性）
+
+顶部 2px 品牌红线变身静默同步流光轨 + 22px 小米微摆：零额外占地，把 GAS 2–4 秒后台刷新做成一望即知的轻巧反馈。
+
+滑动 Tab 指示条 + 160ms 方向感知视图微切：每天点几十次的操作，顺滑度提升最直接。
+
+冷启动大米推车 + 两段式诚实加载文案：专治首次打开等待 Google Sheets 读取时的枯燥感。
+
+「6.已完成」Toast 小米举旗 + 12 粒克制彩屑：在完成闭环的瞬间给一点恰到好处的成就感，且完全不挡「撤销」。
+
+看板卡片拖拽起手微倾角（1.2deg）+ 目标虚线框磁吸高亮：拖起卡片时加 transform: rotate(1.2deg) scale(1.015); box-shadow: 0 10px 24px rgba(17,24,39,0.12);，移入目标列时虚线拖入区实化并微亮底色，直接提升投放准确度。
+
+明确「不要做」的反模式清单
+
+不要做常驻永动动画：非加载/非同步状态下，任何吉祥物都不许一直眨眼、弹跳或呼吸，确保静态阅读时画面完全安静。
+
+不要在数据密集区铺吉祥物背景水印：时间轴日期网格、看板卡片底、风险表格底严禁放半透明吉祥物底纹，会干扰逾期红框与负载色块判读。
+
+不要在同一区域混搭 3D 与线稿，也不要同屏多只扎堆：状态看板窄空列、表格行内、弹窗表单里均不放吉祥物。
+
+不要做全屏撒花或阻断式弹窗庆祝：一切反馈控制在右下角局部且 pointer-events: none。
+
+不要对高频交互用大位移（>10px）或过冲回弹（overshoot）：悬停、下拉、切 Tab 一律快起稳停（150ms–180ms）。
+
+性价比实施优先级
+
+P0（必做 · 1 天内可闭环，体验质变）：
+
+页头 Lockup 方案 A（红 × 提格 15px 主标题 + 右侧胶囊精细化）。
+
+视图切换 160ms 方向微进场 + .tabs-ink 滑动底线（含 animationend 清空 transform 防护）。
+
+顶部 2px 品牌条静默同步流光轨 + 冷启动大米推车两段式文案骨架屏。
+
+全局 @media (prefers-reduced-motion: reduce) 统一兜底。
+
+P1（推荐做 · 半天工作量，建立产品记忆点）：
+
+状态变为 6.已完成 时的 Toast 小米举旗 + 12 粒 CSS 彩屑与轮换文案。
+
+页头「更新于」旁 22px 线稿小米同步联动 + 风险清零/筛选为空时的线稿大米空状态。
+
+状态看板拖拽 1.2deg 微倾角与目标列高亮反馈。
+
+P2（明确不做）：
+
+Canvas 物理粒子引擎、3D 小米飞包裹常驻挂件、表格逐行瀑布流进场、音效、节日主题换肤。
+
+浅色界面（暂不做深色主题下）的对比度与长时阅读可读性评估
+
+针对办公室外接显示器（常见偏亮、对比度衰减的 IPS 屏）连续盯屏 8 小时的场景，结合当前界面截图有 4 处色值细节 建议同步微调：
+
+白卡片与 #f6f7f9 画布的边界清晰度：#ffffff 与 #f6f7f9 亮度差很小，高亮度显示器上容易融成一片；卡片外框建议锁定 #e2e8f0（不要浅于 #edf0f3），配合极轻底阴影 0 1px 2px rgba(17, 24, 39, 0.04) 稳住卡片轮廓。
+
+黄色/琥珀色警示文字对比度兜底：浅色界面最容易在黄底黄字上翻车（如泳道头 80%–100% 黄色负载块、看板卡片 缺计划开始 胶囊、页头 测试 胶囊）；请确保文字不使用偏亮的 #d97706 / #f59e0b，统一锁定深琥珀 #b45309 或 #92400e（在 #fffbeb 底上对比度通常可达 5.2:1 ~ 7.0:1，稳过 WCAG AA）。
+
+次要灰字在有色浅底上的衰减：#6b7280 在纯白底上对比度约 4.83:1（达标），但在甘特条浅蓝/浅灰底色或看板列浅底上对比度会跌至 4.0:1 左右；凡是落在有色浅底上的说明文字（如甘特条副文本、看板列计数），建议提深半档至 #4b5563，仅将故意弱化的 0% 空闲块与 已归档 标签保留为 #94a3b8。
+
+品牌红与风险红职责分离：#e60012 纯度极高，仅留给品牌点缀（Logo、2px 顶条、标题 ×、吉祥物红围巾/红围裙）；大面积出现的业务告警（风险清单 23、开发逾期、超载 140%）统一使用稍沉稳的语义红 #dc2626（文字 #b91c1c + 浅底 #fef2f2），能显著减轻长时间盯屏的红色眩光疲劳
+。   
+01-timeline.png
++ 2

@@ -78,6 +78,9 @@
       QUIET.staleSince = 0;
       setUpdating(false);
       applyBoardData(data);
+      if (typeof obSyncDoneFx === 'function') {
+        obSyncDoneFx();
+      }
     }).catch(function (err) {
       if (seq !== QUIET.seq) {
         return;
@@ -108,6 +111,10 @@
     QUIET.updating = on;
     document.querySelectorAll('.js-updated').forEach(function (node) { node.textContent = updatedLabel(); });
     document.querySelectorAll('.js-refresh').forEach(function (node) { node.classList.toggle('is-spinning', on); });
+    // 页头同步流光和值班小米微摆（Round 28，纯展示层）
+    if (typeof obSyncFx === 'function') {
+      obSyncFx(on);
+    }
   }
 
   /**
@@ -156,7 +163,17 @@
     }
     box.hidden = !on;
     document.getElementById('view-timeline').classList.toggle('is-skeleton', on);
-    if (!on || box.childNodes.length) {
+    if (!on) {
+      if (typeof obClearSkeletonFx === 'function') {
+        obClearSkeletonFx();
+      }
+      return;
+    }
+    if (box.childNodes.length) {
+      // 已有加载卡时重新显示：重播进度条并重新计时切第二段文案
+      if (typeof obRestartSkeletonFx === 'function') {
+        obRestartSkeletonFx();
+      }
       return;
     }
     const view = OB.ui.VIEW;
@@ -177,6 +194,10 @@
       row.appendChild(track);
       box.appendChild(row);
     }
-    box.appendChild(el('div', 'sk-note', OB.T.LOADING));
+    if (typeof obBuildSkeletonNote === 'function') {
+      obBuildSkeletonNote(box);
+    } else {
+      box.appendChild(el('div', 'sk-note', OB.T.LOADING));
+    }
   }
 </script>

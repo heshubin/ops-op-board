@@ -1,0 +1,25 @@
+# Round 28 实现记录（标题精修 + 克制的动效与大米小米吉祥物）
+
+- 日期：2026-12-20
+- 素材准备：用 Pillow 裁透明边并压缩为 WebP（`C:\Users\Willi\rounds\round-28\make_assets.py`）：线稿 Xiaomi 站立/举旗 96h、线稿 Dami 站立/抱心 96h、3D 大米推购物车 110h，合计 base64 约 28KB；`gen_css_mascots.py` 生成纯 ASCII 的 `src/css_mascots.html`（5 个 CSS 变量）。
+- `src/index.html`：head 增加 `css_mascots`、`css_delight`；页头 `.brand-text` 改 `.brand-lockup`（含 `.brand-sep`）；页头右侧「更新于」前加 `#hdr-mascot`；`js_main` 前增加 `js_delight`。
+- `src/css_brand.html`：品牌区改单行锁定（logo 32、YAMI 亚米 12.5px、倾斜分隔线、标题 15px 深色、× 品牌红、看板 12.5px 灰、测试胶囊 20px 高）；≤1180px 隐藏 `.brand-word/.brand-sep`、标题 14px。
+- `src/css_delight.html`（新增）：窗口/空状态吉祥物、Tab 滑动底线、视图 160ms 方向进场、同步流光 + 值班小米（伪元素承载图，偶尔歪头 12s / 同步摆动 0.85s）、完成绿点 2.4s、骨架加载卡（大米推车 `ob-dami-push`、灰尘点、进度条 3s）、Toast 进场与庆祝（举旗小米 `ob-cheer`、彩屑 `ob-confetti`）、风险全清抱心弹出；末尾 `prefers-reduced-motion` 全部降级。
+- `src/js_delight.html`（新增）：
+  - `obRenderBoardTitle()` 拆分标题并保持 `textContent` 仍为「Ops × Tech 看板」；
+  - `obAttachTabInk()` 重建标签时复用旧底线节点，通过旧位置→新位置触发 0.18s 滑动；resize 防抖重新对齐；
+  - `obPlayViewEnter()` 按标签顺序决定左右 6px 进场，`animationend` 清理，减弱动效直接跳过，600ms 兜底；
+  - `obSyncFx()` / `obSyncMascotTitle()` / `obSyncDoneFx()`；
+  - `obBuildSkeletonNote()`、`obScheduleLoadingStage_()`、`obRestartSkeletonFx()`、`obClearSkeletonFx()`；
+  - `obBecameDone()`、`obDoneText()`（当天计数、15s 连击、加急、轮换、第 3 项起今日第 N 项）、`obDecorateToast()`（12 粒轨迹表、颜色 3/3/4/2、1.4s 清理）；
+  - `obInitDelight()` 绑定 resize 与初始小米提示。
+- `src/js_main.html`：`renderHeader()` 用 `obRenderBoardTitle`、CN 改 `.hdr-region` 小标签、调用 `obSyncMascotTitle`；`renderTabs(animateInk)` 把旧底线交给 `obAttachTabInk`；`switchTab()` 记录 `prevTab`、传 `prevTab !== tab`、调用 `obPlayViewEnter`。
+- `src/js_quiet.html`：`setUpdating()` 调 `obSyncFx(on)`；`refreshQuietly()` 成功应用数据后调 `obSyncDoneFx()`；`showSkeleton()` 收起时 `obClearSkeletonFx()`，首次构建走 `obBuildSkeletonNote(box)`，已有加载卡重显走 `obRestartSkeletonFx()`。
+- `src/js_api.html`：`showToast(text, isError, action, celebrate)` 新增第 4 参数，庆祝且非错误时加 `is-celebrating` 并在 append 文本前调用 `obDecorateToast(box)`；原调用零改动兼容。
+- `src/js_write.html`：`saveField()` 状态字段且 `obBecameDone(oldValue, newValue)` 时用 `obDoneText(item)` + `celebrate=true`，否则保持原归档/移池/已保存提示。
+- `src/js_kanban.html`：`saveArchivedStatusCard_()` 成功后同样判断 `obBecameDone(before.status, target.text)`，命中用轻庆祝提示，否则原 `WT.SAVED`。
+- `src/js_drawer_save.html`：`saveDrawer()` 成功后先用保存前 `item.status` 对比 `status.input.value` 计算 `celebrateText`，再 `applyDrawerResult` / `afterDrawerSaved(number, result, celebrateText)`；`afterDrawerSaved` 归档分支优先用庆祝文案，关闭抽屉、归档确认、冲突回退逻辑不变。
+- `src/ConstantsUiUx3.js`：常量新增 `LOADING_STAGE_SWITCH_MS 1800`、`CELEBRATE_COMBO_WINDOW_MS 15000`、`CELEBRATE_COMBO_MIN 3`、`CELEBRATE_CONFETTI 12`、`CELEBRATE_CONFETTI_COMBO 6`；文案新增 `MASCOT_IDLE/SYNCING`、`LOADING_STAGE1/2`、`CELEBRATE_MASCOT_TITLE/ADHOC/COMBO/DONE`。
+- 静态检查：`node C:\Users\Willi\AppData\Local\Temp\check-ops-p1.js` → `checked 75 bad 0`、`index include count: 39`。
+- 发布：测试项目 `clasp push`/`push -f`（clasp 提示 already up to date，但 clone 回读 84 文件含最新 `obRestartSkeletonFx` 与 `ob-mascot-idle`）→ 创建版本 88、90 → 测试部署固定 ID 更新到 **@90**；部署列表确认「PD 看板 应用」未动。正式项目未推，仍 v8 @8。
+- 排查：v88 实测发现骨架隐藏后重显文案停在第一段（已有加载卡不重新计时），已补 `obRestartSkeletonFx()` 并在 v90 复测通过；视图进场 260ms 兜底在渲染较慢时可能截断动画，改为减弱动效直接跳过 + 600ms 兜底。

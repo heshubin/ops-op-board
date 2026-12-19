@@ -47,8 +47,12 @@
       const before = previewItemLocally(item, request);
       return callServer('apiSaveDrawer', item.number, request.schedule, request.changes, '').then(function (result) {
         endQuietSave();
+        // 状态真正改成 6.已完成 时准备轻庆祝文案（Round 28）；item.status 还是保存前的旧值
+        const done = !!status && typeof obBecameDone === 'function' && typeof obDoneText === 'function' &&
+          obBecameDone(item.status, status.input.value);
+        const celebrate = done ? obDoneText(item) : '';
         applyDrawerResult(item, request, result);
-        afterDrawerSaved(number, result);
+        afterDrawerSaved(number, result, celebrate);
       }).catch(function (err) {
         endQuietSave();
         restoreItemLocally(item, before);
@@ -194,13 +198,18 @@
    * 保存完成：归档或移到 Waiting Pool 时提示并关闭信息栏；其他情况提示已保存。最后后台更新负载、汇总、风险（U6）。
    * @param {string} number 保存的需求编号
    * @param {?Object} result apiSaveDrawer 的结果
+   * @param {string=} celebrateText 状态变为 6.已完成 时的轻庆祝文案（Round 28），为空时用原来的提示
    * @return {void}
    */
-  function afterDrawerSaved(number, result) {
+  function afterDrawerSaved(number, result, celebrateText) {
     const warning = result && result.schedule && result.schedule.warning;
     const synced = result && result.schedule ? releaseSyncedText(result.schedule.release) : '';
     if (result && (result.archived || result.movedToPool)) {
-      showToast(result.archived ? WT.ARCHIVED : WT.MOVED_POOL);
+      if (celebrateText) {
+        showToast(celebrateText, false, null, true);
+      } else {
+        showToast(result.archived ? WT.ARCHIVED : WT.MOVED_POOL);
+      }
       if (DR.number === number) {
         closeDrawer();
       }

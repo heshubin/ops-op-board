@@ -15,13 +15,16 @@
   <?!= include_('css_admin') ?>
   <?!= include_('css_ux3') ?>
   <?!= include_('css_brand') ?>
+  <?!= include_('css_mascots') ?>
+  <?!= include_('css_delight') ?>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-text">
+      <span class="brand-lockup">
         <span class="brand-word">YAMI<i>亚米</i></span>
+        <span class="brand-sep" aria-hidden="true"></span>
         <h1 id="hdr-title"></h1>
       </span>
       <span class="env-badge" id="hdr-env"></span>
@@ -38,6 +41,7 @@
       <button type="button" class="hdr-bell" id="hdr-bell" hidden></button>
       <span class="visitor" id="hdr-visitor"></span>
       <span class="hdr-divider" aria-hidden="true"></span>
+      <span class="hdr-mascot" id="hdr-mascot" aria-hidden="true"></span>
       <span class="updated js-updated" id="hdr-updated"></span>
       <button type="button" class="btn btn-header js-refresh" id="btn-refresh"></button>
     </div>
@@ -130,6 +134,7 @@
   <?!= include_('js_item_refresh') ?>
   <?!= include_('js_today') ?>
   <?!= include_('js_sticky') ?>
+  <?!= include_('js_delight') ?>
   <?!= include_('js_main') ?>
 </body>
 </html>

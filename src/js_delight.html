@@ -1,0 +1,326 @@
+<!--
+  交互趣味与动效层（Round 28）的脚本：标题 lockup 拆分、Tab 滑动底线、视图切换微进场、
+  后台同步的值班小米提示、冷启动两段式加载卡、完成任务轻庆祝（举旗小米 + 少量彩屑）。
+  只做展示层增强，不改数据、权限和写回；所有文案与数值常量来自 ConstantsUiUx3.js。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 趣味层的运行状态：当天完成数 / 上次完成时间 / 彩屑数量，以及各定时器 */
+  const DELIGHT_STATE = {
+    doneDate: '', doneCount: 0, lastDoneAt: 0, confetti: 0,
+    skTimer: null, doneTimer: null
+  };
+
+  /** 彩屑颜色（与设计 Token 一致）：品牌红、主操作蓝、完成绿、暖琥珀 */
+  const CONFETTI_COLORS = ['#e60012', '#3a6fd8', '#10b981', '#f59e0b'];
+
+  /** 完成轻庆祝的 12 粒彩屑轨迹：dx/dy 位移、rot 旋转、dur 时长、c 颜色下标；
+      红 3 / 蓝 3 / 绿 4 / 琥珀 2，先快冲再微落，一次播放后把节点清掉 */
+  const CONFETTI_BURST = [
+    { dx: -46, dy: -40, rot: -120, dur: 1050, c: 0 },
+    { dx: 38, dy: -48, rot: 140, dur: 980, c: 1 },
+    { dx: -22, dy: -54, rot: -70, dur: 1120, c: 2 },
+    { dx: 52, dy: -30, rot: 180, dur: 1000, c: 3 },
+    { dx: -56, dy: -26, rot: -150, dur: 1080, c: 0 },
+    { dx: 18, dy: -56, rot: 90, dur: 1150, c: 2 },
+    { dx: -36, dy: -34, rot: 120, dur: 950, c: 1 },
+    { dx: 44, dy: -44, rot: -110, dur: 1020, c: 2 },
+    { dx: 2, dy: -50, rot: 60, dur: 1100, c: 3 },
+    { dx: -12, dy: -30, rot: -60, dur: 1040, c: 0 },
+    { dx: 30, dy: -34, rot: 160, dur: 990, c: 1 },
+    { dx: -4, dy: -42, rot: -90, dur: 1070, c: 2 }
+  ];
+
+  /** 彩屑节点播完后的清理延迟与同步完成绿点停留时长（毫秒） */
+  const CONFETTI_CLEANUP_MS = 1400;
+  const SYNC_DONE_PULSE_MS = 2400;
+
+  /**
+   * 页头标题 lockup：把「Ops × Tech 看板」拆成英文主标题 + 品牌红 × + 降一档的「看板」描述词，
+   * 文字内容保持和 OB.ui.BOARD_NAME 完全一致（不含 × 时退回纯文本）。
+   * @param {HTMLElement} h1 标题节点
+   * @param {string} name 看板名称
+   * @return {void}
+   */
+  function obRenderBoardTitle(h1, name) {
+    h1.innerHTML = '';
+    const parts = String(name || '').split('×');
+    if (parts.length < 2) {
+      h1.textContent = name || '';
+      return;
+    }
+    const right = parts.slice(1).join('×').trim();
+    append(h1, [parts[0].trim(), ' ', el('span', 'title-cross', '×'), ' ']);
+    const suffix = right.match(/^(.*?)(\s*看板)$/);
+    if (suffix && suffix[1]) {
+      append(h1, [suffix[1], el('span', 'title-suffix', suffix[2])]);
+    } else {
+      h1.appendChild(document.createTextNode(right));
+    }
+  }
+
+  /**
+   * 给标签栏挂上共享的滑动底线，并移动到当前激活的标签下。
+   * @param {HTMLElement} nav 标签栏
+   * @param {?HTMLElement} oldInk 上次的底线节点（重画标签时复用，保留旧位置才能滑过去）
+   * @param {?HTMLElement} active 当前激活的标签按钮
+   * @param {boolean} animate 是否播放滑动过渡
+   * @return {void}
+   */
+  function obAttachTabInk(nav, oldInk, active, animate) {
+    let ink = oldInk;
+    if (!ink) {
+      ink = el('span', 'tabs-ink');
+      ink.setAttribute('aria-hidden', 'true');
+      nav.appendChild(ink);
+    } else if (ink.parentNode !== nav) {
+      nav.appendChild(ink);
+    }
+    if (!active) {
+      return;
+    }
+    const x = active.offsetLeft;
+    const w = active.offsetWidth;
+    if (!animate) {
+      ink.style.transition = 'none';
+      ink.style.transform = 'translateX(' + x + 'px)';
+      ink.style.width = w + 'px';
+      ink.classList.add('is-ready');
+      void ink.offsetWidth;
+      ink.style.transition = '';
+      return;
+    }
+    ink.classList.add('is-ready');
+    void ink.offsetWidth; // 先让旧位置完成一次布局，再设新位置才会滑过去
+    ink.style.transform = 'translateX(' + x + 'px)';
+    ink.style.width = w + 'px';
+  }
+
+  /**
+   * 切换视图时的 160ms 方向微进场：从左往右切换从右侧 6px 滑入，反向从左侧滑入；
+   * 动画结束（或减弱动效下没有 animationend 时由定时器兜底）立即移除类名，不残留 transform。
+   * @param {string} prevTab 上一个标签页
+   * @param {string} nextTab 目标标签页
+   * @return {void}
+   */
+  function obPlayViewEnter(prevTab, nextTab) {
+    if (prevTab === nextTab) {
+      return;
+    }
+    const view = document.getElementById('view-' + nextTab);
+    if (!view) {
+      return;
+    }
+    // 减弱动效偏好下不挂进场类，界面立即出现
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const tabs = OB.ui.VIEW.TABS;
+    const dir = tabs.indexOf(nextTab) >= tabs.indexOf(prevTab) ? 'is-enter-right' : 'is-enter-left';
+    if (view._obEnterClear) {
+      view._obEnterClear();
+    }
+    view.classList.remove('is-enter-right', 'is-enter-left');
+    void view.offsetWidth;
+    view.classList.add(dir);
+    const clear = function () {
+      if (view._obEnterTimer) {
+        clearTimeout(view._obEnterTimer);
+        view._obEnterTimer = null;
+      }
+      view._obEnterClear = null;
+      view.classList.remove('is-enter-right', 'is-enter-left');
+      view.removeEventListener('animationend', clear);
+    };
+    view._obEnterClear = clear;
+    view.addEventListener('animationend', clear);
+    // 兜底：主线程渲染时间轴较慢、动画被推迟时也不会让类名残留（正常 160ms 已由 animationend 清掉）
+    view._obEnterTimer = setTimeout(clear, 600);
+  }
+
+  /** 按当前同步状态更新页头值班小米的悬停提示（小米值班中 · 更新于 hh:mm / 正在同步…） */
+  function obSyncMascotTitle() {
+    const mascot = document.getElementById('hdr-mascot');
+    if (!mascot) {
+      return;
+    }
+    const UXT = OB.ui.UX3.TEXT;
+    mascot.title = QUIET.updating ? UXT.MASCOT_SYNCING : UXT.MASCOT_IDLE + updatedLabel();
+  }
+
+  /**
+   * 后台静默更新时的页头趣味反馈：顶部 2px 品牌条流光 + 值班小米轻摆（都只在同步中才动）。
+   * @param {boolean} on 是否正在更新
+   * @return {void}
+   */
+  function obSyncFx(on) {
+    document.body.classList.toggle('is-syncing', on);
+    obSyncMascotTitle();
+  }
+
+  /** 一次后台刷新真正换上数据后：更新时间前闪一颗翠绿小圆点，2.4 秒后淡掉 */
+  function obSyncDoneFx() {
+    if (!OB.data) {
+      return;
+    }
+    clearTimeout(DELIGHT_STATE.doneTimer);
+    document.body.classList.remove('is-sync-done');
+    void document.body.offsetWidth;
+    document.body.classList.add('is-sync-done');
+    DELIGHT_STATE.doneTimer = setTimeout(function () {
+      document.body.classList.remove('is-sync-done');
+    }, SYNC_DONE_PULSE_MS);
+  }
+
+  /**
+   * 冷启动骨架里的加载卡：3D 大米推购物车 + 两段式诚实文案（先装载排期数据，1.8 秒后改为核算产能与风险）。
+   * @param {HTMLElement} box 骨架容器
+   * @return {void}
+   */
+  function obBuildSkeletonNote(box) {
+    const UX = OB.ui.UX3;
+    const text = el('span', 'sk-text', UX.TEXT.LOADING_STAGE1);
+    const track = el('span', 'sk-progress');
+    track.appendChild(el('i', 'sk-progress-bar'));
+    const note = el('div', 'sk-note');
+    append(note, [el('span', 'sk-mascot'), text, track]);
+    box.appendChild(note);
+    obScheduleLoadingStage_(text);
+  }
+
+  /**
+   * 安排第一段文案在 LOADING_STAGE_SWITCH_MS 后切到第二段。
+   * @param {HTMLElement} text 文案节点
+   * @return {void}
+   */
+  function obScheduleLoadingStage_(text) {
+    clearTimeout(DELIGHT_STATE.skTimer);
+    DELIGHT_STATE.skTimer = setTimeout(function () {
+      if (text.isConnected) {
+        text.textContent = OB.ui.UX3.TEXT.LOADING_STAGE2;
+      }
+    }, OB.ui.UX3.LOADING_STAGE_SWITCH_MS);
+  }
+
+  /** 骨架重新显示（已有加载卡）时：文案复位第一段、进度条重播、重新计时切第二段 */
+  function obRestartSkeletonFx() {
+    obClearSkeletonFx();
+    const text = document.querySelector('#tl-skeleton .sk-text');
+    if (!text) {
+      return;
+    }
+    const bar = document.querySelector('#tl-skeleton .sk-progress-bar');
+    if (bar) {
+      bar.style.animation = 'none';
+      void bar.offsetWidth;
+      bar.style.animation = '';
+    }
+    obScheduleLoadingStage_(text);
+  }
+
+  /** 骨架收起时清掉定时器，并把文案复位到第一段（下次冷启动或重试时从头显示） */
+  function obClearSkeletonFx() {
+    clearTimeout(DELIGHT_STATE.skTimer);
+    const text = document.querySelector('#tl-skeleton .sk-text');
+    if (text) {
+      text.textContent = OB.ui.UX3.TEXT.LOADING_STAGE1;
+    }
+  }
+
+  /**
+   * 判断一次保存是不是「变为已完成」：旧状态不是 6.已完成、新状态是 6.已完成。
+   * @param {string} oldStatus 旧状态
+   * @param {string} newStatus 新状态
+   * @return {boolean} 是否需要轻庆祝
+   */
+  function obBecameDone(oldStatus, newStatus) {
+    const done = OB.ui.STATUS_COLUMNS.find(function (col) { return col.kind === OB.ui.STATUS_KIND.DONE; });
+    return !!done && newStatus === done.text && oldStatus !== done.text;
+  }
+
+  /** @return {string} 本地日期 yyyy-m-d，用来统计当天完成数 */
+  function obTodayKey_() {
+    const now = new Date();
+    return now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+  }
+
+  /**
+   * 取一句完成文案并累加当天完成数：当天第 3 项起改为「今日第 N 项收官」；加急项单独一句；其余轮换。
+   * 同时决定这次彩屑数量（15 秒内连击减半），由 obDecorateToast 读取。
+   * @param {Object} item 看板条目
+   * @return {string} 提示文案（含需求编号）
+   */
+  function obDoneText(item) {
+    const UX = OB.ui.UX3;
+    const T = UX.TEXT;
+    const today = obTodayKey_();
+    if (DELIGHT_STATE.doneDate !== today) {
+      DELIGHT_STATE.doneDate = today;
+      DELIGHT_STATE.doneCount = 0;
+    }
+    DELIGHT_STATE.doneCount += 1;
+    const now = Date.now();
+    const quickRepeat = DELIGHT_STATE.doneCount > 1 && now - DELIGHT_STATE.lastDoneAt < UX.CELEBRATE_COMBO_WINDOW_MS;
+    DELIGHT_STATE.lastDoneAt = now;
+    DELIGHT_STATE.confetti = quickRepeat ? UX.CELEBRATE_CONFETTI_COMBO : UX.CELEBRATE_CONFETTI;
+    const prefix = item && item.number ? item.number + ' ' : '';
+    if (DELIGHT_STATE.doneCount >= UX.CELEBRATE_COMBO_MIN) {
+      return prefix + T.CELEBRATE_COMBO.replace('{k}', String(DELIGHT_STATE.doneCount));
+    }
+    if (item && item.isAdhoc) {
+      return prefix + T.CELEBRATE_ADHOC;
+    }
+    return prefix + T.CELEBRATE_DONE[(DELIGHT_STATE.doneCount - 1) % T.CELEBRATE_DONE.length];
+  }
+
+  /**
+   * 给庆祝提示条加上举旗小米和彩屑：彩屑只播一次，1.4 秒后把节点从 DOM 清掉；
+   * 提示条本身仍是右下角 4 秒自动消失，不挡任何操作。
+   * @param {HTMLElement} box 提示条
+   * @return {void}
+   */
+  function obDecorateToast(box) {
+    const UX = OB.ui.UX3;
+    const cheer = el('span', 'toast-cheer');
+    cheer.title = UX.TEXT.CELEBRATE_MASCOT_TITLE;
+    box.appendChild(cheer);
+    const wrap = el('span', 'toast-confetti');
+    wrap.setAttribute('aria-hidden', 'true');
+    const count = DELIGHT_STATE.confetti || UX.CELEBRATE_CONFETTI;
+    for (let i = 0; i < count; i++) {
+      const burst = CONFETTI_BURST[i % CONFETTI_BURST.length];
+      const dot = el('i', 'toast-dot' + (i % 3 === 1 ? ' is-diamond' : ''));
+      dot.style.setProperty('--dx', burst.dx + 'px');
+      dot.style.setProperty('--dy', burst.dy + 'px');
+      dot.style.setProperty('--rot', burst.rot + 'deg');
+      dot.style.setProperty('--dur', burst.dur + 'ms');
+      dot.style.setProperty('--c', CONFETTI_COLORS[burst.c]);
+      wrap.appendChild(dot);
+    }
+    box.appendChild(wrap);
+    setTimeout(function () {
+      if (wrap.parentNode) {
+        wrap.parentNode.removeChild(wrap);
+      }
+    }, CONFETTI_CLEANUP_MS);
+  }
+
+  /** 窗口尺寸变化时把标签底线重新对齐到当前标签（不播滑动动画） */
+  function obInitDelight() {
+    let resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        const nav = document.getElementById('tabs');
+        if (!nav) {
+          return;
+        }
+        obAttachTabInk(nav, nav.querySelector('.tabs-ink'), nav.querySelector('.tab.on'), false);
+      }, 120);
+    });
+    obSyncMascotTitle();
+  }
+
+  obInitDelight();
+</script>

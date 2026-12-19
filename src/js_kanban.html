@@ -468,7 +468,14 @@
     callServer('apiUpdateArchivedStatus', item.number, target.text, { status: before.status }).then(function () {
       delete LOCAL_SAVING[item.id];
       endQuietSave();
-      showToast(WT.SAVED);
+      // 已归档需求改成 6.已完成 时也给轻庆祝（Round 28）
+      const done = typeof obBecameDone === 'function' && typeof obDoneText === 'function' &&
+        obBecameDone(before.status, target.text);
+      if (done) {
+        showToast(obDoneText(item), false, null, true);
+      } else {
+        showToast(WT.SAVED);
+      }
       renderKanban();
       reloadBoard(true);
     }).catch(function (err) {

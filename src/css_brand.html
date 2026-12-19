@@ -8,11 +8,18 @@
   /* 官方 logo：用亚米提供的 PNG（去掉四周留白、缩到 96×96），转成 data URI 内联，不依赖外链；
      页头标识和空状态小标记共用这一份（U13） */
   :root { --logo-img: url("data:image/png;base64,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"); }
-  .brand-mark { flex: 0 0 auto; display: block; width: 34px; height: 34px; background: var(--logo-img) no-repeat center / contain; }
-  .brand-text { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
-  .brand-word { font-size: 13px; font-weight: 800; letter-spacing: .16em; }
-  .brand-word i { font-style: normal; font-weight: 700; font-size: 12px; letter-spacing: .08em; margin-left: 3px; }
-  .brand .brand-text h1 { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: .1px; color: var(--sub); }
+  /* 页头锁定（Round 28）：单行紧凑排布——红标 logo +「YAMI 亚米」品牌前缀 + 微斜分隔线 + 主标题 + 测试胶囊，
+     主标题提气到 15px 深色，× 用品牌红呼应 logo，末尾「看板」降一档做描述词 */
+  .brand-mark { flex: 0 0 auto; display: block; width: 32px; height: 32px; background: var(--logo-img) no-repeat center / contain; }
+  .brand-lockup { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+  .brand-word { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; color: var(--text-2); }
+  .brand-word i { font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: .04em; margin-left: 3px; color: var(--text-3); }
+  .brand-sep { flex: 0 0 auto; align-self: center; width: 1px; height: 13px; background: var(--border-strong); transform: rotate(14deg); }
+  .brand .brand-lockup h1 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.15; letter-spacing: .1px; color: var(--text); white-space: nowrap; }
+  .brand .title-cross { color: var(--brand); font-weight: 700; margin: 0 1px; }
+  .brand .title-suffix { font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: var(--text-3); }
+  .brand .env-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px;
+    font-size: 11px; line-height: 1; margin-left: 0; }
   .brand { animation: brand-in .45s var(--ease) both; }
   @keyframes brand-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
@@ -39,6 +46,9 @@
   @media (max-width: 1180px) {
     .topbar { flex-wrap: wrap; row-gap: 8px; }
     .brand { flex: 0 0 auto; }
+    /* 窄屏先收起母品牌前缀和分隔线，只留红标 logo + 主标题，页头省出约 72px */
+    .brand-word, .brand-sep { display: none; }
+    .brand .brand-lockup h1 { font-size: 14px; }
     .hdr-right { margin-left: auto; }
     .hdr-meta { flex: 1 1 100%; order: 3; row-gap: 8px; }
   }

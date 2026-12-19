@@ -159,14 +159,21 @@
 
   /**
    * 右下角提示，几秒后消失。带 action 时多一个按钮（例如拖动后的「撤销」），显示得久一些。
+   * 第 4 个参数 celebrate 为 true 时（完成任务）加上举旗小米和少量彩屑（Round 28，纯展示层）。
    * @param {string} text 文字
    * @param {boolean=} isError 是否错误
    * @param {{label: string, onClick: function(): void}=} action 提示里的按钮
+   * @param {boolean=} celebrate 是否播放完成轻庆祝
    * @return {void}
    */
-  function showToast(text, isError, action) {
+  function showToast(text, isError, action, celebrate) {
     const box = document.getElementById('toast');
     box.innerHTML = '';
+    const cheer = !!celebrate && !isError;
+    box.className = 'toast' + (isError ? ' error' : '') + (cheer ? ' is-celebrating' : '');
+    if (cheer && typeof obDecorateToast === 'function') {
+      obDecorateToast(box);
+    }
     box.appendChild(el('span', 'toast-text', text));
     if (action) {
       const button = el('button', 'toast-act', action.label);
@@ -177,7 +184,6 @@
       };
       box.appendChild(button);
     }
-    box.className = 'toast' + (isError ? ' error' : '');
     box.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { box.hidden = true; }, action ? OB.ui.VIEW.UNDO_TOAST_MS : OB.ui.VIEW.TOAST_MS);

@@ -25,7 +25,12 @@
   /** 页头：标题、中国时间说明、今天、周期、访问者姓名和角色、更新时间、刷新按钮（D19） */
   function renderHeader() {
     const T = OB.T;
-    document.getElementById('hdr-title').textContent = OB.ui.BOARD_NAME;
+    const title = document.getElementById('hdr-title');
+    if (typeof obRenderBoardTitle === 'function') {
+      obRenderBoardTitle(title, OB.ui.BOARD_NAME);
+    } else {
+      title.textContent = OB.ui.BOARD_NAME;
+    }
     document.getElementById('hdr-env').textContent = OB.ui.ENV_BADGE;
     // 完整的中美工作日对应说明收进环境胶囊的 Hover Tooltip（P1）
     document.getElementById('hdr-meta').title = OB.boot.subtitle;
@@ -37,20 +42,30 @@
     refresh.title = T.AUTO_REFRESH;
     renderHeaderActions();
     document.getElementById('hdr-updated').textContent = updatedLabel();
+    if (typeof obSyncMascotTitle === 'function') {
+      obSyncMascotTitle();
+    }
     const context = document.getElementById('hdr-context');
     if (!OB.data) {
       context.hidden = true;
       return;
     }
     context.hidden = false;
-    document.getElementById('hdr-today').textContent = T.TIMEZONE_CN + ' ' + T.TODAY + ' ' + fmtMdw(OB.data.today);
+    const today = document.getElementById('hdr-today');
+    today.innerHTML = '';
+    append(today, [el('span', 'hdr-region', T.TIMEZONE_CN), ' ' + T.TODAY + ' ' + fmtMdw(OB.data.today)]);
     document.getElementById('hdr-cycle').textContent = T.CYCLE + ' ' + fmtMd(OB.data.cycle.start) + T.RANGE_DASH + fmtMd(OB.data.cycle.end);
   }
 
-  /** 标签页：时间轴（显示的需求数）、状态看板、风险清单（风险项数，红色）、例会 */
-  function renderTabs() {
+  /**
+   * 标签页：时间轴（显示的需求数）、状态看板、风险清单（风险项数，红色）、例会。
+   * @param {boolean=} animateInk 是否让底部蓝色底线从旧标签滑到新标签（只有用户切换时传 true）
+   */
+  function renderTabs(animateInk) {
     const nav = document.getElementById('tabs');
+    const oldInk = nav.querySelector('.tabs-ink');
     nav.innerHTML = '';
+    let active = null;
     OB.ui.VIEW.TABS.forEach(function (tab) {
       const button = el('button', 'tab' + (tab === VS.tab ? ' on' : ''), TAB_LABELS[tab]);
       button.type = 'button';
@@ -60,7 +75,13 @@
         button.appendChild(el('span', 'count' + (tab === TAB.RISK && count ? ' alert' : ''), String(count)));
       }
       nav.appendChild(button);
+      if (tab === VS.tab) {
+        active = button;
+      }
     });
+    if (typeof obAttachTabInk === 'function') {
+      obAttachTabInk(nav, oldInk, active, !!animateInk);
+    }
   }
 
   /** @param {string} tab 标签页 @return {?number} 标签上的数字 */
@@ -76,16 +97,20 @@
 
   /** @param {string} tab 切换标签页并记住 */
   function switchTab(tab) {
+    const prevTab = VS.tab;
     // 先记下离开的标签页滚到哪，切过去后恢复目标页自己的位置（避免滚到底部切到时间轴直接掉进待排期）
-    rememberTabScroll(VS.tab);
+    rememberTabScroll(prevTab);
     // 最大化只用于时间轴：切到其他标签页时先退出
     if (tab !== TAB.TIMELINE && typeof exitMaximize === 'function') {
       exitMaximize();
     }
     VS.tab = tab;
     saveViewState();
-    renderTabs();
+    renderTabs(prevTab !== tab);
     renderActiveView();
+    if (typeof obPlayViewEnter === 'function') {
+      obPlayViewEnter(prevTab, tab);
+    }
     restoreTabScroll(tab);
   }
 

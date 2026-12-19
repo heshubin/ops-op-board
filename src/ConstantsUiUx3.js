@@ -47,6 +47,12 @@ function ux3UiConstants_() {
     WEEK_PARITY: 2,
     POP_EDGE_PX: 8,
     POP_OFFSET_PX: 6,
+    // 交互趣味（Round 28）：冷启动第一段加载文案停留多久切第二段；完成庆祝的连击窗口、连击起点与彩屑数量
+    LOADING_STAGE_SWITCH_MS: 1800,
+    CELEBRATE_COMBO_WINDOW_MS: 15000,
+    CELEBRATE_COMBO_MIN: 3,
+    CELEBRATE_CONFETTI: 12,
+    CELEBRATE_CONFETTI_COMBO: 6,
     TAB_KEYS: { MAIL: 'mail', VIEW: 'view', PEOPLE: 'people', SOURCE: 'source' },
     TEXT: ux3UiTexts_()
   };
@@ -126,6 +132,15 @@ function ux3UiTexts_() {
     // 排期明细改动后发布日期跟着同步（D28，主人 12/8）：日期变了才提示
     RELEASE_SYNCED: '已保存，发布日期同步为 ', RELEASE_RESTORED: '已撤销，发布日期恢复为 ',
     CONFLICT_LOADING: '此需求已被他人修改，正在读取最新数据…',
-    CONFLICT_REFRESH_FAILED: '此需求已被他人修改，读取最新数据失败，请点「刷新」'
+    CONFLICT_REFRESH_FAILED: '此需求已被他人修改，读取最新数据失败，请点「刷新」',
+    // 吉祥物与完成庆祝（Round 28）：值班小米的悬停提示、冷启动两段式文案、完成时轮换的轻庆祝文案
+    MASCOT_IDLE: '小米值班中 · ',
+    MASCOT_SYNCING: '小米正在同步最新数据…',
+    LOADING_STAGE1: '大米正在装载排期数据…',
+    LOADING_STAGE2: '正在核算周产能与风险项…',
+    CELEBRATE_MASCOT_TITLE: '小米为你举旗',
+    CELEBRATE_ADHOC: '紧急项已完成 · 响应神速',
+    CELEBRATE_COMBO: '已完成 · 今日第 {k} 项收官',
+    CELEBRATE_DONE: ['已完成 · 漂亮，又落袋一项', '已完成并归档 · 稳步推进中', '已完成 · 辛苦啦，进度 +1']
   };
 }
