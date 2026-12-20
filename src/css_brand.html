@@ -18,7 +18,8 @@
   .brand .brand-lockup h1 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.15; letter-spacing: .1px; color: var(--text); white-space: nowrap; }
   .brand .title-cross { color: var(--brand); font-weight: 700; margin: 0 1px; }
   .brand .title-suffix { font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: var(--text-3); }
-  .brand .env-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px;
+  /* 只在有文案时才渲染环境胶囊（正式环境文案为空，避免留下空的橙黄色块） */
+  .brand .env-badge:not(:empty) { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px;
     font-size: 11px; line-height: 1; margin-left: 0; }
   .brand { animation: brand-in .45s var(--ease) both; }
   @keyframes brand-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }

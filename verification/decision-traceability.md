@@ -521,3 +521,11 @@
 | 四处舞台 | 页头 38px 小米：指针跟随（眼神 + 同侧抬手 + 3D 倾斜）、点击跳跃（双臂 97° 举起 + 踢腿 + 笑眼张嘴 + 3D 翻转）、18–32s 歪头挥手眨眼、同步双臂交替挥动 + 小跳 + 光环、落地回弹；欢迎 150px 近景挥手眨眼张嘴问候 → 双臂张开飞行 + 双腿后飘 → 落位页头；加载 86px 大米原地迈步（腿 ±24°、臂反相摆、轻颠、阴影缩放）+ Canvas 尘粒；庆祝举旗小米（左手举旗、右手挥舞、踢腿、旗面飘动，减弱动效静态举旗） | `rounds/round-29/test-report.md` |
 | 性能与降级 | 共享 rAF 调度不变：所有动作结束后 `raf=0 / tasks=0`；纯内联 SVG 零外链零新库；删除未用的 `--mascot-xiaomi-3d-hi` / `--mascot-xiaomi-3d-full`（50.1KB→27.4KB）；`prefers-reduced-motion` 下不播欢迎、不写姿态、不唤醒 rAF；700 宽 `overflowX=0` 且跳过欢迎；四标签计数与四视图切换正常，Console 0 error；全页 DOM 513 节点 | `rounds/round-29/test-report.md` |
 | 验证与发布 | 静态 `checked 78 bad 0`、`index include count: 43`；测试部署 @95→@96→@98（v98 资源精简回读确认 hi/full 变量为 0）；截图 `v96-hdr-zoom.png`、`v95-welcome-greet(-zoom).png`、`v95-welcome-fly(-zoom).png`、`v96-loader(-zoom).png`、`v95-cheer(-zoom).png`、`v96-page.png` 已逐张查看；全程只读未写表格；正式未推，仍 v9 @9 | `rounds/round-29/test-report.md` |
+
+## 40. Round 30 修复空白环境胶囊占位（测试 @99，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 问题与根因 | 正式环境 `ENV_BADGE` 为空，但 `css_brand.html` 的 `.brand .env-badge` 后加载且与 `.env-badge:empty` 同优先级，覆盖了隐藏规则，导致标题后出现空的橙黄色圆角小块 | `rounds/round-30/plan.md` |
+| 修复 | `css_brand.html` 选择器改为 `.brand .env-badge:not(:empty)`，仅在有文案时应用胶囊样式；空文案走 `display:none` | `rounds/round-30/impl-log.md` |
+| 验证 | 测试环境「测试」胶囊 36×20 正常；模拟空文案后 `display:none`、0×0，截图无橙黄块；Console 0 error；截图 `v99-header-zoom.png`、`v99-header-empty-zoom.png` 已查看 | `rounds/round-30/test-report.md` |
