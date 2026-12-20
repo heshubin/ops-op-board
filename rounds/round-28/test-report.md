@@ -1,7 +1,7 @@
 # Round 28 测试报告（标题精修 + 克制的动效与大米小米吉祥物）
 
 - 日期：2026-12-20
-- 测试版本：**v90**（测试部署 @90，`?v=90`）；中间版本 v88（首版）、v90（修正兜底与骨架重播）；正式仍 v8 @8
+- 测试版本：**v90**（测试部署 @90，`?v=90`）；中间版本 v88（首版）、v90（修正兜底与骨架重播）；**正式已发布 v9 @9**
 - 测试入口：`https://script.google.com/a/macros/yamibuy.com/s/AKfycbxedk4Dl0KtwjfggtngjBr1E7lhkPPLC6-cpOYitJoMGZID91yxJtu8vuk_olkuAiKV-A/exec?v=90`
 - 数据安全：全程只读，页面用刷新（读表）与 iframe 内 DOM/函数模拟验证样式与交互，**未写测试副本、未写正式表**；测后已复原 toast/骨架/临时节点。
 
@@ -21,6 +21,14 @@
 | 功能回归 | 时间轴 bars 14；状态看板 9 列 17 卡；风险清单 12→4 张卡（正常渲染）；例会 5 张卡；四个视图切换 `hidden` 与内容正常；全新加载 Console **0 errors / 1 warning** |
 | 响应式 1100×800 | `.brand-word/.brand-sep` display none、标题 14px 可见（x=66）、页头折两行 80px、`overflowX=0`、小米仍显示、Tab 底线对齐；恢复 1440×900 正常 |
 | 截图（逐张已打开查看） | `C:\Users\Willi\rounds\round-28\shots\`：`v88-header-zoom.png`（新标题/CN 标签/底线）、`v88-header-right.png`（值班小米）、`v88-skeleton.png`（大米推车 + 第二段文案 + 进度条）、`v90-celebrate-zoom.png`（举旗小米 + 彩屑 + 文案）、`v90-timeline-final.png`（1440 整页 v90） |
+
+## 正式发布 v9 @9（2026-12-20，主人确认「发布」）
+
+- 发前对比：克隆正式项目线上源码，与 git `44ea199`（正式 v8 源码基线）**81/81 文件一致、0 差异、无正式独有文件**（预期漂移为 0）。
+- `clasp -P .clasp.prod.json push -f`：回读克隆 **84 文件**，含 Round 27 的 `js_timeline` 两日条块修复 + Round 28 新增 `css_mascots.html`/`css_delight.html`/`js_delight.html`，84/84 与本地 `src/` 一致；`js_quiet` 含 `obRestartSkeletonFx`。
+- `clasp -P .clasp.prod.json version "v9: ..."` → **Created version 9**。
+- `clasp -P .clasp.prod.json deploy -i AKfycby28-... -V 9` → 固定正式部署更新到 **@9**；`deployments` 确认另一部署 `AKfycbx0C1F... @HEAD`（「PD 看板 应用」）未动。
+- 正式入口 `?v=9` 只读验证：`#hdr-title` 文案「Ops × Tech 看板」拆分正确、`#hdr-env` 为空（无测试徽章）、值班小米 WebP 与提示「小米值班中 · 更新于 14:32」正常、Tab 底线与激活标签对齐、四个视图节点存在、Console **0 errors / 1 warning**；截图 `prod-v9.png` 已打开查看（页头/底线/小米正常）。未写正式表。
 
 ## 未做写入类实测的原因
 

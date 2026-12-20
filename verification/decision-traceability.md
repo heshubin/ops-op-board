@@ -499,7 +499,7 @@
 | 根因与修改 | `outLabelNeeded_()` 原来只在 `BAR_FIT.NONE/PILL_ONLY` 返回 true；两日条块 `BAR_FIT.OP_ONLY` 不加外侧标签，内部只剩 `OP-4…`。`js_timeline.html` 条件加入 `BAR_FIT.OP_ONLY` | `rounds/round-27/impl-log.md` |
 | 验证与发布 | v86 实测两日条块 `OP-41622 APP 升级…` boxW 63 → `nm-off out-right show-out`、外侧完整文字宽 170px、在面板内；`nm-off/text-off` 未显示 0、越界 0、刷新后 0 error；截图 `v86-two-day-title.png` 已查看；只改前端渲染，未写表格；正式仍 v8 @8 | `rounds/round-27/test-report.md` |
 
-## 38. Round 28 标题 lockup 精修 + 克制的动效与大米小米吉祥物（测试 @90，正式仍 v8 @8）
+## 38. Round 28 标题 lockup 精修 + 克制的动效与大米小米吉祥物（测试 @90，正式已发 v9 @9）
 
 主人要求「文案更精致、结合公司吉祥物大米/小米做克制动效、实用性优先、不要花哨、功能不受影响」。用 Gemini 网页版分析后只改展示层。详见 `rounds/round-28/`（含 `gemini-answer.txt`，Carbon 高）。
 
@@ -509,4 +509,4 @@
 | 吉祥物与素材 | 新增 `css_mascots.html`（5 张压缩 WebP data URI，base64 约 28KB，纯 ASCII 由脚本生成）；页头值班小米 24px（空闲 12s 偶尔歪头、Hover 致意、同步持续微摆）、冷启动 3D 大米推车、完成举旗小米、筛选空状态 Dami 站立、风险全清 Dami 抱心 | 同上 |
 | 动效与克制 | 新增 `css_delight.html`/`js_delight.html`：Tab 底线 0.18s 滑动；视图 160ms 方向微进场并在 animationend 清理；顶部 2px 红条流光 + 完成绿点 2.4s；骨架两段式文案（1.8s 切换）+ 3s 进度条 + 重播；完成轻庆祝（`obBecameDone` 仅非 DONE→DONE；轮换/加急/当日第 3 项起「今日第 N 项收官」；12 粒彩屑、15s 连击减半为 6、1.4s 清 DOM）；`prefers-reduced-motion` 全关、空闲无常驻循环 | `rounds/round-28/test-report.md` |
 | 功能隔离 | 只改提示与样式：`showToast` 第 4 参数可选；写回钩子在 `js_write.saveField`、`js_kanban.saveArchivedStatusCard_`、`js_drawer_save.saveDrawer/afterDrawerSaved`，归档确认/关闭抽屉/失败回退/冲突逻辑未改 | `rounds/round-28/review.md` |
-| 验证与发布 | 静态 `checked 75 bad 0`、`index include count: 39`；测试部署 **@90**；v90 实测标题/底线与切换类名清理/同步态/骨架两段与重播/庆祝文案与彩屑数/四视图内容/1100 窄屏 0 溢出/全新加载 0 error；截图 `v88-header-zoom.png`、`v88-header-right.png`、`v88-skeleton.png`、`v90-celebrate-zoom.png`、`v90-timeline-final.png` 已逐张查看；全程只读未写表；正式未推仍 v8 @8 | `rounds/round-28/test-report.md` |
+| 验证与发布 | 静态 `checked 75 bad 0`、`index include count: 39`；测试部署 **@90**；v90 实测标题/底线与切换类名清理/同步态/骨架两段与重播/庆祝文案与彩屑数/四视图内容/1100 窄屏 0 溢出/全新加载 0 error；截图 `v88-header-zoom.png`、`v88-header-right.png`、`v88-skeleton.png`、`v90-celebrate-zoom.png`、`v90-timeline-final.png` 已逐张查看；全程只读未写表；主人确认后已发布**正式 v9 @9**：发前克隆正式线上与 `44ea199` 源码基线 81/81 完全一致，push 后克隆 84/84 与本地 `src/` 一致，固定正式部署更新到 @9（「PD 看板 应用」未动），正式 `?v=9` 只读验证标题/值班小米/底线/四视图/0 error，截图 `prod-v9.png` 已查看 | `rounds/round-28/test-report.md` |
