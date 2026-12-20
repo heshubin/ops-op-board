@@ -1,0 +1,21 @@
+# Round 29 实现记录（可动矢量骨骼 + 四肢与表情动画）
+
+- 日期：2026-12-20
+- 新增文件 `src/js_mascot_rig.html`（约 250 行）：
+  - `MASCOT_RIG_PIVOTS` 定义小米 / 大米的骨骼枢轴（手臂肩点、腿根、角色脚底原点）；
+  - `mascotRigDefs_()` 每实例生成唯一 id 的白色软胶径向渐变与红色线性渐变（避免多个 SVG 的 defs 冲突）；
+  - `mascotRigEye_()` 生成点眼 + 开心「> <」笑眼；`mascotRigXiaomiMarkup_()` 生成小米（圆团子身体 + 头顶小尖 + 红围巾 + X. 红方标 + 腮红 + 短手短腿 + 可选旗杆/旗面）；`mascotRigDamiMarkup_()` 生成大米（梨形身 + 红围裙背带 + 白色前兜 + 红圆 X 标 + 虚线缝线 + 长手臂 + 短腿）；
+  - 每只角色拆为 `char / armL / armR / legL / legR / face / eyeL / eyeR / flag / flagCloth` 部件，`data-p` 标记；
+  - `mascotMakeRig_(kind, opts)` 建 SVG（viewBox 0 0 120 120）并缓存部件引用；`mascotPose_(over)` 生成默认姿态；`mascotApplyPose_(rig, p)` 写 `char`（bob / tilt / 体积缩放）、四肢旋转、脸部平移（眼神）、眼睛 `ry`（眨眼）、`is-happy`（笑眼）、`is-open`（张嘴）、旗杆位置（按左手旋转后手部坐标 + 小角度摆动）与旗面飘动。
+- 修改 `src/index.html`：页头 `#hdr-mascot-rig` 去掉 `.mascot-art` / `.mascot-sheen` 占位；在 `js_mascot_stage` 前引入 `js_mascot_rig`。
+- 修改 `src/js_mascot_stage.html`：
+  - `mascotMakeStage_()` 去掉贴图层；
+  - 页头：`mascotHeadInit_()` 创建并挂载小米骨骼；删除高光 sheen；`mascotHeadFrame_()` 在原有 3D 变换基础上叠加姿态：指针跟随（眼神 + 同侧抬手 + 3D 倾斜）、同步（双臂交替挥动 + 小跳 + 笑眼张嘴 + 眨眼 + 光环）、偶尔歪头（歪头 + 抬手 + 眨眼）、点击跳跃（双臂高举 142° + 双腿踢 + 笑眼张嘴）、落位回弹（张臂 + 挤压）；回到静止时复位默认姿态并停 rAF；
+  - 加载：`mascotMakeLoader_()` 挂大米骨骼 + `stage._rig`；`mascotStartLoader_()` 分别绑定 rig / shadow / 可选 canvas（无 canvas 也照样驱动角色）；`mascotLoaderFrame_()` 每帧按 `w = t*15.5` 驱动迈步（腿 ±24°、臂 28°±17° 反相摆、身体轻颠、阴影缩放、张嘴、周期眨眼）并保留原 40×24 尘粒画布；`mascotStopLoader_()` 复位姿态与阴影；
+  - 庆祝：`mascotMakeCheer_()` 挂带旗小米骨骼；新增 `MASCOT_CHEER_REST` 与 `mascotStartCheer_()`（约 1.15 秒：左手举旗轻晃、右手大幅挥动、双腿交替小踢、旗面飘动、笑眼张嘴），结束保持举旗静态姿态；减弱动效直接应用 `MASCOT_CHEER_REST`（不建画布、不起 rAF）；
+  - `OB.mascot` 接口与彩屑逻辑不变。
+- 修改 `src/js_mascot_welcome.html`：新增 `WELCOME_RIG_SIZE = 150`；欢迎层改用小米骨骼；`mascotWelcomeLayout_()` 按 150 尺寸计算起点偏移与落位缩放 `target.width / 150`；`mascotWelcomeGreet_()` 叠加挥手（右手 0 → -132° 并 ±24° 摆动、左手轻摆、双腿小跳、眨眼两次、先张嘴后笑眼）与气泡；`mascotWelcomeFly_()` 叠加飞行姿态（双臂 108° 张开摆动、双腿后飘、笑眼张嘴）。
+- 修改 `src/css_mascot_3d.html`：新增 `.rig` 绝对铺满与表情类切换（`.eye-arc/.m-open` 默认隐藏、`.is-happy/.is-open` 切换）；页头 34→38px、去掉 sheen 与 art；加载 `.sk-mascot` 86px 去掉 CSS 弹跳 keyframes（改 JS 驱动）；庆祝 50px 举旗小米保留 3D 跃出动画；欢迎舞台 96→150px、阴影同步放大；减弱动效规则同步清理。
+- 修改 `src/css_mascots.html`：删除已不再引用的 `--mascot-xiaomi-3d-hi` 与 `--mascot-xiaomi-3d-full` 两段内联 WebP（保留 `.tl-empty::before` 用的 `--mascot-xiaomi-3d` 与 `.risk-all-clear::before` 用的 `--mascot-dami-3d`），文件 50.1KB → 27.4KB。
+- 静态检查：`node C:\Users\Willi\AppData\Local\Temp\check-ops-p1.js` → `checked 78 bad 0`、`index include count: 43`（首次报 `js_mascot_welcome.html` 重复声明 `blink`，已改名 `eyeBlink`）。
+- 发布（仅测试环境）：`clasp push --force` → `clasp version`（依次创建 95、96、98；clasp 偶发重复占号）→ 固定测试部署 `clasp deploy -i AKfycbxedk4... -V` 依次 @95 → @96 → @98。正式项目未推，仍 v9 @9。

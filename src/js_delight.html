@@ -1,6 +1,8 @@
 <!--
-  交互趣味与动效层（Round 28）的脚本：标题 lockup 拆分、Tab 滑动底线、视图切换微进场、
-  后台同步的值班小米提示、冷启动两段式加载卡、完成任务轻庆祝（举旗小米 + 少量彩屑）。
+  交互趣味与动效层（Round 28，Round 29 接入吉祥物立体舞台）的脚本：
+  标题 lockup 拆分、Tab 滑动底线、视图切换微进场、后台同步的值班小米提示、
+  冷启动两段式加载卡、完成任务轻庆祝文案与彩屑数量计算。
+  吉祥物动画、Canvas 彩屑与欢迎飞行见 js_mascot_stage.html / js_mascot_welcome.html；
   只做展示层增强，不改数据、权限和写回；所有文案与数值常量来自 ConstantsUiUx3.js。
   @author William.He
   @date 2026-12-20
@@ -12,28 +14,7 @@
     skTimer: null, doneTimer: null
   };
 
-  /** 彩屑颜色（与设计 Token 一致）：品牌红、主操作蓝、完成绿、暖琥珀 */
-  const CONFETTI_COLORS = ['#e60012', '#3a6fd8', '#10b981', '#f59e0b'];
-
-  /** 完成轻庆祝的 12 粒彩屑轨迹：dx/dy 位移、rot 旋转、dur 时长、c 颜色下标；
-      红 3 / 蓝 3 / 绿 4 / 琥珀 2，先快冲再微落，一次播放后把节点清掉 */
-  const CONFETTI_BURST = [
-    { dx: -46, dy: -40, rot: -120, dur: 1050, c: 0 },
-    { dx: 38, dy: -48, rot: 140, dur: 980, c: 1 },
-    { dx: -22, dy: -54, rot: -70, dur: 1120, c: 2 },
-    { dx: 52, dy: -30, rot: 180, dur: 1000, c: 3 },
-    { dx: -56, dy: -26, rot: -150, dur: 1080, c: 0 },
-    { dx: 18, dy: -56, rot: 90, dur: 1150, c: 2 },
-    { dx: -36, dy: -34, rot: 120, dur: 950, c: 1 },
-    { dx: 44, dy: -44, rot: -110, dur: 1020, c: 2 },
-    { dx: 2, dy: -50, rot: 60, dur: 1100, c: 3 },
-    { dx: -12, dy: -30, rot: -60, dur: 1040, c: 0 },
-    { dx: 30, dy: -34, rot: 160, dur: 990, c: 1 },
-    { dx: -4, dy: -42, rot: -90, dur: 1070, c: 2 }
-  ];
-
-  /** 彩屑节点播完后的清理延迟与同步完成绿点停留时长（毫秒） */
-  const CONFETTI_CLEANUP_MS = 1400;
+  /** 同步完成绿点停留时长（毫秒） */
   const SYNC_DONE_PULSE_MS = 2400;
 
   /**
@@ -156,6 +137,9 @@
    */
   function obSyncFx(on) {
     document.body.classList.toggle('is-syncing', on);
+    if (OB.mascot && typeof OB.mascot.setSyncing === 'function') {
+      OB.mascot.setSyncing(on);
+    }
     obSyncMascotTitle();
   }
 
@@ -184,8 +168,13 @@
     const track = el('span', 'sk-progress');
     track.appendChild(el('i', 'sk-progress-bar'));
     const note = el('div', 'sk-note');
-    append(note, [el('span', 'sk-mascot'), text, track]);
+    const mascot = OB.mascot && typeof OB.mascot.makeLoader === 'function' ?
+      OB.mascot.makeLoader() : el('span', 'sk-mascot');
+    append(note, [mascot, text, track]);
     box.appendChild(note);
+    if (OB.mascot && typeof OB.mascot.startLoader === 'function') {
+      OB.mascot.startLoader(mascot);
+    }
     obScheduleLoadingStage_(text);
   }
 
@@ -216,12 +205,19 @@
       void bar.offsetWidth;
       bar.style.animation = '';
     }
+    const mascot = document.querySelector('#tl-skeleton .sk-mascot');
+    if (mascot && OB.mascot && typeof OB.mascot.startLoader === 'function') {
+      OB.mascot.startLoader(mascot);
+    }
     obScheduleLoadingStage_(text);
   }
 
-  /** 骨架收起时清掉定时器，并把文案复位到第一段（下次冷启动或重试时从头显示） */
+  /** 骨架收起时清掉定时器、停掉推车尘粒，并把文案复位到第一段（下次冷启动或重试时从头显示） */
   function obClearSkeletonFx() {
     clearTimeout(DELIGHT_STATE.skTimer);
+    if (OB.mascot && typeof OB.mascot.stopLoader === 'function') {
+      OB.mascot.stopLoader();
+    }
     const text = document.querySelector('#tl-skeleton .sk-text');
     if (text) {
       text.textContent = OB.ui.UX3.TEXT.LOADING_STAGE1;
@@ -275,35 +271,16 @@
   }
 
   /**
-   * 给庆祝提示条加上举旗小米和彩屑：彩屑只播一次，1.4 秒后把节点从 DOM 清掉；
-   * 提示条本身仍是右下角 4 秒自动消失，不挡任何操作。
+   * 给庆祝提示条加上 3D 节日小米和 Canvas 物理彩屑（由 js_mascot_stage 实现）：
+   * 彩屑只播一次、播完自动销毁画布；提示条本身仍是右下角 4 秒自动消失，不挡任何操作。
    * @param {HTMLElement} box 提示条
    * @return {void}
    */
   function obDecorateToast(box) {
-    const UX = OB.ui.UX3;
-    const cheer = el('span', 'toast-cheer');
-    cheer.title = UX.TEXT.CELEBRATE_MASCOT_TITLE;
-    box.appendChild(cheer);
-    const wrap = el('span', 'toast-confetti');
-    wrap.setAttribute('aria-hidden', 'true');
-    const count = DELIGHT_STATE.confetti || UX.CELEBRATE_CONFETTI;
-    for (let i = 0; i < count; i++) {
-      const burst = CONFETTI_BURST[i % CONFETTI_BURST.length];
-      const dot = el('i', 'toast-dot' + (i % 3 === 1 ? ' is-diamond' : ''));
-      dot.style.setProperty('--dx', burst.dx + 'px');
-      dot.style.setProperty('--dy', burst.dy + 'px');
-      dot.style.setProperty('--rot', burst.rot + 'deg');
-      dot.style.setProperty('--dur', burst.dur + 'ms');
-      dot.style.setProperty('--c', CONFETTI_COLORS[burst.c]);
-      wrap.appendChild(dot);
+    const count = DELIGHT_STATE.confetti || OB.ui.UX3.CELEBRATE_CONFETTI;
+    if (OB.mascot && typeof OB.mascot.decorateToast === 'function') {
+      OB.mascot.decorateToast(box, count);
     }
-    box.appendChild(wrap);
-    setTimeout(function () {
-      if (wrap.parentNode) {
-        wrap.parentNode.removeChild(wrap);
-      }
-    }, CONFETTI_CLEANUP_MS);
   }
 
   /** 窗口尺寸变化时把标签底线重新对齐到当前标签（不播滑动动画） */

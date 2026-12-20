@@ -40,6 +40,10 @@
     if (typeof patchDrawer === 'function') {
       patchDrawer();
     }
+    // 开机欢迎飞行（Round 29）：首屏数据画完后自动播一次；内部已做只播一次与减弱动效/窄屏跳过
+    if (OB.mascot && typeof OB.mascot.maybeWelcome === 'function') {
+      OB.mascot.maybeWelcome();
+    }
   }
 
   /** 拖动或保存结束后，把期间暂存的数据换上 */

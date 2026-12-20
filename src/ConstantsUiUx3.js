@@ -53,6 +53,15 @@ function ux3UiConstants_() {
     CELEBRATE_COMBO_MIN: 3,
     CELEBRATE_CONFETTI: 12,
     CELEBRATE_CONFETTI_COMBO: 6,
+    // 开机欢迎飞行（Round 29）：按时段问候；窗口窄于该值不播放（避免遮挡小屏操作区）
+    WELCOME_MIN_WIDTH: 640,
+    WELCOME_GREETINGS: [
+      { from: 5, to: 11, hi: '早上好', sub: '新的一天，稳稳推进' },
+      { from: 11, to: 13, hi: '中午好', sub: '歇口气，再继续' },
+      { from: 13, to: 18, hi: '下午好', sub: '冲刺顺利，不慌不忙' },
+      { from: 18, to: 23, hi: '晚上好', sub: '辛苦啦，早点收工' },
+      { from: 23, to: 5, hi: '夜深了', sub: '注意休息，明天见' }
+    ],
     TAB_KEYS: { MAIL: 'mail', VIEW: 'view', PEOPLE: 'people', SOURCE: 'source' },
     TEXT: ux3UiTexts_()
   };
@@ -134,7 +143,7 @@ function ux3UiTexts_() {
     CONFLICT_LOADING: '此需求已被他人修改，正在读取最新数据…',
     CONFLICT_REFRESH_FAILED: '此需求已被他人修改，读取最新数据失败，请点「刷新」',
     // 吉祥物与完成庆祝（Round 28）：值班小米的悬停提示、冷启动两段式文案、完成时轮换的轻庆祝文案
-    MASCOT_IDLE: '小米值班中 · ',
+    MASCOT_IDLE: '小米值班中 · 点我跳一下 · ',
     MASCOT_SYNCING: '小米正在同步最新数据…',
     LOADING_STAGE1: '大米正在装载排期数据…',
     LOADING_STAGE2: '正在核算周产能与风险项…',

@@ -1,0 +1,261 @@
+<!--
+  吉祥物矢量骨骼（Round 29）：按官方线稿重绘的小米 / 大米可动 SVG 角色。
+  每个角色拆成身体、脸（眼 / 嘴 / 腮红）、围巾 / 围裙、左右手臂、左右腿、小旗等部件，
+  用 mascotApplyPose_ 按帧写 transform 属性驱动四肢与表情，可在任意尺寸清晰渲染。
+  纯内联、零外链；默认姿态完全静态，不创建任何定时器或 rAF，由舞台脚本决定何时驱动。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 线稿描边色与两只角色的骨骼枢轴（与 viewBox 0 0 120 120 的绝对坐标一致） */
+  const MASCOT_RIG_INK = '#141414';
+  const MASCOT_RIG_PIVOTS = {
+    xiaomi: { origin: [60, 112], armL: [21.5, 64], armR: [98.5, 64], legL: [50, 86], legR: [70, 86], face: [60, 58] },
+    dami: { origin: [60, 112], armL: [32, 56], armR: [88, 56], legL: [53, 92], legR: [67, 92], face: [60, 40] }
+  };
+  /** 每个实例的渐变 id 递增序号，避免同页多个 SVG 的 defs 互相覆盖 */
+  let MASCOT_RIG_SEQ = 0;
+
+  /**
+   * 生成一只角色的公共渐变定义（白色软胶身体 + 品牌红围巾 / 围裙）。
+   * @param {number} n 实例序号
+   * @return {string} defs 标记
+   */
+  function mascotRigDefs_(n) {
+    return '<defs>' +
+      '<radialGradient id="mrgW' + n + '" cx="34%" cy="24%" r="84%">' +
+        '<stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ffffff"/>' +
+        '<stop offset=".82" stop-color="#eef1f6"/><stop offset="1" stop-color="#dbe2ec"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="mrgR' + n + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#ff3a44"/><stop offset=".55" stop-color="#ee1c25"/>' +
+        '<stop offset="1" stop-color="#cc0f18"/>' +
+      '</linearGradient>' +
+    '</defs>';
+  }
+
+  /**
+   * 生成一双眼睛（点眼 + 开心时的「> <」笑眼，切换由 is-happy 类控制）。
+   * @param {string} id 部件名 eyeL / eyeR
+   * @param {number} cx 中心 x
+   * @param {number} cy 中心 y
+   * @param {number} r 眼睛半径
+   * @param {boolean} left 是否为左眼（决定笑眼尖角朝向）
+   * @return {string} 标记
+   */
+  function mascotRigEye_(id, cx, cy, r, left) {
+    const d = left ?
+      'M' + (cx - 2.4) + ' ' + (cy - 2.4) + ' L' + (cx + 2.4) + ' ' + cy + ' L' + (cx - 2.4) + ' ' + (cy + 2.4) :
+      'M' + (cx + 2.4) + ' ' + (cy - 2.4) + ' L' + (cx - 2.4) + ' ' + cy + ' L' + (cx + 2.4) + ' ' + (cy + 2.4);
+    return '<g data-p="' + id + '">' +
+      '<ellipse class="eye-dot" cx="' + cx + '" cy="' + cy + '" rx="' + r + '" ry="' + r + '" fill="' + MASCOT_RIG_INK + '"/>' +
+      '<path class="eye-arc" d="' + d + '" fill="none" stroke="' + MASCOT_RIG_INK +
+        '" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</g>';
+  }
+
+  /**
+   * 生成小米（圆团子 + 红围巾 + 红方标 + 头顶小尖）的 SVG 标记。
+   * @param {number} n 实例序号
+   * @param {boolean} withFlag 是否在左手加一面小红旗（完成庆祝用）
+   * @return {string} 标记
+   */
+  function mascotRigXiaomiMarkup_(n, withFlag) {
+    const w = 'url(#mrgW' + n + ')';
+    const r = 'url(#mrgR' + n + ')';
+    const ink = 'stroke="' + MASCOT_RIG_INK + '" stroke-width="4.2" stroke-linejoin="round"';
+    const leg = '<path d="M-7 -2 L-8 17 Q-8.5 26 0 26 Q7.5 26 7.5 18 L7.5 -2 Z" fill="' + w + '" ' + ink + '/>';
+    const arm = '<rect x="-8" y="-4" width="16" height="33" rx="8" fill="' + w + '" ' + ink + '/>';
+    return '' +
+      '<g data-p="char">' +
+        '<g data-p="legL" transform="translate(50 86)">' + leg + '</g>' +
+        '<g data-p="legR" transform="translate(70 86)">' + leg + '</g>' +
+        '<g transform="translate(21.5 64)"><g data-p="armL">' + arm + '</g></g>' +
+        '<g transform="translate(98.5 64)"><g data-p="armR">' + arm + '</g></g>' +
+        '<path d="M22 60 C22 44 33 33 48 28 C54 26 60 25 64 25 C69 24 74 20 77 13 C79 18 80 24 82 29 ' +
+          'C92 34 98 46 98 60 C98 80 82 96 60 96 C38 96 22 80 22 60 Z" fill="' + w + '" ' + ink + '/>' +
+        '<ellipse cx="41" cy="39" rx="10" ry="5.5" fill="#ffffff" opacity=".85" transform="rotate(-28 41 39)"/>' +
+        '<g data-p="face">' +
+          '<ellipse cx="36" cy="62" rx="8.2" ry="7.4" fill="#f9b3aa"/>' +
+          '<ellipse cx="84" cy="62" rx="8.2" ry="7.4" fill="#f9b3aa"/>' +
+          mascotRigEye_('eyeL', 47, 55, 3.3, true) +
+          mascotRigEye_('eyeR', 73, 55, 3.3, false) +
+          '<path class="m-smile" d="M54.2 59 Q60 66.2 65.8 59" fill="none" stroke="' + MASCOT_RIG_INK +
+            '" stroke-width="3.4" stroke-linecap="round"/>' +
+          '<path class="m-open" d="M53.8 58.2 C55 64 57.2 68.4 60 68.4 C62.8 68.4 65 64 66.2 58.2 C62 61.6 58 61.6 53.8 58.2 Z" fill="#2c1616"/>' +
+        '</g>' +
+        '<g transform="rotate(3 77 88)">' +
+          '<rect x="69" y="78.5" width="17" height="17" rx="4.5" fill="' + r + '" ' + ink + '/>' +
+          '<path d="M73.2 83.2 L79.6 89.6 M79.6 83.2 L73.2 89.6" fill="none" stroke="#ffffff" ' +
+            'stroke-width="2.5" stroke-linecap="round"/>' +
+          '<circle cx="80.4" cy="91" r="1.3" fill="#ffffff"/>' +
+        '</g>' +
+        '<path d="M20 64 Q60 88 100 64 L100.5 75 Q60 104 19.5 75 Z" fill="' + r + '" ' + ink + '/>' +
+        '<path d="M27 68.5 Q60 88 93 68.5" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>' +
+        (withFlag ?
+          '<g data-p="flag">' +
+            '<path d="M0 2 L0 -38" fill="none" stroke="' + MASCOT_RIG_INK + '" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<g data-p="flagCloth">' +
+              '<path d="M0 -38 L27 -31 L0 -20 Z" fill="' + r + '" stroke="' + MASCOT_RIG_INK +
+                '" stroke-width="3.4" stroke-linejoin="round"/>' +
+            '</g>' +
+          '</g>' : '') +
+      '</g>';
+  }
+
+  /**
+   * 生成大米（梨形米粒身 + 红围裙背带 + 白色前兜 + X. 圆标）的 SVG 标记。
+   * @param {number} n 实例序号
+   * @return {string} 标记
+   */
+  function mascotRigDamiMarkup_(n) {
+    const w = 'url(#mrgW' + n + ')';
+    const r = 'url(#mrgR' + n + ')';
+    const ink = 'stroke="' + MASCOT_RIG_INK + '" stroke-width="4.2" stroke-linejoin="round"';
+    const leg = '<path d="M-6 -4 L-6.5 15 Q-7 22 0 22 Q6.5 22 6.5 16 L6.5 -4 Z" fill="' + w + '" ' + ink + '/>';
+    const arm = '<rect x="-7.6" y="-8" width="15.2" height="45" rx="7.6" fill="' + w + '" ' + ink + '/>';
+    const strap = 'M42.5 46 C40 48.5 39.5 51 40.5 53.5';
+    const strapR = 'M77.5 46 C80 48.5 80.5 51 79.5 53.5';
+    return '' +
+      '<g data-p="char">' +
+        '<g data-p="legL" transform="translate(53 92)">' + leg + '</g>' +
+        '<g data-p="legR" transform="translate(67 92)">' + leg + '</g>' +
+        '<g transform="translate(32 56)"><g data-p="armL">' + arm + '</g></g>' +
+        '<g transform="translate(88 56)"><g data-p="armR">' + arm + '</g></g>' +
+        '<path d="M63 15 Q64 8 69 8 Q71 11 73 16 Z" fill="' + w + '" ' + ink + '/>' +
+        '<path d="M60 14 C50 14 43 22 42 33 C41 41 40 46 36 54 C29 64 24 75 25 86 C27 98 41 104 60 104 ' +
+          'C79 104 93 98 95 86 C96 75 91 64 84 54 C80 46 79 41 78 33 C77 22 70 14 60 14 Z" fill="' + w + '" ' + ink + '/>' +
+        '<ellipse cx="44" cy="26" rx="9" ry="5" fill="#ffffff" opacity=".85" transform="rotate(-32 44 26)"/>' +
+        '<g data-p="face">' +
+          '<ellipse cx="43" cy="39" rx="6.6" ry="6.2" fill="#f9b3aa"/>' +
+          '<ellipse cx="77" cy="39" rx="6.6" ry="6.2" fill="#f9b3aa"/>' +
+          mascotRigEye_('eyeL', 52, 33, 2.9, true) +
+          mascotRigEye_('eyeR', 68, 33, 2.9, false) +
+          '<path class="m-smile" d="M56 37.5 Q60 43.5 64 37.5" fill="none" stroke="' + MASCOT_RIG_INK +
+            '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<path class="m-open" d="M55.4 36.6 C56.2 41.4 58 44.8 60 44.8 C62 44.8 63.8 41.4 64.6 36.6 C62 39 58 39 55.4 36.6 Z" fill="#2c1616"/>' +
+        '</g>' +
+        '<path d="' + strap + '" fill="none" stroke="' + MASCOT_RIG_INK + '" stroke-width="8.5" stroke-linecap="round"/>' +
+        '<path d="' + strap + '" fill="none" stroke="#ee1c25" stroke-width="3.8" stroke-linecap="round"/>' +
+        '<path d="' + strapR + '" fill="none" stroke="' + MASCOT_RIG_INK + '" stroke-width="8.5" stroke-linecap="round"/>' +
+        '<path d="' + strapR + '" fill="none" stroke="#ee1c25" stroke-width="3.8" stroke-linecap="round"/>' +
+        '<path d="M40 52 C47 56 53 57 60 57 C67 57 73 56 80 52 C86 64 89 75 88 85 C87 94 77 98 60 98 ' +
+          'C43 98 33 94 32 85 C31 75 34 64 40 52 Z" fill="' + r + '" ' + ink + '/>' +
+        '<path d="M35.5 60 C33 71 32.5 81 34.5 90 M84.5 60 C87 71 87.5 81 85.5 90" fill="none" stroke="#ffc2c2" ' +
+          'stroke-width="1.5" stroke-dasharray="2.2 2.6" opacity=".85"/>' +
+        '<path d="M43 64 H77 V75 C77 82 70 87 60 87 C50 87 43 82 43 75 Z" fill="#ffffff" ' +
+          'stroke="' + MASCOT_RIG_INK + '" stroke-width="3.6" stroke-linejoin="round"/>' +
+        '<path d="M46.5 67 H73.5 V75 C73.5 80.5 68 84.5 60 84.5 C52 84.5 46.5 80.5 46.5 75 Z" fill="none" ' +
+          'stroke="#f08a8a" stroke-width="1.5" stroke-dasharray="2.4 2.4" opacity=".9"/>' +
+        '<circle cx="60" cy="75" r="7.6" fill="#ee1c25"/>' +
+        '<path d="M56.9 71.9 L62.1 77.1 M62.1 71.9 L56.9 77.1" fill="none" stroke="#ffffff" ' +
+          'stroke-width="2.4" stroke-linecap="round"/>' +
+        '<circle cx="63.6" cy="78.6" r="1.3" fill="#ffffff"/>' +
+      '</g>';
+  }
+
+  /**
+   * 创建一只可动角色骨骼。
+   * @param {string} kind 角色：xiaomi / dami
+   * @param {Object=} opts 选项：{ flag: true } 给小米配小红旗
+   * @return {{svg: SVGElement, kind: string, parts: Object, pivots: Object, eyeRy: Array<number>, eyes: Array<Element>}}
+   */
+  function mascotMakeRig_(kind, opts) {
+    const n = ++MASCOT_RIG_SEQ;
+    const isDami = kind === 'dami';
+    const svg = mascotSvg_('svg', 'rig rig-' + kind);
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.innerHTML = mascotRigDefs_(n) +
+      (isDami ? mascotRigDamiMarkup_(n) : mascotRigXiaomiMarkup_(n, !!(opts && opts.flag)));
+    const parts = {};
+    const nodes = svg.querySelectorAll('[data-p]');
+    for (let i = 0; i < nodes.length; i++) {
+      parts[nodes[i].getAttribute('data-p')] = nodes[i];
+    }
+    const eyes = [];
+    const eyeRy = [];
+    if (parts.eyeL && parts.eyeR) {
+      const elL = parts.eyeL.querySelector('.eye-dot');
+      const elR = parts.eyeR.querySelector('.eye-dot');
+      eyes.push(elL, elR);
+      eyeRy.push(Number(elL.getAttribute('ry')), Number(elR.getAttribute('ry')));
+    }
+    return {
+      svg: svg, kind: isDami ? 'dami' : 'xiaomi', parts: parts,
+      pivots: MASCOT_RIG_PIVOTS[isDami ? 'dami' : 'xiaomi'], eyeRy: eyeRy, eyes: eyes
+    };
+  }
+
+  /**
+   * 生成一帧的默认姿态，再用 over 覆盖需要动的字段。
+   * @param {Object=} over 覆盖字段
+   * @return {Object} 姿态对象
+   */
+  function mascotPose_(over) {
+    const p = {
+      bob: 0, tilt: 0, sx: 1, sy: 1, blink: 1, lookX: 0, lookY: 0,
+      armL: 0, armR: 0, legL: 0, legR: 0, happy: false, open: false, flag: 0, cloth: 0
+    };
+    if (over) {
+      const keys = Object.keys(over);
+      for (let i = 0; i < keys.length; i++) {
+        p[keys[i]] = over[keys[i]];
+      }
+    }
+    return p;
+  }
+
+  /**
+   * 把姿态写进角色骨骼（只写 transform 属性与两个表情类名，不触发重排）。
+   * @param {Object} rig mascotMakeRig_ 的返回值
+   * @param {Object} p 姿态对象
+   * @return {void}
+   */
+  function mascotApplyPose_(rig, p) {
+    if (!rig || !rig.parts || !p) {
+      return;
+    }
+    const parts = rig.parts;
+    const svg = rig.svg;
+    if (parts.char) {
+      parts.char.setAttribute('transform',
+        'translate(0 ' + p.bob.toFixed(2) + ') rotate(' + p.tilt.toFixed(2) + ' 60 112) ' +
+        'translate(60 112) scale(' + p.sx.toFixed(3) + ' ' + p.sy.toFixed(3) + ') translate(-60 -112)');
+    }
+    if (parts.armL) {
+      parts.armL.setAttribute('transform', 'rotate(' + p.armL.toFixed(2) + ')');
+    }
+    if (parts.armR) {
+      parts.armR.setAttribute('transform', 'rotate(' + p.armR.toFixed(2) + ')');
+    }
+    if (parts.legL) {
+      parts.legL.setAttribute('transform', 'translate(' + rig.pivots.legL[0] + ' ' + rig.pivots.legL[1] +
+        ') rotate(' + p.legL.toFixed(2) + ')');
+    }
+    if (parts.legR) {
+      parts.legR.setAttribute('transform', 'translate(' + rig.pivots.legR[0] + ' ' + rig.pivots.legR[1] +
+        ') rotate(' + p.legR.toFixed(2) + ')');
+    }
+    if (parts.face) {
+      parts.face.setAttribute('transform',
+        'translate(' + (p.lookX * 2.2).toFixed(2) + ' ' + (p.lookY * 1.4).toFixed(2) + ')');
+    }
+    for (let i = 0; i < rig.eyes.length; i++) {
+      rig.eyes[i].setAttribute('ry', Math.max(0.35, rig.eyeRy[i] * p.blink).toFixed(2));
+    }
+    svg.classList.toggle('is-happy', !!p.happy);
+    svg.classList.toggle('is-open', !!p.open);
+    if (parts.flag) {
+      const rad = p.armL * Math.PI / 180;
+      const hx = rig.pivots.armL[0] - 26 * Math.sin(rad);
+      const hy = rig.pivots.armL[1] + 26 * Math.cos(rad);
+      parts.flag.setAttribute('transform',
+        'translate(' + hx.toFixed(2) + ' ' + hy.toFixed(2) + ') rotate(' + p.flag.toFixed(2) + ')');
+      if (parts.flagCloth) {
+        parts.flagCloth.setAttribute('transform', 'rotate(' + p.cloth.toFixed(2) + ' 0 -34)');
+      }
+    }
+  }
+</script>

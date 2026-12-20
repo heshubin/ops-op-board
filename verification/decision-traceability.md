@@ -510,3 +510,14 @@
 | 动效与克制 | 新增 `css_delight.html`/`js_delight.html`：Tab 底线 0.18s 滑动；视图 160ms 方向微进场并在 animationend 清理；顶部 2px 红条流光 + 完成绿点 2.4s；骨架两段式文案（1.8s 切换）+ 3s 进度条 + 重播；完成轻庆祝（`obBecameDone` 仅非 DONE→DONE；轮换/加急/当日第 3 项起「今日第 N 项收官」；12 粒彩屑、15s 连击减半为 6、1.4s 清 DOM）；`prefers-reduced-motion` 全关、空闲无常驻循环 | `rounds/round-28/test-report.md` |
 | 功能隔离 | 只改提示与样式：`showToast` 第 4 参数可选；写回钩子在 `js_write.saveField`、`js_kanban.saveArchivedStatusCard_`、`js_drawer_save.saveDrawer/afterDrawerSaved`，归档确认/关闭抽屉/失败回退/冲突逻辑未改 | `rounds/round-28/review.md` |
 | 验证与发布 | 静态 `checked 75 bad 0`、`index include count: 39`；测试部署 **@90**；v90 实测标题/底线与切换类名清理/同步态/骨架两段与重播/庆祝文案与彩屑数/四视图内容/1100 窄屏 0 溢出/全新加载 0 error；截图 `v88-header-zoom.png`、`v88-header-right.png`、`v88-skeleton.png`、`v90-celebrate-zoom.png`、`v90-timeline-final.png` 已逐张查看；全程只读未写表；主人确认后已发布**正式 v9 @9**：发前克隆正式线上与 `44ea199` 源码基线 81/81 完全一致，push 后克隆 84/84 与本地 `src/` 一致，固定正式部署更新到 @9（「PD 看板 应用」未动），正式 `?v=9` 只读验证标题/值班小米/底线/四视图/0 error，截图 `prod-v9.png` 已查看 | `rounds/round-28/test-report.md` |
+
+## 39. Round 29 大米小米可动矢量骨骼（测试 @98，正式仍 v9 @9 未推）
+
+主人补充官方线稿（小米 4 张、大米 3 张 + 3D 渲染）并要求「人物活起来、四肢都可以动」，核心主功能与性能不受影响。详见 `rounds/round-29/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 可动骨骼 | 新增 `js_mascot_rig.html`：按线稿重绘 Xiaomi（圆团子 + 小尖 + 红围巾 + X. 方标 + 短手短腿）与 Dami（梨形身 + 红围裙背带 + 白前兜红圆标 + 虚线缝线 + 长臂短腿），部件化 `char/armL/armR/legL/legR/face/eyeL/eyeR/flag/flagCloth`；`mascotApplyPose_` 按帧写 transform、眨眼 `ry`、`is-happy` 笑眼、`is-open` 张嘴、按左手坐标跟随的小红旗与旗面飘动 | `rounds/round-29/impl-log.md` |
+| 四处舞台 | 页头 38px 小米：指针跟随（眼神 + 同侧抬手 + 3D 倾斜）、点击跳跃（双臂 97° 举起 + 踢腿 + 笑眼张嘴 + 3D 翻转）、18–32s 歪头挥手眨眼、同步双臂交替挥动 + 小跳 + 光环、落地回弹；欢迎 150px 近景挥手眨眼张嘴问候 → 双臂张开飞行 + 双腿后飘 → 落位页头；加载 86px 大米原地迈步（腿 ±24°、臂反相摆、轻颠、阴影缩放）+ Canvas 尘粒；庆祝举旗小米（左手举旗、右手挥舞、踢腿、旗面飘动，减弱动效静态举旗） | `rounds/round-29/test-report.md` |
+| 性能与降级 | 共享 rAF 调度不变：所有动作结束后 `raf=0 / tasks=0`；纯内联 SVG 零外链零新库；删除未用的 `--mascot-xiaomi-3d-hi` / `--mascot-xiaomi-3d-full`（50.1KB→27.4KB）；`prefers-reduced-motion` 下不播欢迎、不写姿态、不唤醒 rAF；700 宽 `overflowX=0` 且跳过欢迎；四标签计数与四视图切换正常，Console 0 error；全页 DOM 513 节点 | `rounds/round-29/test-report.md` |
+| 验证与发布 | 静态 `checked 78 bad 0`、`index include count: 43`；测试部署 @95→@96→@98（v98 资源精简回读确认 hi/full 变量为 0）；截图 `v96-hdr-zoom.png`、`v95-welcome-greet(-zoom).png`、`v95-welcome-fly(-zoom).png`、`v96-loader(-zoom).png`、`v95-cheer(-zoom).png`、`v96-page.png` 已逐张查看；全程只读未写表格；正式未推，仍 v9 @9 | `rounds/round-29/test-report.md` |

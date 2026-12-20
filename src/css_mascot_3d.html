@@ -1,0 +1,127 @@
+<!--
+  吉祥物立体舞台样式（Round 29）：页头值班小米（跟随/歪头/跳跃/同步光环）、
+  冷启动迈步大米、完成庆祝举旗小米 + 星芒 + Canvas 彩屑、空状态吉祥物、
+  开机欢迎飞行（问候气泡 + SVG 飞行轨迹）。角色本体是 js_mascot_rig 的可动矢量骨骼，
+  全部内联、零外链；不改变任何布局尺寸。
+  @author William.He
+  @date 2026-12-20
+-->
+<style>
+  /* ===== 0. 舞台基础：舞台定位、可 3D 变换的骨架层、矢量角色骨骼、地面阴影 ===== */
+  .mascot-stage { position: relative; display: inline-block; flex: 0 0 auto; }
+  .mascot-rig { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+  .rig { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  /* 表情切换：is-happy 把点眼换成「> <」笑眼，is-open 把微笑换成张嘴 */
+  .rig .eye-arc, .rig .m-open { display: none; }
+  .rig.is-happy .eye-arc { display: block; }
+  .rig.is-happy .eye-dot { display: none; }
+  .rig.is-open .m-open { display: block; }
+  .rig.is-open .m-smile { display: none; }
+  .mascot-shadow { position: absolute; left: 50%; bottom: 0; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(16, 24, 40, .24), rgba(16, 24, 40, 0) 72%); }
+
+  /* ===== 1. 页头值班小米：矢量可动角色 + 指针倾斜 / 偶尔歪头挥手 / 点击跳跃 / 同步光环 ===== */
+  .hdr-mascot { width: 38px; height: 38px; margin: -5px 0; perspective: 220px; cursor: pointer; opacity: .96;
+    transition: opacity var(--t-fast) var(--ease); }
+  .hdr-mascot .mascot-rig { transform-origin: 50% 84%; }
+  .hdr-mascot .mascot-shadow { width: 22px; height: 5px; margin-left: -11px; bottom: 1px; }
+  .hdr-mascot .mascot-aura { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+    opacity: 0; pointer-events: none; overflow: visible; transition: opacity .2s var(--ease); }
+  .hdr-mascot .mascot-aura-ring { fill: none; stroke: rgba(58, 111, 216, .5); stroke-width: 1.6; stroke-linecap: round;
+    stroke-dasharray: 15 11; transform-origin: 22px 22px; }
+  .hdr-mascot.is-syncing { opacity: 1; }
+  .hdr-mascot.is-syncing .mascot-aura { opacity: 1; }
+  .hdr-mascot.is-syncing .mascot-aura-ring { animation: mascot-aura-spin 1.6s linear infinite; }
+  @keyframes mascot-aura-spin { to { transform: rotate(360deg); } }
+
+  /* ===== 2. 冷启动骨架：大米原地迈步（四肢与弹跳由 js_mascot_stage 驱动）+ Canvas 尘粒 ===== */
+  .sk-mascot { width: 86px; height: 86px; margin: -12px -6px -12px -10px; perspective: 190px; }
+  .sk-mascot .mascot-shadow { width: 50px; height: 8px; margin-left: -25px; bottom: 4px; }
+  .mascot-dust { position: absolute; left: -8px; bottom: 8px; width: 40px; height: 24px; pointer-events: none; }
+
+  /* ===== 3. 完成轻庆祝：Toast 左侧举旗小米（立体跃出 + 软胶回弹）+ 金色星芒 ===== */
+  .toast-cheer { position: absolute; left: 4px; top: 50%; width: 50px; height: 50px; margin-top: -25px;
+    pointer-events: none; perspective: 200px; }
+  .toast-cheer .mascot-rig { transform-origin: 50% 86%; animation: ob-cheer-3d 1.15s cubic-bezier(.2, .85, .3, 1.06) both; }
+  .toast-cheer .mascot-shadow { width: 30px; height: 6px; margin-left: -15px; bottom: 1px;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, .42), rgba(0, 0, 0, 0) 72%);
+    animation: ob-cheer-shadow 1.15s cubic-bezier(.2, .85, .3, 1.06) both; }
+  @keyframes ob-cheer-3d {
+    0% { opacity: 0; transform: translate3d(0, 18px, 0) rotateY(-55deg) rotateZ(-14deg) scale(.62, .82); }
+    22% { opacity: 1; transform: translate3d(0, -12px, 0) rotateY(18deg) rotateZ(6deg) scale(1.06, .96); }
+    40% { transform: translate3d(0, 1px, 0) rotateY(-8deg) rotateZ(-3deg) scale(.96, 1.04); }
+    56% { transform: translate3d(0, -6px, 0) rotateY(10deg) rotateZ(4deg) scale(1.03, .98); }
+    72% { transform: translate3d(0, 0, 0) rotateY(-4deg) rotateZ(-2deg) scale(.99, 1.01); }
+    86%, 100% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(4deg) rotateZ(2deg) scale(1, 1); }
+  }
+  @keyframes ob-cheer-shadow {
+    0% { opacity: 0; transform: scale(.4); }
+    22% { opacity: .55; transform: scale(1.08); }
+    40% { opacity: .85; transform: scale(1.2); }
+    72%, 100% { opacity: .8; transform: scale(.9); }
+  }
+  .toast-spark { position: absolute; right: -5px; top: -6px; width: 18px; height: 18px; overflow: visible;
+    fill: #fbbf24; pointer-events: none; opacity: 0; transform-origin: 50% 50%;
+    animation: ob-spark-pop .9s .16s var(--ease) both; }
+  @keyframes ob-spark-pop {
+    0% { opacity: 0; transform: scale(.2) rotate(-25deg); }
+    45% { opacity: 1; transform: scale(1.15) rotate(8deg); }
+    100% { opacity: 0; transform: scale(.7) rotate(24deg) translateY(-4px); }
+  }
+  /* Canvas 物理彩屑：固定覆盖层，只负责一次庆祝，播完移除 */
+  .fx-confetti { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 55;
+    pointer-events: none; }
+
+  /* ===== 4. 空状态与风险全清：3D 吉祥物进场（一次性，不常驻循环） ===== */
+  .tl-empty::before { width: 56px; height: 56px; margin-right: 12px; vertical-align: -19px; opacity: 1;
+    background-image: var(--mascot-xiaomi-3d); background-size: contain; background-repeat: no-repeat; background-position: center;
+    animation: mascot-pop-in .52s var(--ease) both; }
+  .risk-all-clear { padding: 12px 16px; gap: 12px; }
+  .risk-all-clear::before { content: ""; width: 58px; height: 56px; border-radius: 0;
+    background: var(--mascot-dami-3d) no-repeat center / contain;
+    animation: mascot-pop-in .52s var(--ease) both; }
+  @keyframes mascot-pop-in {
+    0% { opacity: 0; transform: translateY(8px) scale(.82) rotate(-5deg); }
+    62% { opacity: 1; transform: translateY(-2px) scale(1.05) rotate(2deg); }
+    100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  }
+
+  /* ===== 5. 开机欢迎飞行：可动小米近景挥手问候 → 沿 SVG 弧线飞向页头 → 落位更新前的小米 ===== */
+  .mascot-welcome { position: fixed; inset: 0; z-index: 46; pointer-events: none; overflow: hidden;
+    opacity: 1; transition: opacity .16s linear; }
+  .mascot-welcome.is-gone { opacity: 0; }
+  body.is-welcome .hdr-mascot { opacity: 0; pointer-events: none; }
+  .welcome-trail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .welcome-trail .trail-glow { fill: none; stroke: rgba(58, 111, 216, .10); stroke-width: 12; stroke-linecap: round; }
+  .welcome-trail .trail-line { fill: none; stroke: rgba(58, 111, 216, .42); stroke-width: 2; stroke-linecap: round; }
+  .welcome-trail .trail-dot { opacity: 0; }
+  .welcome-rig { position: absolute; left: 0; top: 0; width: 150px; height: 150px; will-change: transform; }
+  .welcome-rig .mascot-rig { transform-origin: 50% 84%; will-change: transform; }
+  .welcome-rig .mascot-shadow { width: 64px; height: 12px; margin-left: -32px; bottom: 8px;
+    background: radial-gradient(ellipse at center, rgba(16, 24, 40, .2), rgba(16, 24, 40, 0) 72%); }
+  .welcome-spark { position: absolute; right: -8px; top: -9px; width: 20px; height: 20px; overflow: visible;
+    fill: #fbbf24; opacity: 0; transform-origin: 50% 50%; pointer-events: none; }
+  .welcome-spark.is-ping { animation: ob-spark-pop .7s var(--ease) both; }
+  .welcome-bubble { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 1px;
+    padding: 9px 14px 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(16, 24, 40, .15), 0 2px 6px rgba(16, 24, 40, .06);
+    white-space: nowrap; opacity: 0; transform-origin: 12% 110%; will-change: transform, opacity; }
+  .welcome-bubble::after { content: ""; position: absolute; left: 18px; bottom: -5px; width: 9px; height: 9px;
+    background: #fff; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    transform: rotate(45deg); }
+  .welcome-hi { font-size: 16px; font-weight: 800; color: var(--text); letter-spacing: .2px; line-height: 1.25; }
+  .welcome-sub { font-size: 12px; color: var(--text-3); line-height: 1.35; }
+
+  /* ===== 6. 减弱动效偏好：静态矢量角色保留，所有新增动画与飞行全部关闭 ===== */
+  @media (prefers-reduced-motion: reduce) {
+    .hdr-mascot, .hdr-mascot .mascot-aura, .hdr-mascot .mascot-aura-ring,
+    .sk-mascot .mascot-rig, .sk-mascot .mascot-shadow, .toast-cheer .mascot-rig, .toast-cheer .mascot-shadow,
+    .toast-spark, .tl-empty::before, .risk-all-clear::before {
+      animation: none !important; transition: none !important; }
+    .hdr-mascot .mascot-aura { display: none; }
+    .mascot-dust { display: none; }
+    .toast-spark { display: none; }
+    .mascot-welcome { display: none !important; }
+    body.is-welcome .hdr-mascot { opacity: .96; }
+  }
+</style>

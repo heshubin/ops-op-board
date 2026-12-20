@@ -1,37 +1,16 @@
 <!--
-  交互趣味与动效层（Round 28）：页头值班小米与同步流光、Tab 滑动底线、视图切换微进场、
-  冷启动大米推车加载卡、完成任务轻庆祝、空状态吉祥物。
-  只做展示层增强，不改业务逻辑；吉祥物图片来自 css_mascots.html（压缩内联 WebP）。
-  放在 css_brand 之后加载，用来细化品牌层；全部动画在 prefers-reduced-motion 下关闭。
+  交互趣味与动效层（Round 28，Round 29 精简）：页头环境胶囊与同步流光、Tab 滑动底线、
+  视图切换微进场、冷启动加载卡文案与进度条、Toast 基底；吉祥物立体舞台样式见 css_mascot_3d.html。
+  只做展示层增强，不改业务逻辑；全部动画在 prefers-reduced-motion 下关闭。
   @author William.He
   @date 2026-12-20
 -->
 <style>
-  /* ===== 1. 页头细节：环境胶囊里的 CN 小标签、值班小米（线稿 Xiaomi 站立）、静默同步流光 ===== */
+  /* ===== 1. 页头细节：环境胶囊里的 CN 小标签、静默同步流光轨、同步完成绿点 ===== */
   .hdr-context { padding: 2px 10px 2px 5px; border-color: var(--border); }
   .hdr-region { display: inline-block; padding: 1px 5px; border-radius: 4px; background: #eef0f4; color: #374151;
     font-size: 10.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.35; }
   .hdr-chip + .hdr-chip::before { color: #cbd5e1; }
-  /* 值班小米：静态站立，偶尔（约 12 秒一次）轻轻歪个头；后台同步时改为持续上下微摆；Hover 时立正致意 */
-  .hdr-mascot { position: relative; flex: 0 0 auto; width: 24px; height: 24px; opacity: .9; cursor: help;
-    transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-  .hdr-mascot::before { content: ""; position: absolute; inset: 0; transform-origin: 50% 92%;
-    background: var(--mascot-xiaomi-stand) no-repeat center / contain;
-    animation: ob-mascot-idle 12s var(--ease) 2s infinite; }
-  .hdr-mascot:hover { opacity: 1; transform: rotate(8deg) translateY(-1px); }
-  body.is-syncing .hdr-mascot { opacity: 1; }
-  body.is-syncing .hdr-mascot::before { animation: ob-mascot-bob .85s ease-in-out infinite alternate; }
-  @keyframes ob-mascot-idle {
-    0%, 84%, 100% { transform: none; }
-    86% { transform: rotate(-3deg); }
-    89% { transform: rotate(5deg); }
-    92% { transform: rotate(-2deg); }
-    95% { transform: rotate(0deg); }
-  }
-  @keyframes ob-mascot-bob {
-    from { transform: translateY(0) rotate(-2deg); }
-    to { transform: translateY(-2px) rotate(3deg); }
-  }
   /* 复用顶部 2px 品牌红条做静默同步流光轨：零新增高度、不挡任何点击 */
   .topbar::after { content: ""; position: absolute; top: 0; left: 0; width: 32%; height: 2px; opacity: 0;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); pointer-events: none; z-index: 3; }
@@ -59,23 +38,9 @@
   @keyframes ob-view-in-right { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
   @keyframes ob-view-in-left { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 
-  /* ===== 3. 冷启动骨架加载卡：3D 大米推购物车 + 两段式文案 + 缓动假进度条 ===== */
+  /* ===== 3. 冷启动骨架加载卡：文案 + 缓动假进度条（大米立体推车舞台见 css_mascot_3d.html） ===== */
   .sk-note { gap: 10px; padding: 16px 0 6px; color: var(--text-2); font-size: 12.5px; font-weight: 500; }
   .sk-note::before { display: none; }
-  .sk-mascot { position: relative; flex: 0 0 auto; width: 52px; height: 48px;
-    background: var(--mascot-dami-cart) no-repeat center / contain;
-    animation: ob-dami-push .52s ease-in-out infinite alternate; }
-  @keyframes ob-dami-push {
-    from { transform: translateY(0) rotate(0deg); }
-    to { transform: translateY(-2.5px) rotate(1.2deg); }
-  }
-  /* 车后一粒淡灰尘点，向后退散淡出（纯 CSS，不拆图改车轮） */
-  .sk-mascot::after { content: ""; position: absolute; left: 2px; bottom: 7px; width: 4px; height: 4px; border-radius: 50%;
-    background: var(--border-strong); opacity: 0; animation: ob-dami-dust .52s ease-out infinite; }
-  @keyframes ob-dami-dust {
-    0% { opacity: .55; transform: translate(8px, -1px) scale(.9); }
-    100% { opacity: 0; transform: translate(-5px, 3px) scale(.4); }
-  }
   .sk-text { flex: 0 0 auto; }
   .sk-progress { flex: 0 0 120px; width: 120px; height: 2px; margin-left: 4px; border-radius: 2px;
     background: var(--border); overflow: hidden; }
@@ -83,46 +48,16 @@
     animation: ob-sk-progress 3s cubic-bezier(.15, .7, .25, 1) forwards; }
   @keyframes ob-sk-progress { from { width: 8%; } to { width: 88%; } }
 
-  /* ===== 4. Toast 进场与完成轻庆祝：线稿小米举旗 + 12 粒克制彩屑 ===== */
+  /* ===== 4. Toast 进场与完成轻庆祝基底（立体小米与 Canvas 彩屑由 js_mascot_stage 生成） ===== */
   .toast { animation: ob-toast-in .18s var(--ease); }
   @keyframes ob-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  .toast.is-celebrating { padding-left: 54px; border-left: 3px solid #16a34a; }
-  .toast-cheer { position: absolute; left: 9px; top: 50%; width: 38px; height: 38px; margin-top: -19px;
-    background: var(--mascot-xiaomi-flag) no-repeat center / contain; pointer-events: none;
-    transform-origin: 45% 90%; animation: ob-cheer .95s cubic-bezier(.2, .85, .3, 1.15) both; }
-  @keyframes ob-cheer {
-    0% { opacity: 0; transform: translateY(10px) scale(.82) rotate(0deg); }
-    18% { opacity: 1; transform: translateY(0) scale(1.04) rotate(-4deg); }
-    30% { transform: translateY(0) scale(1) rotate(4deg); }
-    42% { transform: rotate(-3deg); }
-    54% { transform: rotate(2deg); }
-    66%, 100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
-  }
-  .toast-confetti { position: absolute; left: 28px; top: 4px; width: 0; height: 0; pointer-events: none; }
-  .toast-dot { position: absolute; width: 5px; height: 3px; border-radius: 1px; background: var(--c, #10b981);
-    animation: ob-confetti var(--dur, 1s) cubic-bezier(.15, .8, .3, 1) forwards; }
-  .toast-dot.is-diamond { width: 4px; height: 4px; border-radius: 1px; transform: rotate(45deg); }
-  @keyframes ob-confetti {
-    0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(.6); }
-    65% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
-    100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 18px)) rotate(calc(var(--rot) * 1.3)) scale(.85); }
-  }
+  .toast.is-celebrating { padding-left: 56px; border-left: 3px solid #16a34a; }
 
-  /* ===== 5. 空状态吉祥物：筛选无结果用 Dami 站立；风险清单 0 风险用 Dami 抱心（只进场呼吸一次） ===== */
-  .tl-empty::before { width: 44px; height: 44px; margin-right: 10px; vertical-align: -13px; opacity: .95;
-    background-image: var(--mascot-dami-stand); }
-  .risk-all-clear { padding: 10px 14px; gap: 10px; }
-  .risk-all-clear::before { content: ""; width: 44px; height: 44px; border-radius: 0; background: var(--mascot-dami-hug) no-repeat center / contain;
-    animation: ob-hug-pop .26s var(--ease); }
-  @keyframes ob-hug-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
-
-  /* ===== 6. 减弱动效偏好：所有新增动画和过渡全部关掉，只保留静态样式 ===== */
+  /* ===== 5. 减弱动效偏好：新增动画和过渡全部关掉，只保留静态样式 ===== */
   @media (prefers-reduced-motion: reduce) {
-    .hdr-mascot, .hdr-mascot::before, .topbar::after, .tabs-ink, .view, .sk-mascot, .sk-mascot::after,
-    .sk-progress-bar, .toast, .toast-cheer, .toast-dot, .risk-all-clear::before, .updated::before {
+    .topbar::after, .tabs-ink, .view, .sk-progress-bar, .toast, .updated::before {
       animation: none !important; transition: none !important; }
     body.is-syncing .topbar::after { opacity: 0; }
-    .toast-confetti { display: none !important; }
-    .hdr-mascot:hover { transform: none; }
+    .tabs .tab { transition: none !important; }
   }
 </style>

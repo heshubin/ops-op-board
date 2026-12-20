@@ -1,0 +1,354 @@
+<!--
+  开机欢迎飞行（Round 29）：数据首次就绪后，3D 小米在内容区近景弹出、眨眼挥手并用气泡按时段问好，
+  随后沿 SVG 弧线飞向页头，落位到「更新于」左侧的小米位置；全程 pointer-events:none 不挡操作，
+  约 2.2 秒结束并销毁节点与任务，空闲回到 0fps；减弱动效或窄屏不播放。
+  由 js_quiet.applyBoardData 在首屏数据画完后调用 OB.mascot.maybeWelcome()。
+  @author William.He
+  @date 2026-12-20
+-->
+<script>
+  /** 近景小米舞台边长（像素）：与 css_mascot_3d.html 的 .welcome-rig 保持一致 */
+  const WELCOME_RIG_SIZE = 150;
+
+  /** 欢迎飞行的运行状态：每次页面加载只播一次；结束即清理 DOM 与 rAF */
+  const MASCOT_WELCOME = {
+    played: false, active: false, start: 0, timer: null, dom: null,
+    cx: 0, cy: 0, p0: null, p1: null, p2: null, p3: null,
+    targetScale: 1, len: 0, dotAt: [], greetMs: 1250, flightMs: 840, pinged: false
+  };
+
+  /** @return {Object} 当前时段的问候文案（来自 ConstantsUiUx3.WELCOME_GREETINGS） */
+  function mascotGreeting_() {
+    const list = (OB.ui.UX3 && OB.ui.UX3.WELCOME_GREETINGS) || [];
+    const hour = new Date().getHours();
+    for (let i = 0; i < list.length; i++) {
+      const g = list[i];
+      if (g.from < g.to ? (hour >= g.from && hour < g.to) : (hour >= g.from || hour < g.to)) {
+        return g;
+      }
+    }
+    return { hi: '你好', sub: '欢迎回来，今天也稳稳推进' };
+  }
+
+  /** 页面首次有数据时尝试播放欢迎飞行（只播一次；减弱动效 / 后台标签 / 窄屏直接跳过） */
+  function mascotMaybeWelcome_() {
+    const W = MASCOT_WELCOME;
+    if (W.played) {
+      return;
+    }
+    W.played = true;
+    if (mascotReduced_() || document.hidden || !OB.data) {
+      return;
+    }
+    const minWidth = (OB.ui.UX3 && OB.ui.UX3.WELCOME_MIN_WIDTH) || 640;
+    if (window.innerWidth < minWidth || !document.getElementById('hdr-mascot')) {
+      return;
+    }
+    clearTimeout(W.timer);
+    W.timer = setTimeout(function () {
+      if (!W.active && OB.data && document.getElementById('hdr-mascot')) {
+        mascotStartWelcome_();
+      }
+    }, 160);
+  }
+
+  /**
+   * 建好欢迎层 DOM：SVG 飞行轨迹与星点、3D 小米舞台、问候气泡。
+   * @param {Object} greeting 问候文案
+   * @return {Object} 节点引用
+   */
+  function mascotWelcomeDom_(greeting) {
+    const wrap = el('div', 'mascot-welcome');
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = mascotSvg_('svg', 'welcome-trail');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const glow = mascotSvg_('path', 'trail-glow');
+    const line = mascotSvg_('path', 'trail-line');
+    svg.appendChild(glow);
+    svg.appendChild(line);
+    const dots = [];
+    for (let i = 0; i < 6; i++) {
+      const dot = mascotSvg_('circle', 'trail-dot');
+      dot.setAttribute('r', (1.5 + (i % 3) * 0.6).toFixed(1));
+      dot.setAttribute('fill', i % 2 ? '#f59e0b' : '#3a6fd8');
+      svg.appendChild(dot);
+      dots.push(dot);
+    }
+    const rigStage = el('div', 'welcome-rig');
+    const inner = el('span', 'mascot-rig');
+    const rig = mascotMakeRig_('xiaomi');
+    inner.appendChild(rig.svg);
+    const shadow = el('span', 'mascot-shadow');
+    append(rigStage, [shadow, inner]);
+    const spark = mascotSvg_('svg', 'welcome-spark');
+    spark.setAttribute('viewBox', '0 0 24 24');
+    spark.setAttribute('aria-hidden', 'true');
+    spark.setAttribute('focusable', 'false');
+    const sparkPath = mascotSvg_('path');
+    sparkPath.setAttribute('d', 'M12 2.2l2.1 7.7L22 12l-7.9 2.1L12 21.8l-2.1-7.7L2 12l7.9-2.1z');
+    spark.appendChild(sparkPath);
+    rigStage.appendChild(spark);
+    const bubble = el('div', 'welcome-bubble');
+    bubble.appendChild(el('span', 'welcome-hi', greeting.hi));
+    bubble.appendChild(el('span', 'welcome-sub', greeting.sub));
+    append(wrap, [svg, rigStage, bubble]);
+    return {
+      wrap: wrap, glow: glow, line: line, dots: dots, rigStage: rigStage, inner: inner,
+      shadow: shadow, spark: spark, bubble: bubble, rig: rig
+    };
+  }
+
+  /**
+   * 计算飞行参数：起点在内容区中部偏右，终点是页头小米中心；三次贝塞尔弧线向上抛。
+   * @param {Object} dom 欢迎层节点引用
+   * @return {void}
+   */
+  function mascotWelcomeLayout_(dom) {
+    const W = MASCOT_WELCOME;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const target = document.getElementById('hdr-mascot').getBoundingClientRect();
+    const tx = target.left + target.width / 2;
+    const ty = target.top + target.height / 2;
+    W.cx = Math.max(210, Math.min(vw - 260, vw * 0.56));
+    W.cy = Math.max(200, Math.min(vh - 190, vh * 0.4));
+    W.p0 = { x: W.cx, y: W.cy };
+    W.p1 = { x: W.cx + (tx - W.cx) * 0.14, y: Math.max(84, W.cy - 210) };
+    W.p2 = { x: tx - (tx - W.cx) * 0.34, y: Math.max(46, ty - 96) };
+    W.p3 = { x: tx, y: ty };
+    W.targetScale = target.width / WELCOME_RIG_SIZE;
+    const d = 'M' + W.p0.x.toFixed(1) + ' ' + W.p0.y.toFixed(1) +
+      ' C' + W.p1.x.toFixed(1) + ' ' + W.p1.y.toFixed(1) + ' ' +
+      W.p2.x.toFixed(1) + ' ' + W.p2.y.toFixed(1) + ' ' + W.p3.x.toFixed(1) + ' ' + W.p3.y.toFixed(1);
+    dom.glow.setAttribute('d', d);
+    dom.line.setAttribute('d', d);
+    W.len = Math.max(1, dom.line.getTotalLength());
+    dom.glow.style.strokeDasharray = W.len + ' ' + W.len;
+    dom.glow.style.strokeDashoffset = String(W.len);
+    dom.line.style.strokeDasharray = W.len + ' ' + W.len;
+    dom.line.style.strokeDashoffset = String(W.len);
+    W.dotAt = [0.14, 0.28, 0.42, 0.56, 0.7, 0.84];
+    for (let i = 0; i < dom.dots.length; i++) {
+      const pt = mascotCubic_(W.p0, W.p1, W.p2, W.p3, W.dotAt[i]);
+      dom.dots[i].setAttribute('cx', pt.x.toFixed(1));
+      dom.dots[i].setAttribute('cy', pt.y.toFixed(1));
+    }
+    const bw = dom.bubble.offsetWidth || 150;
+    const bh = dom.bubble.offsetHeight || 58;
+    let left = W.cx + 42;
+    if (left + bw > vw - 16) {
+      left = W.cx - 42 - bw;
+    }
+    const top = Math.max(14, Math.min(vh - bh - 16, W.cy - 58 - bh));
+    dom.bubble.style.left = Math.max(12, left).toFixed(0) + 'px';
+    dom.bubble.style.top = top.toFixed(0) + 'px';
+    dom.rigStage.style.transform = 'translate3d(' + (W.cx - WELCOME_RIG_SIZE / 2).toFixed(1) + 'px,' +
+      (W.cy - WELCOME_RIG_SIZE * 0.52).toFixed(1) + 'px,0)';
+    dom.inner.style.transform = 'perspective(240px) translate3d(0,12px,0) scale(.4)';
+  }
+
+  /** 启动欢迎飞行：建 DOM、上屏、登记 rAF 任务 */
+  function mascotStartWelcome_() {
+    const W = MASCOT_WELCOME;
+    const dom = mascotWelcomeDom_(mascotGreeting_());
+    document.body.appendChild(dom.wrap);
+    W.dom = dom;
+    W.pinged = false;
+    mascotWelcomeLayout_(dom);
+    document.body.classList.add('is-welcome');
+    W.active = true;
+    W.start = performance.now();
+    mascotWake_('welcome', function (ts) {
+      mascotWelcomeFrame_(ts);
+    });
+  }
+
+  /**
+   * 欢迎动画主时间线：0–1250ms 近景问候 + 眨眼挤压 + 挥手；1250–2090ms 沿弧线飞向页头；随后落位收尾。
+   * @param {number} ts 时间戳
+   * @return {void}
+   */
+  function mascotWelcomeFrame_(ts) {
+    const W = MASCOT_WELCOME;
+    if (!W.active || !W.dom) {
+      mascotSleep_('welcome');
+      return;
+    }
+    if (document.hidden) {
+      mascotFinishWelcome_(false);
+      return;
+    }
+    const t = ts - W.start;
+    if (t < W.greetMs) {
+      mascotWelcomeGreet_(t);
+      return;
+    }
+    if (t < W.greetMs + W.flightMs) {
+      mascotWelcomeFly_(t - W.greetMs);
+      return;
+    }
+    mascotFinishWelcome_(true);
+  }
+
+  /**
+   * 近景问候阶段：弹性弹出、挥手倾斜、眨眼挤压（图像本身是眨眼笑脸）、气泡缩放出现。
+   * @param {number} t 已过毫秒
+   * @return {void}
+   */
+  function mascotWelcomeGreet_(t) {
+    const W = MASCOT_WELCOME;
+    const D = W.dom;
+    const pop = Math.max(0, Math.min(1, t / 520));
+    const scale = 0.42 + 0.58 * mascotEaseOutBack_(pop);
+    const wave = Math.max(0, t - 440) / 1000;
+    const settle = Math.max(0, 1 - Math.max(0, t - 1040) / 210);
+    const hop = -4 * Math.abs(Math.sin(wave * 7.4));
+    const ry = -26 * (1 - pop) + 11 * Math.sin(wave * 8.2) * settle;
+    const rz = -8 * (1 - pop) + 3.6 * Math.sin(wave * 7.4) * settle;
+    let blink = 1;
+    if (t > 430 && t < 590) {
+      blink = 1 - 0.085 * Math.sin(((t - 430) / 160) * Math.PI);
+    }
+    D.inner.style.transform = 'perspective(240px) translate3d(0,' + ((1 - pop) * 12 + hop).toFixed(2) +
+      'px,0) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg) scale(' +
+      scale.toFixed(3) + ',' + (scale * blink).toFixed(3) + ')';
+    D.shadow.style.opacity = Math.max(0, 0.9 * pop).toFixed(2);
+    D.shadow.style.transform = 'scale(' + (0.55 + 0.45 * pop).toFixed(2) + ')';
+    const bp = Math.max(0, Math.min(1, (t - 130) / 380));
+    const fade = t > 1050 ? Math.max(0, 1 - (t - 1050) / 200) : 1;
+    D.bubble.style.opacity = (bp * fade).toFixed(2);
+    D.bubble.style.transform = 'translate3d(0,' + ((1 - bp) * 8).toFixed(1) + 'px,0) scale(' +
+      (0.78 + 0.22 * mascotEaseOutBack_(bp)).toFixed(3) + ')';
+    if (!W.pinged && t > 430) {
+      W.pinged = true;
+      D.spark.classList.add('is-ping');
+    }
+    // 四肢与表情：右手抬起大幅挥动、左手轻摆、双腿小跳；问候时张嘴，收尾眯眼笑
+    const raising = Math.min(1, Math.max(0, (t - 180) / 220));
+    const stopWave = Math.max(0, 1 - Math.max(0, t - 1020) / 220);
+    const armR = -6 - 126 * raising + 24 * Math.sin(t / 78) * raising * stopWave;
+    let eyeBlink = 1;
+    if ((t > 300 && t < 420) || (t > 820 && t < 930)) {
+      eyeBlink = 0.1;
+    }
+    mascotApplyPose_(D.rig, mascotPose_({
+      armL: 12 + 9 * Math.sin(t / 150), armR: armR, blink: eyeBlink,
+      open: t > 260 && t < 1120, happy: t >= 1120,
+      legL: 8 * Math.sin(t / 115) * settle, legR: -8 * Math.sin(t / 115) * settle,
+      tilt: 3 * Math.sin(t / 240) * settle, lookY: -0.2
+    }));
+  }
+
+  /**
+   * 飞行阶段：沿贝塞尔弧线飞向页头并缩小到页头小米大小，同时描出 SVG 轨迹、点亮沿途星点。
+   * @param {number} ft 飞行阶段已过毫秒
+   * @return {void}
+   */
+  function mascotWelcomeFly_(ft) {
+    const W = MASCOT_WELCOME;
+    const D = W.dom;
+    const p = Math.max(0, Math.min(1, ft / W.flightMs));
+    // 飞行姿态：双臂张开像小飞机、双腿向后飘、眯眼张嘴开心飞
+    const fl = Math.sin(ft / 88);
+    mascotApplyPose_(D.rig, mascotPose_({
+      happy: true, open: true, lookY: -0.3,
+      armL: 108 + 13 * fl, armR: -108 + 13 * Math.sin(ft / 96 + 1.2),
+      legL: 20 + 9 * fl, legR: -18 - 9 * fl
+    }));
+    const e = mascotEaseInOut_(p);
+    const pt = mascotCubic_(W.p0, W.p1, W.p2, W.p3, e);
+    const scale = 1 + (W.targetScale - 1) * e;
+    const tiltMix = Math.min(1, p / 0.16);
+    const ry = (10 * (1 - tiltMix)) + ((-18 + 24 * e + 10 * Math.sin(Math.PI * p)) * tiltMix);
+    const rz = 12 * Math.sin(Math.PI * p) * (1 - 0.45 * p);
+    const bob = -6 * Math.sin(Math.PI * 2 * p) * (1 - p);
+    D.rigStage.style.transform = 'translate3d(' + (pt.x - 48).toFixed(1) + 'px,' + (pt.y - 43).toFixed(1) + 'px,0)';
+    D.inner.style.transform = 'perspective(240px) translate3d(0,' + bob.toFixed(2) + 'px,0) rotateY(' +
+      ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
+    D.shadow.style.opacity = Math.max(0, 0.85 * (1 - p * 2.6)).toFixed(2);
+    D.shadow.style.transform = 'scale(' + Math.max(0.2, (1 - p * 0.7) * scale).toFixed(2) + ')';
+    D.bubble.style.opacity = '0';
+    const off = W.len * (1 - e);
+    D.glow.style.strokeDashoffset = off.toFixed(1);
+    D.line.style.strokeDashoffset = off.toFixed(1);
+    for (let i = 0; i < D.dots.length; i++) {
+      const at = W.dotAt[i];
+      let op = 0;
+      if (e > at) {
+        const age = e - at;
+        op = Math.min(1, age * 9) * Math.max(0, 1 - Math.max(0, age - 0.34) / 0.3);
+      }
+      D.dots[i].style.opacity = op.toFixed(2);
+    }
+  }
+
+  /**
+   * 结束欢迎飞行：移除 is-welcome、淡出并销毁覆盖层、停 rAF；若已飞到页头则触发落位回弹。
+   * @param {boolean} landed 是否正常飞到页头
+   * @return {void}
+   */
+  function mascotFinishWelcome_(landed) {
+    const W = MASCOT_WELCOME;
+    if (!W.active) {
+      return;
+    }
+    W.active = false;
+    mascotSleep_('welcome');
+    document.body.classList.remove('is-welcome');
+    const wrap = W.dom && W.dom.wrap;
+    W.dom = null;
+    if (wrap) {
+      wrap.classList.add('is-gone');
+      setTimeout(function () {
+        if (wrap.parentNode) {
+          wrap.parentNode.removeChild(wrap);
+        }
+      }, 200);
+    }
+    if (landed && OB.mascot && typeof OB.mascot.headLand === 'function') {
+      OB.mascot.headLand();
+    }
+  }
+
+  /**
+   * 弹性缓出（轻微过冲后回落）。
+   * @param {number} p 0..1
+   * @return {number} 缓动值
+   */
+  function mascotEaseOutBack_(p) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    const q = p - 1;
+    return 1 + c3 * q * q * q + c1 * q * q;
+  }
+
+  /**
+   * 标准缓入缓出。
+   * @param {number} p 0..1
+   * @return {number} 缓动值
+   */
+  function mascotEaseInOut_(p) {
+    return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+  }
+
+  /**
+   * 三次贝塞尔取点。
+   * @param {{x:number,y:number}} a 起点
+   * @param {{x:number,y:number}} b 控制点 1
+   * @param {{x:number,y:number}} c 控制点 2
+   * @param {{x:number,y:number}} d 终点
+   * @param {number} t 0..1
+   * @return {{x:number,y:number}} 坐标
+   */
+  function mascotCubic_(a, b, c, d, t) {
+    const u = 1 - t;
+    const k0 = u * u * u;
+    const k1 = 3 * u * u * t;
+    const k2 = 3 * u * t * t;
+    const k3 = t * t * t;
+    return { x: k0 * a.x + k1 * b.x + k2 * c.x + k3 * d.x, y: k0 * a.y + k1 * b.y + k2 * c.y + k3 * d.y };
+  }
+
+  OB.mascot.maybeWelcome = mascotMaybeWelcome_;
+</script>
