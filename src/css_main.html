@@ -53,6 +53,29 @@
   a:hover { text-decoration: underline; }
   [hidden] { display: none !important; }
 
+  /* 页面主滚动条悬浮化（Round 37）：隐藏原生纵向滚动条（不占布局宽度，四个 Tab 切换时页面宽度恒定不抖动），
+     由 js_scroll_overlay 在右侧绘制不占位的悬浮滑块；滚轮/键盘/触控与拖拽滑块都可滚动。内部滚动容器不受影响。 */
+  @supports selector(::-webkit-scrollbar) {
+    html::-webkit-scrollbar { width: 0; height: 0; }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    html { scrollbar-width: none; }
+    body, body * { scrollbar-width: auto; }
+  }
+  .ob-scrollbar { position: fixed; top: 0; right: 0; bottom: 0; width: 12px; z-index: 58; pointer-events: none;
+    opacity: 0; transition: opacity .18s var(--ease); }
+  .ob-scrollbar.is-on { opacity: 1; }
+  .ob-scrollbar.is-drag { transition: none; }
+  .ob-scrollbar-thumb { position: absolute; right: 4px; top: 0; width: 6px; min-height: 32px; border-radius: 999px;
+    background: rgba(17, 24, 39, .26); cursor: default; pointer-events: none; will-change: transform;
+    transition: background .15s var(--ease); }
+  .ob-scrollbar.is-on .ob-scrollbar-thumb { pointer-events: auto; }
+  .ob-scrollbar.is-on .ob-scrollbar-thumb:hover, .ob-scrollbar.is-drag .ob-scrollbar-thumb { background: rgba(17, 24, 39, .44); }
+  @media (prefers-reduced-motion: reduce) {
+    .ob-scrollbar, .ob-scrollbar-thumb { transition: none; }
+  }
+  @media print { .ob-scrollbar { display: none !important; } }
+
   /* 页头（P1 全局壳层）：白底 + 顶部 2px 品牌红细条；左品牌区、中环境胶囊、右操作区用 1px 分隔线分组 */
   .topbar { position: relative; display: flex; align-items: center; gap: 16px; padding: 8px 24px; min-height: 52px; color: var(--ink);
     background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-xs); }

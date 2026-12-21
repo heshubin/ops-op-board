@@ -595,3 +595,14 @@
 | 点击兜底 | 素材未到达时点击：先 `is-wave` 挥手并加载，到达（3.4s）后 `pending` 自动补播 `is-act` 随机动作，播完干净 | `rounds/round-36/test-report.md` |
 | 回归 | 减弱动效下不注入缓存/不请求/点击无动作；恢复后 `raf=0/tasks=[]/animCount=0`、时间轴 34 项、`updated` 正常、Console 0 error；静态 `checked 79 bad 0` | `rounds/round-36/test-report.md` |
 | 发布 | 线上克隆对比仅 4 文件差异；测试部署 @117；正式未推仍 v9 @9；只读未写表格 | `rounds/round-36/review.md` |
+
+## 47. Round 37 页面滚动条悬浮化（测试 @118，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 根因 | 页面滚动在 window；四个 Tab 高度不同，长 Tab 原生纵向滚动条占约 15px、短 Tab 无滚动条，切换时 `clientWidth` 与 `main/topbar` 宽度跳变 | `rounds/round-37/plan.md` |
+| 方案 | 隐藏原生 `html` 纵向滚动条（`::-webkit-scrollbar width:0`；Firefox `scrollbar-width:none` 回退，`body, body *` 保护内部容器）+ `js_scroll_overlay.html` 悬浮滑块（fixed 不占位、滚动/靠近右边缘显示、1.1s 自动隐藏、可拖拽、隐藏时不拦截点击、减弱动效去过渡） | `rounds/round-37/impl-log.md` |
+| 宽度恒定 | 1536×825 与 1280×1100 下 `innerWidth == clientWidth`；四个 Tab（含可滚↔不可滚）`main/body/topbar` 宽度恒为 1536 / 1280 | `rounds/round-37/test-report.md` |
+| 滑块行为 | 滚动 420px → `is-on`、拇指 451px/translate232；1.4s 后隐藏；右边缘悬停显示；拖拽 46px → scrollY 84 且 `is-drag` 仅拖拽中；隐藏时右边缘命中页面元素（MAIN/tabs） | `rounds/round-37/test-report.md` |
+| 回归 | 减弱动效下显示/隐藏正常且 `transition-duration:0s`；`.meeting-grid .card` 保持 `overflow-y:auto` + `scrollbar-width:thin`；Console 0 error；静态 `checked 80 bad 0`；截图 `overlay-visible/hidden.png` 已逐张查看 | `rounds/round-37/test-report.md` |
+| 发布 | 线上克隆对比仅 3 文件差异；测试部署 @118；正式未推仍 v9 @9；只读未写表格 | `rounds/round-37/review.md` |
