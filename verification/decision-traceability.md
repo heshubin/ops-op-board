@@ -529,3 +529,15 @@
 | 问题与根因 | 正式环境 `ENV_BADGE` 为空，但 `css_brand.html` 的 `.brand .env-badge` 后加载且与 `.env-badge:empty` 同优先级，覆盖了隐藏规则，导致标题后出现空的橙黄色圆角小块 | `rounds/round-30/plan.md` |
 | 修复 | `css_brand.html` 选择器改为 `.brand .env-badge:not(:empty)`，仅在有文案时应用胶囊样式；空文案走 `display:none` | `rounds/round-30/impl-log.md` |
 | 验证 | 测试环境「测试」胶囊 36×20 正常；模拟空文案后 `display:none`、0×0，截图无橙黄块；Console 0 error；截图 `v99-header-zoom.png`、`v99-header-empty-zoom.png` 已查看 | `rounds/round-30/test-report.md` |
+
+## 41. Round 31 官方 3D 形象 + 顶部局部背景欢迎（测试 @103，正式未推）
+
+主人推翻 Round 29 手绘骨骼（失真、粗糙），要求官方形象 3D 细腻化、欢迎改为顶部带状区域的嵌入背景动画、只要局部效果不影响主功能。详见 `rounds/round-31/`。
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 3D 形象 | Gemini 网页版（会话 `9d57929916836c9f`）以官方线稿 + 官方 3D 渲染为参考生成 3 张 3D 软胶渲染（挥手 / 飞行 / 举旗），色度键抠图去绿溢色后与既有 3D 大米推车压成 WebP 内联（10/9/11/19KB，css 68KB）；删除 `js_mascot_rig.html` 与全部手绘形状；旧变量回读 0、`.rig` 节点 0 | `rounds/round-31/impl-log.md` |
+| 顶部局部背景欢迎 | 仅覆盖页头+标签栏+筛选栏（1440 实测带高 147px）：极光渐变 + 扫光 + 星点 + 3D 飞行小米（p0 907,97 → p3 1221,25.5）沿贝塞尔弧线飞向页头 + 玻璃问候气泡（left 953/top 55）；落位触发页头回弹，2.38s 后 DOM 清理、`raf=0/tasks=0`；`pointer-events:none` 不挡操作，起点在右侧留白不遮筛选控件 | `rounds/round-31/test-report.md` |
+| 页头与其它局部动效 | 页头 42px 3D 小米：点击 360° 翻转跳跃（按帧实测 `rotateY 69°/-20px`，1.4s 后 `raf=0`）、指针倾斜 17° + 高光跟随、同步光环/轻摆、落位回弹；加载 3D 大米推车滑行 + 尘粒；庆祝 3D 举旗小米 3D 跃出 + Canvas 彩屑；全屏动画播完自动销毁 | `rounds/round-31/test-report.md` |
+| 降级与隔离 | `reduce` 下欢迎 `display:none`、点击/同步不唤醒 rAF、庆祝无画布；700 宽 `overflowX=0` 且跳过欢迎；四标签计数/视图正常；Console 0 error；只改 5 个展示层文件，未动数据/写回/权限逻辑 | `rounds/round-31/review.md` |
+| 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @101→@102→@103；截图 `v102-header-zoom.png`、`v103-greet(-zoom).png`、`v103-fly(-zoom).png`、`v102-loader(-zoom).png`、`v102-cheer(-zoom).png` 已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-31/test-report.md` |

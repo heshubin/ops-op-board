@@ -1,20 +1,20 @@
 <!--
-  吉祥物 2.5D 立体舞台脚本（Round 29）：
-  - 共享 rAF 调度器：有动作才醒来，空闲 0fps；标签页隐藏自动停帧；
-  - 页头 3D 小米：指针跟随倾斜、Hover 高光（mask 实现）、点击跳跃、约 18–32 秒偶尔歪头；同步时摆动 + SVG 光环，完成时点头落位；
-  - 冷启动加载：3D 大米推车（CSS 立体弹跳）+ Canvas 尘粒；
-  - 完成庆祝：3D 节日小米 + SVG 星芒 + Canvas 2D 物理彩屑（一次播放，播完销毁画布）；
-  - 开机欢迎飞行由 js_mascot_welcome.html 挂到 OB.mascot.maybeWelcome。
-  只做展示层增强，不改任何数据、权限、写回逻辑；全部动效尊重 prefers-reduced-motion。
+  吉祥物 3D 舞台（Round 31）：用官方 3D 软胶渲染形象（内联 WebP）做局部动效，只做展示层增强：
+  - 共享 rAF 调度器：有任务才醒来，空闲 0fps；标签页隐藏自动停帧；
+  - 页头值班小米：指针 3D 跟随倾斜 + 高光、点击 3D 跳跃翻转、约 18–32 秒歪头张望、同步时轻摆 + 光环、落地回弹；
+  - 冷启动加载：3D 大米推车滑行（弹性起伏 + 阴影 + Canvas 尘粒）；
+  - 完成庆祝：3D 举旗小米（CSS 3D 跃出 + 高光扫过 + 星芒 + Canvas 彩屑，播完销毁画布）；
+  - 开机欢迎顶部局部动画由 js_mascot_welcome.html 挂到 OB.mascot.maybeWelcome。
+  不改任何数据、权限、写回逻辑；尊重 prefers-reduced-motion。
   @author William.He
-  @date 2026-12-20
+  @date 2026-12-21
 -->
 <script>
   /** 共享动效调度器：tasks 里有任务才跑 rAF，全部结束立即停掉（空闲 0fps） */
   const MASCOT_FX = { tasks: {}, raf: 0, last: 0 };
 
   /**
-   * 是否开启「减弱动效」：开启时不创建动画、不做指针跟随和飞行。
+   * 是否开启「减弱动效」：开启时不创建动画、不做指针跟随和欢迎飞行。
    * @return {boolean} 是否减弱动效
    */
   function mascotReduced_() {
@@ -76,14 +76,67 @@
   }
 
   /**
-   * 创建一个吉祥物舞台骨架：阴影 + 可 3D 变换的骨架层（矢量角色骨骼挂进骨架层）。
-   * @param {string} className 附加类名（如 hdr-mascot / sk-mascot / toast-cheer）
+   * 创建 SVG 节点（带可选 class）。
+   * @param {string} tag 标签名
+   * @param {string=} className 类名
+   * @return {SVGElement} 节点
+   */
+  function mascotSvg_(tag, className) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (className) {
+      node.setAttribute('class', className);
+    }
+    return node;
+  }
+
+  /**
+   * 回弹缓动（easeOutBack）。
+   * @param {number} p 0..1
+   * @return {number} 缓动值
+   */
+  function mascotEaseOutBack_(p) {
+    const c = 1.70158;
+    const x = p - 1;
+    return 1 + (c + 1) * x * x * x + c * x * x;
+  }
+
+  /**
+   * 两端缓入缓出。
+   * @param {number} p 0..1
+   * @return {number} 缓动值
+   */
+  function mascotEaseInOut_(p) {
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  }
+
+  /**
+   * 三次贝塞尔取点。
+   * @param {Object} p0 起点
+   * @param {Object} p1 控制点 1
+   * @param {Object} p2 控制点 2
+   * @param {Object} p3 终点
+   * @param {number} t 0..1
+   * @return {{x: number, y: number}} 坐标
+   */
+  function mascotCubic_(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    const a = u * u * u;
+    const b = 3 * u * u * t;
+    const c = 3 * u * t * t;
+    const d = t * t * t;
+    return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
+  }
+
+  /**
+   * 创建一个 3D 吉祥物舞台骨架：地面阴影 + 可 3D 变换的骨架层（贴图 + 高光层）。
+   * @param {string} className 附加类名（如 sk-mascot / toast-cheer）
    * @return {HTMLElement} 舞台节点
    */
   function mascotMakeStage_(className) {
     const stage = el('span', 'mascot-stage ' + className);
     stage.setAttribute('aria-hidden', 'true');
     const rig = el('span', 'mascot-rig');
+    append(rig, [el('span', 'mascot-art'), el('span', 'mascot-sheen')]);
     append(stage, [el('span', 'mascot-shadow'), rig]);
     return stage;
   }
@@ -92,7 +145,7 @@
 
   /** 页头小米的动画状态 */
   const MASCOT_HEAD = {
-    stage: null, rig: null, rigSvg: null, binded: false,
+    stage: null, rig: null, sheen: null, shadow: null, binded: false,
     inside: false, nx: 0, ny: 0, cx: 0, cy: 0,
     syncing: false, syncStart: 0, action: null, land: null, glanceTimer: null
   };
@@ -105,11 +158,11 @@
     }
     MASCOT_HEAD.stage = stage;
     MASCOT_HEAD.rig = document.getElementById('hdr-mascot-rig');
+    MASCOT_HEAD.sheen = stage.querySelector('.mascot-sheen');
+    MASCOT_HEAD.shadow = stage.querySelector('.mascot-shadow');
     if (!MASCOT_HEAD.rig) {
       return;
     }
-    MASCOT_HEAD.rigSvg = mascotMakeRig_('xiaomi');
-    MASCOT_HEAD.rig.appendChild(MASCOT_HEAD.rigSvg.svg);
     MASCOT_HEAD.binded = true;
     stage.addEventListener('pointermove', mascotHeadPointer_);
     stage.addEventListener('pointerleave', mascotHeadLeave_);
@@ -117,7 +170,7 @@
     mascotHeadScheduleGlance_();
   }
 
-  /** 指针在小米上方移动：记录倾斜目标并唤醒帧循环（真正的变换与四肢动作在 rAF 里做） */
+  /** 指针在小米上方移动：记录倾斜目标并更新高光位置（真正的变换在 rAF 里做） */
   function mascotHeadPointer_(ev) {
     if (mascotReduced_() || !MASCOT_HEAD.rig) {
       return;
@@ -130,6 +183,10 @@
     H.nx = Math.max(-1, Math.min(1, ((ev.clientX - rect.left) / rect.width) * 2 - 1));
     H.ny = Math.max(-1, Math.min(1, ((ev.clientY - rect.top) / rect.height) * 2 - 1));
     H.inside = true;
+    if (H.sheen) {
+      H.sheen.style.setProperty('--sheen-x', (50 + H.nx * 26) + '%');
+      H.sheen.style.setProperty('--sheen-y', (38 + H.ny * 22) + '%');
+    }
     if (!H.syncing) {
       mascotWake_('head', mascotHeadFrame_);
     }
@@ -143,17 +200,18 @@
     }
   }
 
-  /** 点击页头小米：来一次 3D 小跳跃（同步中或欢迎飞行期间不抢戏） */
+  /** 点击页头小米：来一次 3D 小跳跃翻转（同步中或欢迎期间不抢戏） */
   function mascotHeadClick_() {
     const H = MASCOT_HEAD;
     if (mascotReduced_() || H.syncing || H.action || document.body.classList.contains('is-welcome')) {
       return;
     }
-    H.action = { kind: 'jump', start: performance.now(), dur: 920 };
+    H.action = { kind: 'jump', start: performance.now(), dur: 980 };
+    H.stage.classList.add('is-jump');
     mascotWake_('head', mascotHeadFrame_);
   }
 
-  /** 安排下一次待机小动作（18–32 秒随机一次）：歪头 + 轻跳 + 微挤压，做完回到 0fps */
+  /** 安排下一次待机小动作（18–32 秒随机一次）：歪头张望 + 轻跳 + 高光扫过，做完回到 0fps */
   function mascotHeadScheduleGlance_() {
     clearTimeout(MASCOT_HEAD.glanceTimer);
     if (mascotReduced_()) {
@@ -165,11 +223,27 @@
       const busy = !H.stage || document.hidden || H.syncing || H.action || H.land ||
         document.body.classList.contains('is-welcome');
       if (!busy) {
-        H.action = { kind: 'glance', start: performance.now(), dur: 1050 };
+        H.action = { kind: 'glance', start: performance.now(), dur: 1080 };
+        H.stage.classList.add('is-jump');
         mascotWake_('head', mascotHeadFrame_);
       }
       mascotHeadScheduleGlance_();
     }, delay);
+  }
+
+  /** 复位页头小米的 3D 变换、高光与地面阴影 */
+  function mascotHeadReset_() {
+    const H = MASCOT_HEAD;
+    H.rig.style.transform = '';
+    H.stage.classList.remove('is-jump');
+    if (H.shadow) {
+      H.shadow.style.transform = '';
+      H.shadow.style.opacity = '';
+    }
+    if (H.sheen) {
+      H.sheen.style.removeProperty('--sheen-x');
+      H.sheen.style.removeProperty('--sheen-y');
+    }
   }
 
   /**
@@ -184,51 +258,39 @@
       return;
     }
     if (mascotReduced_()) {
-      H.rig.style.transform = '';
       H.syncing = false;
       H.stage.classList.remove('is-syncing');
       H.action = null;
       H.land = null;
-      mascotApplyPose_(H.rigSvg, mascotPose_());
+      mascotHeadReset_();
       mascotSleep_('head');
       return;
     }
     let active = false;
-    let rx = 0, ry = 0, rz = 0, ty = 0, sx = 1, sy = 1;
-    const pose = mascotPose_();
+    let rx = 0, ry = 0, rz = 0, ty = 0, tz = 0, sx = 1, sy = 1;
+    let lift = 0;
     const tx = H.inside ? H.nx : 0;
     const tyTarget = H.inside ? H.ny : 0;
     const ease = H.syncing ? 0 : 0.18;
     H.cx += (tx - H.cx) * ease;
     H.cy += (tyTarget - H.cy) * ease;
     if (H.inside || Math.abs(H.cx) > 0.003 || Math.abs(H.cy) > 0.003) {
-      rx = -H.cy * 11;
-      ry = H.cx * 16;
+      rx = -H.cy * 14;
+      ry = H.cx * 22;
       rz = H.cx * 5;
+      lift = Math.min(1, Math.sqrt(H.cx * H.cx + H.cy * H.cy));
+      ty = -1.8 * lift;
+      tz = 4 * lift;
       active = true;
-      // 指针在哪一侧，那一侧的小手就抬起来跟着指；眼睛跟着指针看
-      pose.lookX = H.cx;
-      pose.lookY = H.cy;
-      pose.armL = Math.max(0, -H.cx) * 34;
-      pose.armR = -Math.max(0, H.cx) * 34;
-      if ((ts % 3200) < 120) {
-        pose.blink = 0.1;
-      }
     }
     if (H.syncing) {
       const t = (ts - H.syncStart) / 1000;
-      rx = 4 * Math.sin(t * 2.6);
-      ry = 13 * Math.sin(t * 4.4);
-      rz = -2.4 + 2 * Math.sin(t * 3.2);
-      ty = -Math.abs(Math.sin(t * 5.4)) * 2.2;
+      rx = 5 * Math.sin(t * 2.4);
+      ry = 16 * Math.sin(t * 4.2);
+      rz = -2.4 + 2.2 * Math.sin(t * 3.1);
+      ty = -Math.abs(Math.sin(t * 5.2)) * 2.6;
+      lift = 0.5;
       active = true;
-      pose.happy = true;
-      pose.open = true;
-      pose.armL = 122 + 24 * Math.sin(t * 6.2);
-      pose.armR = -122 + 24 * Math.sin(t * 6.2 + 1.6);
-      pose.legL = 8 * Math.sin(t * 6.2);
-      pose.legR = -8 * Math.sin(t * 6.2);
-      pose.blink = ((t % 1.7) < 0.13) ? 0.1 : 1;
       if (t > 10) {
         H.syncing = false;
         H.stage.classList.remove('is-syncing');
@@ -239,74 +301,72 @@
       active = true;
       if (H.action.kind === 'glance') {
         const n = Math.sin(Math.PI * p);
-        ry += 16 * n;
-        rz += 5 * n;
-        ty -= 5 * Math.sin(Math.PI * Math.min(1, p * 1.08));
-        sy = 1 - 0.035 * Math.sin(Math.PI * p);
-        pose.lookX = 0.9 * n;
-        pose.armR = -(18 + 34 * n) * n;
-        pose.blink = (p > 0.16 && p < 0.3) ? 0.1 : 1;
+        ry += 26 * n;
+        rz += 7 * n;
+        ty -= 6 * Math.sin(Math.PI * Math.min(1, p * 1.08));
+        sy = 1 - 0.04 * Math.sin(Math.PI * p);
+        if (H.sheen) {
+          H.sheen.style.setProperty('--sheen-x', (24 + 56 * p) + '%');
+          H.sheen.style.setProperty('--sheen-y', '34%');
+        }
       } else if (H.action.kind === 'nod') {
         const n = Math.sin(Math.PI * p);
-        rx += 9 * n;
-        ty -= 1.5 * n;
-        pose.lookY = 0.6 * n;
-        pose.armL = 16 * n;
-        pose.armR = -16 * n;
+        rx += 10 * n;
+        ty -= 1.8 * n;
       } else {
         const n = Math.sin(Math.PI * p);
         const w = Math.sin(Math.PI * 2 * p);
-        ty -= 15 * n;
-        ry += 34 * w * n;
-        rz += 11 * w * n;
-        sy = 1 + 0.055 * w * (1 - p);
-        sx = 1 / Math.sqrt(Math.max(0.7, sy));
-        pose.happy = true;
-        pose.open = true;
-        pose.armL = 142 * n;
-        pose.armR = -142 * n;
-        pose.legL = 16 * n;
-        pose.legR = -16 * n;
+        const spin = mascotEaseInOut_(p);
+        ry += 360 * spin;
+        ty -= 22 * n;
+        tz += 18 * n;
+        rz += 12 * w * n;
+        sy = 1 + 0.07 * w * (1 - p);
+        sx = 1 / Math.sqrt(Math.max(0.72, sy));
+        lift = n;
+        if (H.sheen) {
+          H.sheen.style.setProperty('--sheen-x', (20 + 60 * spin) + '%');
+          H.sheen.style.setProperty('--sheen-y', '30%');
+        }
       }
       if (p >= 1) {
         H.action = null;
       }
     }
     if (H.land) {
-      const p = Math.max(0, Math.min(1, (ts - H.land.start) / 460));
+      const p = Math.max(0, Math.min(1, (ts - H.land.start) / 480));
       const d = 1 - p;
       const n = Math.sin(Math.PI * p);
-      ty += 3.5 * n * d;
-      ry += 10 * Math.sin(Math.PI * 2 * p) * d;
-      rz += 5 * Math.sin(Math.PI * 2 * p) * d;
-      sy = 1 + 0.09 * n * d;
+      ty += 4 * n * d;
+      ry += 12 * Math.sin(Math.PI * 2 * p) * d;
+      rz += 6 * Math.sin(Math.PI * 2 * p) * d;
+      sy = 1 + 0.1 * n * d;
       sx = 1 / Math.sqrt(sy);
       active = true;
-      pose.armL = 46 * n;
-      pose.armR = -46 * n;
-      pose.open = n > 0.25;
-      pose.happy = n > 0.25;
       if (p >= 1) {
         H.land = null;
       }
     }
     if (!active) {
-      H.rig.style.transform = '';
-      mascotApplyPose_(H.rigSvg, mascotPose_());
+      mascotHeadReset_();
       mascotSleep_('head');
       return;
     }
     if (sy !== 1 && sx === 1) {
-      sx = 1 / Math.sqrt(Math.max(0.7, sy));
+      sx = 1 / Math.sqrt(Math.max(0.72, sy));
     }
-    mascotApplyPose_(H.rigSvg, pose);
-    H.rig.style.transform = 'translate3d(0,' + ty.toFixed(2) + 'px,0) rotateX(' + rx.toFixed(2) +
-      'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg) scale(' +
+    if (H.shadow) {
+      const flat = Math.max(0.35, 1 - lift * 0.45);
+      H.shadow.style.transform = 'scale(' + flat.toFixed(3) + ')';
+      H.shadow.style.opacity = (0.95 - lift * 0.35).toFixed(2);
+    }
+    H.rig.style.transform = 'translate3d(0,' + ty.toFixed(2) + 'px,' + tz.toFixed(2) + 'px) rotateX(' +
+      rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg) scale(' +
       sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
   }
 
   /**
-   * 后台同步状态：开始同步时摆动 + 光环；结束时点头确认并回到休眠。
+   * 后台同步状态：开始同步时轻摆 + 光环；结束时点头确认并回到休眠。
    * @param {boolean} on 是否正在同步
    * @return {void}
    */
@@ -328,12 +388,12 @@
     H.syncing = false;
     H.stage.classList.remove('is-syncing');
     if (was && !mascotReduced_() && H.rig) {
-      H.action = { kind: 'nod', start: performance.now(), dur: 430 };
+      H.action = { kind: 'nod', start: performance.now(), dur: 440 };
       mascotWake_('head', mascotHeadFrame_);
     }
   }
 
-  /** 欢迎飞行落地时让页头小米做一次落位回弹（由 js_mascot_welcome 调用） */
+  /** 欢迎动画落位时让页头小米做一次落位回弹（由 js_mascot_welcome 调用） */
   function mascotHeadLand_() {
     const H = MASCOT_HEAD;
     if (!H.rig || mascotReduced_()) {
@@ -345,28 +405,28 @@
 
   /* ===================== 冷启动加载：3D 大米推车 + Canvas 尘粒 ===================== */
 
-  /** 加载舞台的尘粒与大步行进状态 */
+  /** 加载舞台的尘粒与滑行状态 */
   const MASCOT_LOADER = {
     stage: null, rig: null, shadow: null, canvas: null, ctx: null,
     dpr: 1, particles: [], spawnAt: 0, started: false
   };
 
+  /** 加载尘粒画布逻辑尺寸（像素） */
+  const MASCOT_DUST_W = 42;
+  const MASCOT_DUST_H = 24;
+
   /**
-   * 创建加载卡里的大米舞台（可动矢量骨骼 + 灯布画布）。
+   * 创建加载卡里的 3D 大米推车舞台（含尘粒画布）。
    * @return {HTMLElement} 舞台节点
    */
   function mascotMakeLoader_() {
     const stage = mascotMakeStage_('sk-mascot');
-    stage.setAttribute('aria-hidden', 'true');
-    const rig = mascotMakeRig_('dami');
-    stage.querySelector('.mascot-rig').appendChild(rig.svg);
-    stage._rig = rig;
     stage.appendChild(el('canvas', 'mascot-dust'));
     return stage;
   }
 
   /**
-   * 启动大米迈步、尘粒与阴影（减弱动效时只留静态米）。
+   * 启动大米推车滑行与尘粒（减弱动效时只留静态图）。
    * @param {?HTMLElement} stage 舞台节点
    * @return {void}
    */
@@ -379,7 +439,7 @@
       return;
     }
     L.stage = stage;
-    L.rig = stage._rig || null;
+    L.rig = stage.querySelector('.mascot-rig');
     L.shadow = stage.querySelector('.mascot-shadow');
     L.started = true;
     L.particles = [];
@@ -391,20 +451,22 @@
     L.ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (L.ctx) {
       L.dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(40 * L.dpr);
-      canvas.height = Math.round(24 * L.dpr);
+      canvas.width = Math.round(MASCOT_DUST_W * L.dpr);
+      canvas.height = Math.round(MASCOT_DUST_H * L.dpr);
     }
     L.spawnAt = 0;
     mascotWake_('loader', mascotLoaderFrame_);
   }
 
-  /** 停止迈步与尘粒并清空画布（骨架收起时调用） */
+  /** 停止滑行与尘粒并清空画布（骨架收起时调用） */
   function mascotStopLoader_() {
     const L = MASCOT_LOADER;
     L.started = false;
     L.particles = [];
     mascotSleep_('loader');
-    mascotApplyPose_(L.rig, mascotPose_());
+    if (L.rig) {
+      L.rig.style.transform = '';
+    }
     if (L.shadow) {
       L.shadow.style.transform = '';
       L.shadow.style.opacity = '';
@@ -416,7 +478,7 @@
   }
 
   /**
-   * 大米原地迈步：双腿交替、双臂前后摆、身体轻颠；同时每 170ms 在身后放出 1 粒尘粒。
+   * 大米推车滑行：弹性起伏 + 轻微侧倾 + 阴影呼吸；每 170ms 在车后放 1 粒尘。
    * @param {number} ts 时间戳
    * @param {number} dt 帧间隔毫秒
    * @return {void}
@@ -430,86 +492,70 @@
       mascotStopLoader_();
       return;
     }
-    const w = ts / 1000 * 15.5;
+    const w = ts / 1000 * 13.5;
     const sw = Math.sin(w);
     const lift = Math.abs(sw);
-    mascotApplyPose_(L.rig, mascotPose_({
-      bob: -2.4 * lift, tilt: 1.8 * sw, legL: 24 * sw, legR: -24 * sw,
-      armL: 28 + 17 * sw, armR: -28 + 17 * sw,
-      blink: ((ts / 1000) % 1.9) < 0.11 ? 0.1 : 1, open: true
-    }));
+    if (L.rig) {
+      L.rig.style.transform = 'translate3d(' + (1.5 * sw).toFixed(2) + 'px,' + (-3.2 * lift).toFixed(2) +
+        'px,0) rotateZ(' + (2.2 * sw).toFixed(2) + 'deg) rotateY(' + (7 * Math.sin(w * 0.5)).toFixed(2) +
+        'deg) scale(' + (1 - 0.015 * lift).toFixed(3) + ',' + (1 + 0.022 * lift).toFixed(3) + ')';
+    }
     if (L.shadow) {
       L.shadow.style.transform = 'scale(' + (1 - 0.12 * lift).toFixed(3) + ')';
-      L.shadow.style.opacity = (0.95 - 0.3 * lift).toFixed(2);
+      L.shadow.style.opacity = (0.95 - 0.32 * lift).toFixed(2);
     }
     if (!L.ctx || !L.canvas) {
       return;
     }
     const s = dt / 1000;
-    L.spawnAt -= dt;
-    if (L.spawnAt <= 0) {
-      L.spawnAt = 170;
-      L.particles.push({
-        x: 13 + Math.random() * 5, y: 20 - Math.random() * 3,
-        vx: -(8 + Math.random() * 15), vy: -(4 + Math.random() * 9),
-        life: 0, max: 480 + Math.random() * 200,
-        r: 0.9 + Math.random() * 1.5, alpha: 0.24 + Math.random() * 0.2
-      });
-    }
     const ctx = L.ctx;
+    const W = MASCOT_DUST_W;
+    const H = MASCOT_DUST_H;
+    if (!L.spawnAt) {
+      L.spawnAt = ts;
+    } else if (ts - L.spawnAt > 170) {
+      L.spawnAt = ts;
+      L.particles.push({
+        x: W - 6 + Math.random() * 4, y: H - 6 - Math.random() * 4,
+        vx: -18 - Math.random() * 16, vy: -4 - Math.random() * 7,
+        r: 1.4 + Math.random() * 1.7, age: 0, life: 0.55 + Math.random() * 0.25
+      });
+      if (L.particles.length > 10) {
+        L.particles.shift();
+      }
+    }
     ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
-    ctx.clearRect(0, 0, 40, 24);
-    const alive = [];
-    for (let i = 0; i < L.particles.length; i++) {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = L.particles.length - 1; i >= 0; i--) {
       const p = L.particles[i];
-      p.life += dt;
-      if (p.life >= p.max) {
+      p.age += s;
+      if (p.age >= p.life) {
+        L.particles.splice(i, 1);
         continue;
       }
       p.x += p.vx * s;
       p.y += p.vy * s;
-      p.vy += 7 * s;
-      const k = 1 - p.life / p.max;
-      ctx.globalAlpha = p.alpha * k;
-      ctx.fillStyle = '#94a3b8';
+      p.vy -= 2 * s;
+      const a = 1 - p.age / p.life;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * (0.55 + 0.45 * k), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(148, 163, 184, ' + (0.42 * a).toFixed(3) + ')';
+      ctx.arc(p.x, p.y, p.r * (0.7 + 0.5 * a), 0, Math.PI * 2);
       ctx.fill();
-      alive.push(p);
     }
-    L.particles = alive;
-    ctx.globalAlpha = 1;
   }
 
-  /* ===================== 完成庆祝：3D 小米 + SVG 星芒 + Canvas 物理彩屑 ===================== */
+  /* ===================== 完成轻庆祝：3D 举旗小米 + Canvas 物理彩屑 ===================== */
 
-  /** 庆祝彩屑材质颜色（品牌红、主操作蓝、完成绿、暖琥珀、节日粉） */
-  const MASCOT_CONFETTI_COLORS = ['#e60012', '#3a6fd8', '#10b981', '#f59e0b', '#f472b6'];
-
-  /**
-   * 创建 SVG 元素的小工具。
-   * @param {string} tag 标签名
-   * @param {string=} className 类名
-   * @return {SVGElement} 节点
-   */
-  function mascotSvg_(tag, className) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    if (className) {
-      node.setAttribute('class', className);
-    }
-    return node;
-  }
+  /** 彩屑配色（品牌红 + 暖金 + 蓝 + 绿 + 粉），与庆祝小米的色调呼应 */
+  const MASCOT_CONFETTI_COLORS = ['#ee1c25', '#f59e0b', '#3a6fd8', '#34d399', '#f472b6', '#fbbf24'];
 
   /**
-   * 创建 Toast 里的举旗小米舞台（含金色星芒 SVG）。
+   * 创建 Toast 里的 3D 举旗小米舞台（含金色星芒 SVG）。
    * @return {HTMLElement} 舞台节点
    */
   function mascotMakeCheer_() {
     const stage = mascotMakeStage_('toast-cheer');
     stage.title = OB.ui.UX3.TEXT.CELEBRATE_MASCOT_TITLE;
-    const rig = mascotMakeRig_('xiaomi', { flag: true });
-    stage.querySelector('.mascot-rig').appendChild(rig.svg);
-    stage._rig = rig;
     const spark = mascotSvg_('svg', 'toast-spark');
     spark.setAttribute('viewBox', '0 0 24 24');
     spark.setAttribute('aria-hidden', 'true');
@@ -521,14 +567,11 @@
     return stage;
   }
 
-  /** 举旗小米的较长静态收尾姿态：高举红旗、眯眼笑、张嘴欢呼 */
-  const MASCOT_CHEER_REST = { happy: true, open: true, armL: 142, armR: -138, legL: 6, legR: -6, flag: -4, cloth: 6 };
-
   /**
-   * 给庆祝提示条加上举旗小米与 Canvas 彩屑；彩屑画布播完自动移除。
-   * 减弱动效下只保留举旗静态姿态，不创建画布也不起 rAF。
+   * 给庆祝提示条加上 3D 举旗小米与 Canvas 彩屑；彩屑画布播完自动移除。
+   * 减弱动效下只保留静态图，不创建画布。
    * @param {HTMLElement} box 提示条
-   * @param {number=} count 彩屑片数（默认 12，连击时 6）
+   * @param {number=} count 彩屑片数（默认读取 CELEBRATE_CONFETTI）
    * @return {void}
    */
   function mascotDecorateToast_(box, count) {
@@ -537,13 +580,10 @@
     }
     const cheer = mascotMakeCheer_();
     box.appendChild(cheer);
-    const rig = cheer._rig;
     if (mascotReduced_()) {
-      mascotApplyPose_(rig, mascotPose_(MASCOT_CHEER_REST));
       return;
     }
     const pieces = count || OB.ui.UX3.CELEBRATE_CONFETTI;
-    mascotStartCheer_(cheer, rig);
     // showToast 在调用本函数之后才把提示条显示出来；等下一帧拿到真实坐标再从庆祝小米位置爆彩屑
     requestAnimationFrame(function () {
       if (cheer.isConnected) {
@@ -553,174 +593,103 @@
   }
 
   /**
-   * 举旗欢呼：约 1.15 秒内左手举旗轻晃、右手大幅挥动、双腿交替小踢，结束后保持举旗静态姿态。
-   * @param {HTMLElement} stage 庆祝舞台
-   * @param {Object} rig 小米骨骼
-   * @return {void}
-   */
-  function mascotStartCheer_(stage, rig) {
-    const start = performance.now();
-    const dur = 1150;
-    mascotWake_('cheer', function (ts) {
-      if (!stage.isConnected) {
-        mascotSleep_('cheer');
-        return;
-      }
-      const p = Math.min(1, (ts - start) / dur);
-      const ms = ts - start;
-      const kick = Math.sin(p * Math.PI * 3) * (1 - p * 0.45);
-      mascotApplyPose_(rig, mascotPose_({
-        happy: true, open: true,
-        bob: -3 * Math.sin(Math.PI * p) - 1.5 * Math.abs(Math.sin(p * Math.PI * 3)),
-        tilt: 4 * Math.sin(Math.PI * 2 * p) * (1 - p),
-        armL: 138 + 7 * Math.sin(ms / 75),
-        armR: -132 + 24 * Math.sin(ms / 68),
-        legL: 15 * kick, legR: -15 * kick,
-        flag: -5 + 5 * Math.sin(ms / 82), cloth: 11 * Math.sin(ms / 62)
-      }));
-      if (p >= 1) {
-        mascotApplyPose_(rig, mascotPose_(MASCOT_CHEER_REST));
-        mascotSleep_('cheer');
-      }
-    });
-  }
-
-  /**
-   * 从庆祝小米位置爆出一小把 Canvas 物理彩屑：上抛、重力、空气阻力、3D 翻面；
-   * 约 1.2 秒结束并销毁画布与任务（最多 12 片，绝非常驻）。
-   * @param {HTMLElement} anchor 彩屑起点所在的庆祝舞台
-   * @param {number} count 片数
+   * Canvas 2D 物理彩屑：从庆祝小米位置向上扇形喷出，受重力与阻尼飘落旋转，一次播放后销毁画布。
+   * @param {HTMLElement} anchor 起点元素（庆祝小米）
+   * @param {number} count 彩屑片数
    * @return {void}
    */
   function mascotBurstConfetti_(anchor, count) {
-    const rect = anchor.getBoundingClientRect();
-    const ox = rect.left + rect.width * 0.55;
-    const oy = rect.top + rect.height * 0.28;
-    const canvas = el('canvas', 'fx-confetti');
-    canvas.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(canvas);
-    const ctx = canvas.getContext && canvas.getContext('2d');
-    if (!ctx) {
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas);
-      }
+    if (mascotReduced_() || !anchor || !document.body) {
       return;
     }
+    const rect = anchor.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const canvas = el('canvas', 'fx-confetti');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
-    const pieces = mascotMakePieces_(ox, oy, count);
-    let ended = false;
-    const finish = function () {
-      if (ended) {
-        return;
-      }
-      ended = true;
-      mascotSleep_('confetti');
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas);
-      }
-    };
+    canvas.style.width = vw + 'px';
+    canvas.style.height = vh + 'px';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      canvas.remove();
+      return;
+    }
+    const parts = [];
+    const n = Math.max(6, count || 12);
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+      const sp = 300 + Math.random() * 380;
+      parts.push({
+        x: cx + (Math.random() - 0.5) * 6, y: cy + (Math.random() - 0.5) * 6,
+        vx: Math.cos(ang) * sp + (Math.random() - 0.5) * 80, vy: Math.sin(ang) * sp - Math.random() * 120,
+        w: 4 + Math.random() * 4, h: 6 + Math.random() * 6, rot: Math.random() * 6.28,
+        vr: (Math.random() - 0.5) * 9, shape: i % 3, age: 0, life: 0.95 + Math.random() * 0.55,
+        color: MASCOT_CONFETTI_COLORS[i % MASCOT_CONFETTI_COLORS.length]
+      });
+    }
+    const start = performance.now();
     mascotWake_('confetti', function (ts, dt) {
-      if (document.hidden) {
-        finish();
-        return;
-      }
+      const s = dt / 1000;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, vh);
       let alive = 0;
-      for (let i = 0; i < pieces.length; i++) {
-        const p = pieces[i];
-        if (p.delay > 0) {
-          p.delay -= dt;
-          alive++;
-          continue;
-        }
-        p.life += dt;
-        if (p.life >= p.max) {
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        p.age += s;
+        if (p.age >= p.life) {
           continue;
         }
         alive++;
-        mascotStepPiece_(p, dt / 1000);
-        mascotDrawPiece_(ctx, p);
+        const drag = Math.exp(-1.7 * s);
+        p.vx *= drag;
+        p.vy = p.vy * drag + 720 * s;
+        p.x += p.vx * s;
+        p.y += p.vy * s;
+        p.rot += p.vr * s;
+        const a = Math.max(0, 1 - p.age / p.life);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 2.4);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === 0) {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        } else if (p.shape === 1) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.h / 2);
+          ctx.lineTo(p.w / 2, 0);
+          ctx.lineTo(0, p.h / 2);
+          ctx.lineTo(-p.w / 2, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      if (!alive) {
-        finish();
+      if (!alive || ts - start > 2400) {
+        canvas.remove();
+        mascotSleep_('confetti');
       }
     });
-    setTimeout(finish, 2200);
   }
 
-  /**
-   * 生成一小把彩屑的初始状态（一半飞向右上、一半散开，避开提示条文字）。
-   * @param {number} ox 起点 x
-   * @param {number} oy 起点 y
-   * @param {number} count 片数
-   * @return {Array<Object>} 粒子列表
-   */
-  function mascotMakePieces_(ox, oy, count) {
-    const pieces = [];
-    for (let i = 0; i < count; i++) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.0;
-      const speed = 150 + Math.random() * 190;
-      pieces.push({
-        x: ox + (Math.random() - 0.5) * 10, y: oy + (Math.random() - 0.5) * 8,
-        vx: Math.cos(angle) * speed + 18, vy: Math.sin(angle) * speed,
-        w: 4 + Math.random() * 3.4, h: 6 + Math.random() * 4,
-        color: MASCOT_CONFETTI_COLORS[i % MASCOT_CONFETTI_COLORS.length],
-        shape: i % 4 === 3 ? 'dot' : 'strip',
-        rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 14,
-        flip: Math.random() * Math.PI * 2, vflip: 8 + Math.random() * 10,
-        delay: Math.random() * 70, life: 0, max: 900 + Math.random() * 260
-      });
-    }
-    return pieces;
+  /* ===================== 初始化与对外接口 ===================== */
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mascotHeadInit_);
+  } else {
+    mascotHeadInit_();
   }
 
-  /**
-   * 单粒彩屑物理步进：重力 + 空气阻力 + 自转 + 翻面。
-   * @param {Object} p 粒子
-   * @param {number} s 秒
-   * @return {void}
-   */
-  function mascotStepPiece_(p, s) {
-    p.vy += 780 * s;
-    p.vx *= Math.max(0, 1 - 1.0 * s);
-    p.vy *= Math.max(0, 1 - 0.25 * s);
-    p.x += p.vx * s;
-    p.y += p.vy * s;
-    p.rot += p.vrot * s;
-    p.flip += p.vflip * s;
-  }
-
-  /**
-   * 画一粒彩屑：用 cos(flip) 控制横向缩放模拟 3D 翻面；末尾 260ms 淡出。
-   * @param {CanvasRenderingContext2D} ctx 画布
-   * @param {Object} p 粒子
-   * @return {void}
-   */
-  function mascotDrawPiece_(ctx, p) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, (p.max - p.life) / 260);
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
-    ctx.scale(Math.max(0.18, Math.abs(Math.cos(p.flip))), 1);
-    ctx.fillStyle = p.color;
-    if (p.shape === 'dot') {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.w * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-    }
-    ctx.restore();
-  }
-
-  /* ===================== 统一接口与初始化 ===================== */
-
-  /** 供趣味层调用的吉祥物接口 */
+  /** 对外暴露的局部动效接口（js_quiet / js_api / js_delight 调用） */
   OB.mascot = {
     decorateToast: mascotDecorateToast_,
     makeLoader: mascotMakeLoader_,
@@ -730,6 +699,4 @@
     headLand: mascotHeadLand_,
     reduced: mascotReduced_
   };
-
-  mascotHeadInit_();
 </script>

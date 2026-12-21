@@ -1,31 +1,35 @@
 <!--
-  吉祥物立体舞台样式（Round 29）：页头值班小米（跟随/歪头/跳跃/同步光环）、
-  冷启动迈步大米、完成庆祝举旗小米 + 星芒 + Canvas 彩屑、空状态吉祥物、
-  开机欢迎飞行（问候气泡 + SVG 飞行轨迹）。角色本体是 js_mascot_rig 的可动矢量骨骼，
-  全部内联、零外链；不改变任何布局尺寸。
+  吉祥物 3D 舞台样式（Round 31）：官方 3D 软胶渲染形象（内联 WebP）+ 局部微动效。
+  - 页头值班小米 42px：指针 3D 倾斜 / 高光跟随 / 点击翻转跳跃 / 同步光环；
+  - 冷启动 3D 大米推车：弹性滑行 + 高光扫过 + 尘粒；
+  - 完成庆祝 3D 举旗小米：3D 跃出回弹 + 高光 + 星芒 + Canvas 彩屑；
+  - 开机欢迎：仅限顶部带（页头 + 标签栏 + 筛选栏）的背景局部动画（极光 / 光束 / 星点 / 飞行小米 / 问候气泡）。
+  全部内联、零外链；不改任何布局尺寸，不影响主功能。
   @author William.He
-  @date 2026-12-20
+  @date 2026-12-21
 -->
 <style>
-  /* ===== 0. 舞台基础：舞台定位、可 3D 变换的骨架层、矢量角色骨骼、地面阴影 ===== */
+  /* ===== 0. 舞台基础：定位、可 3D 变换的骨架层、贴图层、高光层、地面阴影 ===== */
   .mascot-stage { position: relative; display: inline-block; flex: 0 0 auto; }
   .mascot-rig { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
-  .rig { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
-  /* 表情切换：is-happy 把点眼换成「> <」笑眼，is-open 把微笑换成张嘴 */
-  .rig .eye-arc, .rig .m-open { display: none; }
-  .rig.is-happy .eye-arc { display: block; }
-  .rig.is-happy .eye-dot { display: none; }
-  .rig.is-open .m-open { display: block; }
-  .rig.is-open .m-smile { display: none; }
+  .mascot-art { position: absolute; inset: 0; background-repeat: no-repeat; background-position: center; background-size: contain; }
   .mascot-shadow { position: absolute; left: 50%; bottom: 0; border-radius: 50%; pointer-events: none;
     background: radial-gradient(ellipse at center, rgba(16, 24, 40, .24), rgba(16, 24, 40, 0) 72%); }
 
-  /* ===== 1. 页头值班小米：矢量可动角色 + 指针倾斜 / 偶尔歪头挥手 / 点击跳跃 / 同步光环 ===== */
-  .hdr-mascot { width: 38px; height: 38px; margin: -5px 0; perspective: 220px; cursor: pointer; opacity: .96;
+  /* ===== 1. 页头值班小米：3D 手办形象 + 指针倾斜 / 高光跟随 / 点击翻转跳跃 / 同步光环 ===== */
+  .hdr-mascot { width: 42px; height: 42px; margin: -6px 0; perspective: 260px; cursor: pointer; opacity: .97;
     transition: opacity var(--t-fast) var(--ease); }
-  .hdr-mascot .mascot-rig { transform-origin: 50% 84%; }
-  .hdr-mascot .mascot-shadow { width: 22px; height: 5px; margin-left: -11px; bottom: 1px; }
-  .hdr-mascot .mascot-aura { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  .hdr-mascot .mascot-rig { transform-origin: 50% 78%; }
+  .hdr-mascot .mascot-art { background-image: var(--mascot-hero);
+    filter: drop-shadow(0 2px 3px rgba(16, 24, 40, .16)); }
+  .hdr-mascot .mascot-sheen { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+    transition: opacity .18s var(--ease);
+    background: radial-gradient(circle at var(--sheen-x, 30%) var(--sheen-y, 28%), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 42%);
+    -webkit-mask: var(--mascot-hero) no-repeat center / contain;
+    mask: var(--mascot-hero) no-repeat center / contain; }
+  .hdr-mascot:hover .mascot-sheen, .hdr-mascot.is-jump .mascot-sheen { opacity: .92; }
+  .hdr-mascot .mascot-shadow { width: 26px; height: 6px; margin-left: -13px; bottom: 0; }
+  .hdr-mascot .mascot-aura { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
     opacity: 0; pointer-events: none; overflow: visible; transition: opacity .2s var(--ease); }
   .hdr-mascot .mascot-aura-ring { fill: none; stroke: rgba(58, 111, 216, .5); stroke-width: 1.6; stroke-linecap: round;
     stroke-dasharray: 15 11; transform-origin: 22px 22px; }
@@ -34,16 +38,44 @@
   .hdr-mascot.is-syncing .mascot-aura-ring { animation: mascot-aura-spin 1.6s linear infinite; }
   @keyframes mascot-aura-spin { to { transform: rotate(360deg); } }
 
-  /* ===== 2. 冷启动骨架：大米原地迈步（四肢与弹跳由 js_mascot_stage 驱动）+ Canvas 尘粒 ===== */
-  .sk-mascot { width: 86px; height: 86px; margin: -12px -6px -12px -10px; perspective: 190px; }
-  .sk-mascot .mascot-shadow { width: 50px; height: 8px; margin-left: -25px; bottom: 4px; }
-  .mascot-dust { position: absolute; left: -8px; bottom: 8px; width: 40px; height: 24px; pointer-events: none; }
+  /* ===== 2. 冷启动骨架：3D 大米推车滑行 + 高光扫过 + Canvas 尘粒 ===== */
+  .sk-mascot { width: 96px; height: 88px; margin: -14px -8px -14px -12px; perspective: 220px; }
+  .sk-mascot .mascot-art { background-image: var(--mascot-dami);
+    filter: drop-shadow(0 4px 5px rgba(16, 24, 40, .12)); }
+  .sk-mascot .mascot-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+    background: linear-gradient(105deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, 0) 64%);
+    background-size: 260% 100%; background-position: 130% 0;
+    -webkit-mask: var(--mascot-dami) no-repeat center / contain;
+    mask: var(--mascot-dami) no-repeat center / contain;
+    animation: mascot-sheen-loop 1.65s ease-in-out infinite; }
+  @keyframes mascot-sheen-loop {
+    0% { background-position: 130% 0; opacity: 0; }
+    16% { opacity: .8; }
+    58% { background-position: -30% 0; opacity: .8; }
+    68%, 100% { background-position: -30% 0; opacity: 0; }
+  }
+  .sk-mascot .mascot-shadow { width: 58px; height: 10px; margin-left: -29px; bottom: 3px; }
+  .mascot-dust { position: absolute; left: 0; bottom: 10px; width: 42px; height: 24px; pointer-events: none; }
 
-  /* ===== 3. 完成轻庆祝：Toast 左侧举旗小米（立体跃出 + 软胶回弹）+ 金色星芒 ===== */
-  .toast-cheer { position: absolute; left: 4px; top: 50%; width: 50px; height: 50px; margin-top: -25px;
-    pointer-events: none; perspective: 200px; }
-  .toast-cheer .mascot-rig { transform-origin: 50% 86%; animation: ob-cheer-3d 1.15s cubic-bezier(.2, .85, .3, 1.06) both; }
-  .toast-cheer .mascot-shadow { width: 30px; height: 6px; margin-left: -15px; bottom: 1px;
+  /* ===== 3. 完成轻庆祝：3D 举旗小米（立体跃出 + 软胶回弹 + 高光扫过）+ 金色星芒 ===== */
+  .toast-cheer { position: absolute; left: 2px; top: 50%; width: 56px; height: 56px; margin-top: -28px;
+    pointer-events: none; perspective: 220px; }
+  .toast-cheer .mascot-art { background-image: var(--mascot-flag);
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .3)); }
+  .toast-cheer .mascot-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+    background: linear-gradient(105deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, .85) 50%, rgba(255, 255, 255, 0) 64%);
+    background-size: 260% 100%; background-position: 130% 0;
+    -webkit-mask: var(--mascot-flag) no-repeat center / contain;
+    mask: var(--mascot-flag) no-repeat center / contain;
+    animation: ob-cheer-sheen 1.15s .1s both; }
+  @keyframes ob-cheer-sheen {
+    0% { background-position: 130% 0; opacity: 0; }
+    18% { opacity: .9; }
+    60% { background-position: -30% 0; opacity: .9; }
+    72%, 100% { background-position: -30% 0; opacity: 0; }
+  }
+  .toast-cheer .mascot-rig { transform-origin: 50% 84%; animation: ob-cheer-3d 1.15s cubic-bezier(.2, .85, .3, 1.06) both; }
+  .toast-cheer .mascot-shadow { width: 32px; height: 7px; margin-left: -16px; bottom: 0;
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, .42), rgba(0, 0, 0, 0) 72%);
     animation: ob-cheer-shadow 1.15s cubic-bezier(.2, .85, .3, 1.06) both; }
   @keyframes ob-cheer-3d {
@@ -60,7 +92,7 @@
     40% { opacity: .85; transform: scale(1.2); }
     72%, 100% { opacity: .8; transform: scale(.9); }
   }
-  .toast-spark { position: absolute; right: -5px; top: -6px; width: 18px; height: 18px; overflow: visible;
+  .toast-spark { position: absolute; right: -6px; top: -7px; width: 18px; height: 18px; overflow: visible;
     fill: #fbbf24; pointer-events: none; opacity: 0; transform-origin: 50% 50%;
     animation: ob-spark-pop .9s .16s var(--ease) both; }
   @keyframes ob-spark-pop {
@@ -69,16 +101,15 @@
     100% { opacity: 0; transform: scale(.7) rotate(24deg) translateY(-4px); }
   }
   /* Canvas 物理彩屑：固定覆盖层，只负责一次庆祝，播完移除 */
-  .fx-confetti { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 55;
-    pointer-events: none; }
+  .fx-confetti { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 55; pointer-events: none; }
 
   /* ===== 4. 空状态与风险全清：3D 吉祥物进场（一次性，不常驻循环） ===== */
   .tl-empty::before { width: 56px; height: 56px; margin-right: 12px; vertical-align: -19px; opacity: 1;
-    background-image: var(--mascot-xiaomi-3d); background-size: contain; background-repeat: no-repeat; background-position: center;
+    background-image: var(--mascot-hero); background-size: contain; background-repeat: no-repeat; background-position: center;
     animation: mascot-pop-in .52s var(--ease) both; }
   .risk-all-clear { padding: 12px 16px; gap: 12px; }
   .risk-all-clear::before { content: ""; width: 58px; height: 56px; border-radius: 0;
-    background: var(--mascot-dami-3d) no-repeat center / contain;
+    background: var(--mascot-dami) no-repeat center / contain;
     animation: mascot-pop-in .52s var(--ease) both; }
   @keyframes mascot-pop-in {
     0% { opacity: 0; transform: translateY(8px) scale(.82) rotate(-5deg); }
@@ -86,42 +117,93 @@
     100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
   }
 
-  /* ===== 5. 开机欢迎飞行：可动小米近景挥手问候 → 沿 SVG 弧线飞向页头 → 落位更新前的小米 ===== */
-  .mascot-welcome { position: fixed; inset: 0; z-index: 46; pointer-events: none; overflow: hidden;
-    opacity: 1; transition: opacity .16s linear; }
-  .mascot-welcome.is-gone { opacity: 0; }
+  /* ===== 5. 开机欢迎：仅限顶部区域（页头 + 标签栏 + 筛选栏）的嵌入式背景局部动画 ===== */
+  .top-welcome { position: fixed; left: 0; right: 0; top: 0; z-index: 44; pointer-events: none; overflow: hidden; }
   body.is-welcome .hdr-mascot { opacity: 0; pointer-events: none; }
-  .welcome-trail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .welcome-trail .trail-glow { fill: none; stroke: rgba(58, 111, 216, .10); stroke-width: 12; stroke-linecap: round; }
-  .welcome-trail .trail-line { fill: none; stroke: rgba(58, 111, 216, .42); stroke-width: 2; stroke-linecap: round; }
-  .welcome-trail .trail-dot { opacity: 0; }
-  .welcome-rig { position: absolute; left: 0; top: 0; width: 150px; height: 150px; will-change: transform; }
-  .welcome-rig .mascot-rig { transform-origin: 50% 84%; will-change: transform; }
-  .welcome-rig .mascot-shadow { width: 64px; height: 12px; margin-left: -32px; bottom: 8px;
-    background: radial-gradient(ellipse at center, rgba(16, 24, 40, .2), rgba(16, 24, 40, 0) 72%); }
-  .welcome-spark { position: absolute; right: -8px; top: -9px; width: 20px; height: 20px; overflow: visible;
-    fill: #fbbf24; opacity: 0; transform-origin: 50% 50%; pointer-events: none; }
-  .welcome-spark.is-ping { animation: ob-spark-pop .7s var(--ease) both; }
-  .welcome-bubble { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 1px;
-    padding: 9px 14px 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px;
-    box-shadow: 0 12px 30px rgba(16, 24, 40, .15), 0 2px 6px rgba(16, 24, 40, .06);
-    white-space: nowrap; opacity: 0; transform-origin: 12% 110%; will-change: transform, opacity; }
-  .welcome-bubble::after { content: ""; position: absolute; left: 18px; bottom: -5px; width: 9px; height: 9px;
-    background: #fff; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-    transform: rotate(45deg); }
-  .welcome-hi { font-size: 16px; font-weight: 800; color: var(--text); letter-spacing: .2px; line-height: 1.25; }
-  .welcome-sub { font-size: 12px; color: var(--text-3); line-height: 1.35; }
+  .top-aurora { position: absolute; inset: 0; overflow: hidden;
+    background: linear-gradient(100deg, rgba(238, 28, 37, .045), rgba(245, 158, 11, .06) 40%, rgba(58, 111, 216, .06) 78%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 62%, rgba(0, 0, 0, 0) 100%); }
+  .top-orb { position: absolute; border-radius: 50%; pointer-events: none; }
+  .top-orb-r { left: -90px; top: -80px; width: 540px; height: 190px;
+    background: radial-gradient(closest-side, rgba(238, 28, 37, .22), rgba(238, 28, 37, 0));
+    animation: top-orb-r 2.4s var(--ease) both; }
+  .top-orb-a { left: 32%; top: -90px; width: 660px; height: 210px;
+    background: radial-gradient(closest-side, rgba(245, 158, 11, .2), rgba(245, 158, 11, 0));
+    animation: top-orb-a 2.4s var(--ease) both; }
+  .top-orb-b { right: -130px; top: -80px; width: 580px; height: 200px;
+    background: radial-gradient(closest-side, rgba(58, 111, 216, .18), rgba(58, 111, 216, 0));
+    animation: top-orb-b 2.4s var(--ease) both; }
+  @keyframes top-orb-r {
+    0% { transform: translateX(-44px) scale(.86); opacity: .2; }
+    32% { transform: translateX(0) scale(1.04); opacity: 1; }
+    100% { transform: translateX(48px) scale(1.06); opacity: .72; }
+  }
+  @keyframes top-orb-a {
+    0% { transform: translateX(-36px) scale(.9); opacity: .2; }
+    36% { transform: translateX(18px) scale(1.05); opacity: 1; }
+    100% { transform: translateX(-22px) scale(1.08); opacity: .7; }
+  }
+  @keyframes top-orb-b {
+    0% { transform: translateX(44px) scale(.88); opacity: .2; }
+    34% { transform: translateX(0) scale(1.04); opacity: 1; }
+    100% { transform: translateX(-40px) scale(1.06); opacity: .72; }
+  }
+  .top-beam { position: absolute; top: 0; bottom: 0; left: 0; width: 220px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .82), rgba(255, 255, 255, 0));
+    transform: skewX(-18deg) translateX(-260px); opacity: 0;
+    animation: top-beam-sweep 1.25s .18s var(--ease) both; }
+  @keyframes top-beam-sweep {
+    0% { transform: skewX(-18deg) translateX(-260px); opacity: 0; }
+    18% { opacity: .9; }
+    100% { transform: skewX(-18deg) translateX(calc(100vw + 260px)); opacity: 0; }
+  }
+  .top-dust { position: absolute; inset: 0; pointer-events: none; }
+  .top-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, #fff 0%, rgba(245, 158, 11, .85) 34%, rgba(245, 158, 11, 0) 72%);
+    animation: top-spark 1.7s ease-out both; animation-delay: var(--d, 0s); }
+  .top-spark:nth-child(2n) { background: radial-gradient(circle, #fff 0%, rgba(58, 111, 216, .82) 34%, rgba(58, 111, 216, 0) 72%); }
+  .top-spark:nth-child(3n) { background: radial-gradient(circle, #fff 0%, rgba(238, 28, 37, .75) 34%, rgba(238, 28, 37, 0) 72%); }
+  @keyframes top-spark {
+    0% { opacity: 0; transform: translateY(10px) scale(.5); }
+    28% { opacity: .95; }
+    100% { opacity: 0; transform: translateY(-26px) scale(1.08); }
+  }
+  .top-trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .top-trail .trail-glow { fill: none; stroke: rgba(245, 158, 11, .14); stroke-width: 10; stroke-linecap: round; }
+  .top-trail .trail-line { fill: none; stroke: rgba(238, 28, 37, .36); stroke-width: 2; stroke-linecap: round; }
+  .top-trail .trail-dot { opacity: 0; }
+  .top-fly { position: absolute; left: 0; top: 0; width: 110px; height: 78px; transform-origin: 50% 50%;
+    will-change: transform, opacity; opacity: 0; z-index: 1; }
+  .top-fly .mascot-art { background-image: var(--mascot-fly); transform: scaleX(-1);
+    filter: drop-shadow(0 8px 10px rgba(16, 24, 40, .16)); }
+  .top-fly .mascot-sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; transform: scaleX(-1);
+    background: radial-gradient(circle at var(--sheen-x, 30%) var(--sheen-y, 34%), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 40%);
+    -webkit-mask: var(--mascot-fly) no-repeat center / contain;
+    mask: var(--mascot-fly) no-repeat center / contain; }
+  .top-greeting { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 8px 13px 9px;
+    border-radius: 14px; background: rgba(255, 255, 255, .84);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25); backdrop-filter: blur(10px) saturate(1.25);
+    border: 1px solid rgba(255, 255, 255, .9);
+    box-shadow: 0 10px 26px rgba(16, 24, 40, .12), 0 1px 2px rgba(16, 24, 40, .06), inset 0 1px 0 rgba(255, 255, 255, .9);
+    white-space: nowrap; opacity: 0; transform-origin: 16% 110%; will-change: transform, opacity; z-index: 2; }
+  .top-greeting::after { content: ""; position: absolute; left: 16px; bottom: -5px; width: 9px; height: 9px;
+    background: rgba(255, 255, 255, .9); border-right: 1px solid rgba(16, 24, 40, .08);
+    border-bottom: 1px solid rgba(16, 24, 40, .08); transform: rotate(45deg); }
+  .greet-hi { font-size: 14px; font-weight: 800; color: var(--text); letter-spacing: .2px; line-height: 1.25; }
+  .greet-sub { font-size: 12px; color: var(--text-3); line-height: 1.35; }
 
-  /* ===== 6. 减弱动效偏好：静态矢量角色保留，所有新增动画与飞行全部关闭 ===== */
+  /* ===== 6. 减弱动效偏好：静态 3D 图保留，所有动画与顶部欢迎全部关闭 ===== */
   @media (prefers-reduced-motion: reduce) {
-    .hdr-mascot, .hdr-mascot .mascot-aura, .hdr-mascot .mascot-aura-ring,
-    .sk-mascot .mascot-rig, .sk-mascot .mascot-shadow, .toast-cheer .mascot-rig, .toast-cheer .mascot-shadow,
+    .hdr-mascot, .hdr-mascot .mascot-aura, .hdr-mascot .mascot-aura-ring, .hdr-mascot .mascot-sheen,
+    .sk-mascot .mascot-sheen, .toast-cheer .mascot-rig, .toast-cheer .mascot-sheen, .toast-cheer .mascot-shadow,
     .toast-spark, .tl-empty::before, .risk-all-clear::before {
       animation: none !important; transition: none !important; }
-    .hdr-mascot .mascot-aura { display: none; }
-    .mascot-dust { display: none; }
-    .toast-spark { display: none; }
-    .mascot-welcome { display: none !important; }
-    body.is-welcome .hdr-mascot { opacity: .96; }
+    .hdr-mascot .mascot-aura, .hdr-mascot .mascot-sheen, .sk-mascot .mascot-sheen, .toast-cheer .mascot-sheen,
+    .mascot-dust, .toast-spark { display: none; }
+    .toast-cheer .mascot-rig { opacity: 1 !important; transform: none !important; }
+    .toast-cheer .mascot-shadow { opacity: .8 !important; transform: none !important; }
+    .top-welcome { display: none !important; }
+    body.is-welcome .hdr-mascot { opacity: .97; }
   }
 </style>
