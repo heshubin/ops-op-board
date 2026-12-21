@@ -1,9 +1,11 @@
 <!--
-  吉祥物 3D 舞台样式（Round 31）：官方 3D 软胶渲染形象（内联 WebP）+ 局部微动效。
-  - 页头值班小米 42px：指针 3D 倾斜 / 高光跟随 / 点击翻转跳跃 / 同步光环；
-  - 冷启动 3D 大米推车：弹性滑行 + 高光扫过 + 尘粒；
+  吉祥物 3D 舞台样式（Round 34）：官方 3D 软胶渲染形象（内联 WebP）+ 局部微动效。
+  - 页头值班小米 44px：指针 3D 倾斜 / 高光跟随 / 12 帧「蓄力-起跳-转体-落地-挥手」点击动作 /
+    8 帧朝右快跑（速度线、尘团留在左后方）/ 定时眨眼与挥手；
+  - 冷启动 3D 大米推车：8 帧推车小跑 + 弹性滑行 + 尘粒；
   - 完成庆祝 3D 举旗小米：3D 跃出回弹 + 高光 + 星芒 + Canvas 彩屑；
-  - 开机欢迎：仅限顶部带（页头 + 标签栏 + 筛选栏）的背景局部动画（极光 / 光束 / 星点 / 飞行小米 / 问候气泡）。
+  - 开机欢迎：仅限顶部带的背景局部动画（极光 / 光束 / 星点 / 飞行小米双段轨迹 /
+    8 帧 3D 掉头转身 / 问候气泡）。
   全部内联、零外链；不改任何布局尺寸，不影响主功能。
   @author William.He
   @date 2026-12-21
@@ -38,17 +40,20 @@
   .hdr-mascot:hover .hdr-idle .mascot-sheen { opacity: .92; }
   .hdr-mascot.is-wave .hdr-idle .mascot-sheen { opacity: 0; }
   .hdr-mascot .mascot-shadow { width: 26px; height: 6px; margin-left: -13px; bottom: 0; }
-  /* 6 格动画条：transform 逐格平移，纯合成层动画 */
+  /* 6/8/12 格动画条：transform 逐格平移，纯合成层动画 */
   .hdr-wave, .hdr-jump, .hdr-run { overflow: hidden; border-radius: 8px; }
   .hdr-wave { left: 50%; top: 50%; right: auto; bottom: auto; width: 52px; height: 44.1px; transform: translate(-50%, -52%); }
-  .hdr-jump { left: 50%; top: 50%; right: auto; bottom: auto; width: 46px; height: 40.9px; transform: translate(-50%, -50%); }
-  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 49px; height: 43px; transform: translate(-50%, -54%); }
+  /* 12 帧跳跃条：帧格 111×126（比例 0.881），与 12 帧帧格比例一致 */
+  .hdr-jump { left: 50%; top: 50%; right: auto; bottom: auto; width: 38.8px; height: 44px; transform: translate(-50%, -50%); }
+  /* 快跑条水平翻转：小米朝右跑向“更新于/刷新”，速度线与尘团留在左后方 */
+  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 49px; height: 43px;
+    transform: translate(-50%, -54%) scaleX(-1); }
   .hdr-wave .strip-anim, .hdr-jump .strip-anim, .hdr-run .strip-anim { right: auto; bottom: auto;
     height: 100%; background-size: 100% 100%; transform: translateX(0); will-change: transform; }
   .hdr-wave .strip-anim { width: 600%; background-image: var(--mascot-wave);
     animation: mascot-strip-6 .8s linear 1 both; animation-play-state: paused; }
-  .hdr-jump .strip-anim { width: 800%; background-image: var(--mascot-jump);
-    animation: mascot-strip-8 1.08s linear 1 both; animation-play-state: paused; }
+  .hdr-jump .strip-anim { width: 1200%; background-image: var(--mascot-jump);
+    animation: mascot-strip-12 1.25s linear 1 both; animation-play-state: paused; }
   .hdr-run .strip-anim { width: 800%; background-image: var(--mascot-run);
     animation: mascot-strip-8 .72s linear infinite; animation-play-state: paused; }
   .hdr-mascot.is-wave .hdr-wave, .hdr-mascot.is-jump .hdr-jump, .hdr-mascot.is-run .hdr-run { opacity: 1; }
@@ -73,6 +78,21 @@
     75%, 87.4% { transform: translateX(-75%); }
     87.5%, 100% { transform: translateX(-87.5%); }
   }
+  /* 12 帧跳跃转身：蓄力/落地停留稍长、腾空翻转更快，节奏接近真实起跳（总 1.25s） */
+  @keyframes mascot-strip-12 {
+    0%, 6.39% { transform: translateX(0); }
+    6.4%, 14.79% { transform: translateX(-8.3333%); }
+    14.8%, 21.59% { transform: translateX(-16.6667%); }
+    21.6%, 28.39% { transform: translateX(-25%); }
+    28.4%, 35.99% { transform: translateX(-33.3333%); }
+    36%, 43.99% { transform: translateX(-41.6667%); }
+    44%, 52.39% { transform: translateX(-50%); }
+    52.4%, 63.19% { transform: translateX(-58.3333%); }
+    63.2%, 71.59% { transform: translateX(-66.6667%); }
+    71.6%, 78.79% { transform: translateX(-75%); }
+    78.8%, 85.99% { transform: translateX(-83.3333%); }
+    86%, 100% { transform: translateX(-91.6667%); }
+  }
   /* 挥手小跳：整体轻微弹跳与倾斜，叠加在帧动画之上 */
   .hdr-mascot.is-wave .hdr-wave { animation: hdr-wave-pop .82s var(--ease) both; }
   @keyframes hdr-wave-pop {
@@ -82,21 +102,38 @@
     74% { transform: translate(-50%, -58%) scale(1.05) rotate(1.5deg); }
     100% { transform: translate(-50%, -52%) scale(1) rotate(0deg); }
   }
-  /* 点击：8 帧跳跃 + 空中转身一圈 + 落地挥手，叠加起跳弧线与落地缓冲 */
-  .hdr-mascot.is-jump .hdr-jump { animation: hdr-jump-hop 1.08s cubic-bezier(.3, .1, .3, 1) both; }
+  /* 点击：12 帧「蓄力 → 起跳 → 空中 360° 转体 → 落地缓冲 → 挥手」；
+     百分比与 mascot-strip-12 帧点对齐，弧线、挤压拉伸、阴影同步 */
+  .hdr-mascot.is-jump .hdr-jump { animation: hdr-jump-hop 1.25s linear both; }
+  .hdr-mascot.is-jump .mascot-shadow { animation: hdr-jump-shadow 1.25s linear both; }
   @keyframes hdr-jump-hop {
-    0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
-    18% { transform: translate(-50%, -49%) scale(1.03, .95) rotate(-1deg); }
-    34% { transform: translate(-50%, -54%) scale(.98, 1.03) rotate(1deg); }
-    52% { transform: translate(-50%, -58%) scale(1.01, 1) rotate(2deg); }
-    72% { transform: translate(-50%, -52%) scale(1.02, .97) rotate(-.6deg); }
-    86% { transform: translate(-50%, -50%) scale(.99, 1.01) rotate(0deg); }
+    0%, 6.3% { transform: translate(-50%, -50%) translateY(0) scale(1, 1) rotate(0deg); }
+    14.8%, 21.5% { transform: translate(-50%, -50%) translateY(1px) scale(1.05, .92) rotate(0deg); }
+    28.4% { transform: translate(-50%, -50%) translateY(-1px) scale(.97, 1.04) rotate(0deg); }
+    36% { transform: translate(-50%, -50%) translateY(-2.2px) scale(.98, 1.02) rotate(-.6deg); }
+    44% { transform: translate(-50%, -50%) translateY(-3px) scale(1, 1) rotate(-1deg); }
+    52.4% { transform: translate(-50%, -50%) translateY(-3.5px) scale(1.01, .99) rotate(0deg); }
+    63.2% { transform: translate(-50%, -50%) translateY(-3.2px) scale(1, 1) rotate(.9deg); }
+    71.6% { transform: translate(-50%, -50%) translateY(-2.4px) scale(.99, 1.01) rotate(.6deg); }
+    78.8% { transform: translate(-50%, -50%) translateY(-1px) scale(.98, 1.02) rotate(0deg); }
+    86% { transform: translate(-50%, -50%) translateY(1.5px) scale(1.06, .91) rotate(0deg); }
+    92% { transform: translate(-50%, -50%) translateY(-.5px) scale(.99, 1.01) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) translateY(0) scale(1, 1) rotate(0deg); }
   }
-  /* 刷新快跑：原地奔跑帧循环 + 速度线 + 轻微前后颠动 */
+  @keyframes hdr-jump-shadow {
+    0%, 6.3% { transform: scale(1); opacity: 1; }
+    14.8%, 21.5% { transform: scale(1.08); opacity: 1; }
+    36% { transform: scale(.82); opacity: .78; }
+    52.4% { transform: scale(.64); opacity: .55; }
+    71.6% { transform: scale(.78); opacity: .72; }
+    86% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  /* 刷新快跑：朝右原地奔跑帧循环（镜像）+ 速度线/尘团在左后方 + 轻微前后颠动 */
   .hdr-mascot.is-run .hdr-run { animation: hdr-run-jitter .3s ease-in-out infinite alternate; }
   @keyframes hdr-run-jitter {
-    from { transform: translate(-50%, -54%) rotate(-2.5deg) scale(.985, 1.01); }
-    to { transform: translate(-50%, -57%) rotate(1.5deg) scale(1.015, .99); }
+    from { transform: translate(-50%, -54%) scaleX(-1) rotate(-2deg) scale(.985, 1.01); }
+    to { transform: translate(-50%, -57%) scaleX(-1) rotate(1.4deg) scale(1.015, .99); }
   }
   .hdr-speed { position: absolute; left: -18px; top: 50%; width: 32px; height: 28px; margin-top: -4px; opacity: 0;
     pointer-events: none; transition: opacity .12s linear; z-index: 0; }
@@ -122,6 +159,9 @@
     26% { opacity: .8; }
     100% { transform: translate(-18px, -7px) scale(1.5); opacity: 0; }
   }
+  /* 空闲时把速度线/尘团动画暂停，页面静置保持 0 个运行中的动画 */
+  .hdr-mascot .hdr-speed i, .hdr-mascot .hdr-speed b { animation-play-state: paused; }
+  .hdr-mascot.is-run .hdr-speed i, .hdr-mascot.is-run .hdr-speed b { animation-play-state: running; }
   /* 落位回弹（欢迎落位 / 刷新结束） */
   .hdr-mascot.is-land .hdr-idle { animation: hdr-land-bounce .5s cubic-bezier(.22, .9, .32, 1.08) both; }
   @keyframes hdr-land-bounce {
@@ -267,6 +307,11 @@
     background: radial-gradient(circle at var(--sheen-x, 30%) var(--sheen-y, 34%), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 40%);
     -webkit-mask: var(--mascot-fly) no-repeat center / contain;
     mask: var(--mascot-fly) no-repeat center / contain; }
+  /* 掉头转身 8 帧动画条：帧格 104×88（比例 1.182），按飞行舞台 78px 高等比居中 */
+  .top-turn { position: absolute; left: 50%; top: 50%; width: 92.2px; height: 78px; margin: -39px 0 0 -46.1px;
+    overflow: hidden; opacity: 0; pointer-events: none; }
+  .top-turn .strip-anim { position: absolute; left: 0; top: 0; width: 800%; height: 100%;
+    background: var(--mascot-turn) no-repeat 0 0 / 100% 100%; transform: translateX(0); will-change: transform; }
   .top-ring { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
     border: 2px solid rgba(245, 158, 11, .78); pointer-events: none; opacity: 0;
     box-shadow: 0 0 16px rgba(245, 158, 11, .42), inset 0 0 10px rgba(255, 255, 255, .7); }

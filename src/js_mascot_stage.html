@@ -1,11 +1,11 @@
 <!--
-  吉祥物 3D 舞台（Round 32：帧动画 + 灵性动作）：官方 3D 渲染形象（内联 WebP）做局部动效，只做展示层增强：
+  吉祥物 3D 舞台（Round 34：帧动画 + 灵性动作）：官方 3D 渲染形象（内联 WebP）做局部动效，只做展示层增强：
   - 共享 rAF 调度器：有任务才醒来，空闲 0fps；标签页隐藏自动停帧；
-  - 页头值班小米（44px）：指针 3D 跟随倾斜 + 高光、定时眨眼、点击/待机挥手小跳帧动画（6 帧）、
-    刷新同步时切换为原地快跑帧动画（6 帧循环 + 速度线），结束回弹挥手；
-  - 冷启动加载：3D 大米推车滑行 + 眨眼 + 高光 + Canvas 尘粒；
+  - 页头值班小米（44px）：指针 3D 跟随倾斜 + 高光、定时眨眼、待机挥手（6 帧）、
+    点击 12 帧「蓄力-起跳-转体-落地-挥手」、刷新同步时朝右快跑（8 帧循环 + 速度线在左后方），结束回弹挥手；
+  - 冷启动加载：3D 大米推车 8 帧小跑 + 滑行 + 尘粒；
   - 完成庆祝：3D 举旗小米（CSS 3D 跃出 + 高光 + 星芒 + Canvas 彩屑，播完销毁画布）；
-  - 开机欢迎顶部局部动画由 js_mascot_welcome.html 挂到 OB.mascot.maybeWelcome。
+  - 开机欢迎顶部局部动画由 js_mascot_welcome.html 挂到 OB.mascot.maybeWelcome（含 8 帧 3D 掉头转身）。
   不改任何数据、权限、写回逻辑；尊重 prefers-reduced-motion。
   @author William.He
   @date 2026-12-21
@@ -200,7 +200,7 @@
     }
   }
 
-  /** 点击页头小米：播放一次「起跳 + 空中转身一圈 + 落地挥手」帧动画（同步中或欢迎期间不抢戏） */
+  /** 点击页头小米：播放一次「蓄力 + 起跳 + 空中转体一圈 + 落地挥手」帧动画（同步中或欢迎期间不抢戏） */
   function mascotHeadClick_() {
     const H = MASCOT_HEAD;
     if (mascotReduced_() || H.syncing || document.body.classList.contains('is-welcome')) {
@@ -209,7 +209,7 @@
     mascotPlayJump_();
   }
 
-  /** 播放一次跳跃转身帧动画（8 帧，约 1.08 秒），播完回到静止并继续眨眼 */
+  /** 播放一次 12 帧跳跃转体帧动画（约 1.25 秒，逐帧变速），播完回到静止并继续眨眼 */
   function mascotPlayJump_() {
     const H = MASCOT_HEAD;
     if (!H.stage || mascotReduced_() || H.syncing) {
@@ -222,7 +222,7 @@
     H.waveEndTimer = setTimeout(function () {
       H.stage.classList.remove('is-jump');
       mascotHeadScheduleBlink_();
-    }, 1120);
+    }, 1290);
   }
 
   /** 播放一次挥手小跳帧动画（6 帧，约 0.8 秒），播完回到静止并继续眨眼 */

@@ -3,7 +3,8 @@
   首屏数据就绪后在顶部带内播放：
     1. 柔和极光渐变铺开 + 光束扫过 + 星点上浮（纯背景层，底部渐隐）；
     2. 3D 飞行小米（官方 3D 渲染）从右侧留白处弹入，先向左飞到品牌 Logo 附近；
-    3. 在 Logo 旁空中转身（翻转 + 光环涟漪），再沿柔和弧线飞向页头「更新于」右侧的小米位；
+    3. 在 Logo 旁播放 8 帧 3D 掉头转身帧（左飞 → 侧身 → 背面 → 朝右，替代生硬的镜像翻转），
+       带光环涟漪，再以转身末帧沿柔和弧线飞向页头「更新于」左侧的小米位；
        SVG 光尾随之描出整条 S 形轨迹并沿途点亮星点；玻璃问候气泡在飞行途中按时段问好；
     4. 落位时与页头小米交叉淡入并触发落位回弹 + 挥手；约 3 秒后销毁覆盖层与任务，空闲回到 0fps。
   减弱动效、窄屏（< WELCOME_MIN_WIDTH）或后台标签直接跳过；每次页面加载只播一次。
@@ -14,10 +15,12 @@
 <script>
   /** 顶部飞行小米的显示尺寸（与 --mascot-fly 的宽高比 1794:1270 保持一致） */
   const WELCOME_RIG = { w: 110, h: 78 };
-  /** 欢迎动画各阶段时间点（毫秒，自开始起算）：左飞 → 转身 → 右飞 → 落位 */
+  /** 掉头转身动画条的帧数（--mascot-turn 为 8 格等宽横向条） */
+  const TURN_FRAMES = 8;
+  /** 欢迎动画各阶段时间点（毫秒，自开始起算）：左飞 → 8 帧掉头转身 → 右飞 → 落位 */
   const WELCOME_TIME = {
-    pop: 420, leftStart: 140, leftDur: 900, turnDur: 320,
-    rightStart: 1360, rightDur: 1150, endAt: 2960
+    pop: 420, leftStart: 140, leftDur: 960, turnDur: 560,
+    rightStart: 1660, rightDur: 1180, endAt: 3080
   };
 
   /** 欢迎动画的运行状态：每次页面加载只播一次；结束即清理 DOM 与 rAF */
@@ -146,13 +149,18 @@
     }
     const ring = el('span', 'top-ring');
     const fly = el('div', 'top-fly');
-    append(fly, [el('span', 'mascot-art'), el('span', 'mascot-sheen')]);
+    const art = el('span', 'mascot-art');
+    const turn = el('span', 'top-turn');
+    const turnStrip = el('span', 'strip-anim');
+    turn.appendChild(turnStrip);
+    const sheen = el('span', 'mascot-sheen');
+    append(fly, [art, turn, sheen]);
     const bubble = el('div', 'top-greeting');
     append(bubble, [el('span', 'greet-hi', greeting.hi), el('span', 'greet-sub', greeting.sub)]);
     append(wrap, [aurora, dust, svg, ring, bubble, fly]);
     return {
       wrap: wrap, aurora: aurora, dust: dust, svg: svg, glow: glow, line: line, dots: dots,
-      ring: ring, fly: fly, sheen: fly.querySelector('.mascot-sheen'), bubble: bubble
+      ring: ring, fly: fly, art: art, turn: turn, turnStrip: turnStrip, sheen: sheen, bubble: bubble
     };
   }
 
@@ -248,6 +256,10 @@
     dom.aurora.style.opacity = '0';
     dom.dust.style.opacity = '0';
     dom.svg.style.opacity = '0';
+    dom.art.style.opacity = '1';
+    dom.sheen.style.opacity = '1';
+    dom.turn.style.opacity = '0';
+    dom.turnStrip.style.transform = 'translateX(0)';
     mascotFlyAt_(dom, geo, { x: geo.sx, y: geo.sy, rot: 0, sc: 0.55, face: 1, op: 0, bob: 0 });
   }
 
@@ -297,7 +309,7 @@
     dom.aurora.style.opacity = env.toFixed(2);
     dom.dust.style.opacity = env.toFixed(2);
     const bp = Math.max(0, Math.min(1, (t - 180) / 420));
-    const bOut = Math.max(0, Math.min(1, (2100 - t) / 240));
+    const bOut = Math.max(0, Math.min(1, (2300 - t) / 240));
     dom.bubble.style.opacity = (bp * bOut).toFixed(2);
     dom.bubble.style.transform = 'translate3d(0,' + ((1 - mascotEaseOutBack_(bp)) * 8).toFixed(1) +
       'px,0) scale(' + (0.8 + 0.2 * mascotEaseOutBack_(bp)).toFixed(3) + ')';
@@ -323,6 +335,9 @@
     let trailOp = 0;
     let ringOp = 0;
     let ringSc = 0.4;
+    // 当前显示的飞行图层：art = 静态左飞形象；turn = 8 帧 3D 掉头帧（末帧朝右继续右飞）；none = 落位后隐藏
+    let layer = 'art';
+    let turnK = 0;
     if (t >= T.leftStart && t < T.leftStart + T.leftDur) {
       // 第一段：从右向左飞向 Logo 旁
       const p = mascotEaseInOut_((t - T.leftStart) / T.leftDur);
@@ -336,20 +351,22 @@
       revealed = geo.lenLeft * p;
       trailOp = Math.min(1, p * 8);
     } else if (t >= T.leftStart + T.leftDur && t < T.rightStart) {
-      // 转身：在 Logo 旁空中翻转，带弹性缩放与光环涟漪
+      // 掉头转身：在 Logo 旁播放 8 帧 3D 转身帧（左飞 → 侧身 → 背面 → 朝右），带弹性缩放与光环涟漪
       const u = Math.max(0, Math.min(1, (t - (T.leftStart + T.leftDur)) / T.turnDur));
       st.x = geo.lx + 4 * Math.sin(Math.PI * u);
       st.y = geo.ly;
       st.bob = -8 * Math.sin(Math.PI * u);
-      st.rot = 6 * Math.sin(Math.PI * u);
-      st.face = Math.cos(Math.PI * u);
-      st.sc = pop * (1 + 0.12 * Math.sin(Math.PI * u));
+      st.rot = 0;
+      st.sc = pop * (1 + 0.1 * Math.sin(Math.PI * u));
+      layer = 'turn';
+      // 缓入缓出驱动帧号：起转、收转慢，中段转速快，避免逐帧生硬
+      turnK = Math.min(TURN_FRAMES - 1, Math.floor(mascotEaseInOut_(u) * TURN_FRAMES));
       revealed = geo.lenLeft + geo.lenRight * 0.02 * u;
       trailOp = 1;
       ringOp = u > 0.08 && u < 0.94 ? Math.sin(Math.PI * u) * 0.9 : 0;
       ringSc = 0.45 + 1.05 * u;
     } else if (t >= T.rightStart && t < T.rightStart + T.rightDur) {
-      // 第二段：转向右侧，滑行飞向页头小米位并缩小落位
+      // 第二段：用掉头末帧（已朝右）滑行飞向页头小米位并缩小落位，不再镜像翻转
       const p = mascotEaseInOut_((t - T.rightStart) / T.rightDur);
       const pose = mascotPathPose_(geo.pT, geo.r1, geo.r2, geo.p3, p);
       const landScale = geo.targetW / geo.fw;
@@ -357,9 +374,11 @@
       st.y = pose.y;
       st.rot = pose.rot + 2 * Math.sin(t / 120) * (1 - p * 0.7);
       st.bob = -2.2 * Math.sin(Math.PI * 2 * p) * (1 - p);
-      st.face = -1;
+      st.face = 1;
       st.sc = pop * (1 + (landScale - 1) * Math.pow(p, 1.55));
       st.op = p > 0.86 ? Math.max(0, 1 - (p - 0.86) / 0.14) : 1;
+      layer = 'turn';
+      turnK = TURN_FRAMES - 1;
       revealed = geo.lenLeft + geo.lenRight * p;
       trailOp = Math.min(1, p * 9) * Math.max(0, 1 - Math.max(0, p - 0.88) / 0.12);
       ringOp = 0;
@@ -367,14 +386,23 @@
       st.x = geo.p3.x;
       st.y = geo.p3.y;
       st.sc = geo.targetW / geo.fw;
-      st.face = -1;
+      st.face = 1;
       st.op = 0;
+      layer = 'none';
       revealed = geo.len;
       trailOp = 0;
       ringOp = 0;
     }
     if (!(W.landed && t >= T.rightStart + T.rightDur)) {
       mascotFlyAt_(dom, geo, st);
+    }
+    const onArt = layer === 'art';
+    const onTurn = layer === 'turn';
+    dom.art.style.opacity = onArt ? '1' : '0';
+    dom.sheen.style.opacity = onArt ? '1' : '0';
+    dom.turn.style.opacity = onTurn ? '1' : '0';
+    if (onTurn) {
+      dom.turnStrip.style.transform = 'translateX(' + (-turnK * (100 / TURN_FRAMES)).toFixed(3) + '%)';
     }
     dom.sheen.style.setProperty('--sheen-x', (18 + 64 * Math.min(1, revealed / geo.len)) + '%');
     dom.sheen.style.setProperty('--sheen-y', '34%');

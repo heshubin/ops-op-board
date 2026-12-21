@@ -1,0 +1,26 @@
+# Round 34 实现记录（动画再细腻化）
+
+- 日期：2026-12-21
+- **Gemini 生成（网页版会话 `9d57929916836c9f`，接 Round 33 上下文，单行绿幕雪碧图）**：
+  - `C:\Users\Willi\rounds\round-34\gem-turn-sheet.jpg`（4096×512，8 帧）：悬浮 3D 掉头 180°，帧序 面左飞 → 左前 3/4 → 侧面 → 背 3/4 → 背面 → 右后 3/4 → 右侧面 → 朝右飞；
+  - `C:\Users\Willi\rounds\round-34\gem-jump12-sheet.jpg`（4096×512，12 帧）：站立 → 蓄力下蹲 → 蹬地 → 腾空 → 起转 → 侧面 → 后 3/4 → 背面 → 右后 3/4 → 转回正面 → 落地缓冲 → 起身挥手；
+  - 会话 `https://gemini.google.com/app/9d57929916836c9f` 共 9 轮；未写入台账（仍是 Round 31 会话）。
+- **切帧脚本**（`rounds/round-34/scripts/`）：
+  - `build_strip.py`：四角测背景绿 → 色度键 + 去绿溢色 + 柔化 alpha → 连通域定位每帧（12 帧格宽仅 341px、相邻手臂贴近，等分切会切到手臂，故必须用连通域）→ 共享垂直带（保留起跳高度）+ 水平居中 → 等比缩放到目标高度（jump 126 / turn 88）→ 横向拼接；
+  - 产物：`jump12-strip.png`（1332×126，单格 111×126）、`turn-strip.png`（832×88，单格 104×88）；`grid_strip.py` 为等分初版（弃用，jump 12 帧会串格）。
+  - `gen_css_mascots_r34.py`：重写 `src/css_mascots.html`：替换 `--mascot-jump` 为 12 帧版、新增 `--mascot-turn`、去掉未使用的 `--mascot-dami-blink`；WebP q72/q74；CSS 200KB → 238KB，无外链。
+- **`src/css_mascot_3d.html`**：
+  - `.hdr-run` 基础 transform 与 `hdr-run-jitter` 增加 `scaleX(-1)`（朝右快跑，速度线/尘团在左后方）；
+  - `.hdr-jump` 46×40.9 → 38.8×44（匹配 12 帧帧格 111:126），`.hdr-jump .strip-anim` 宽 1200%、`mascot-strip-12` 1.25s；新增 12 帧逐帧百分比关键帧（6.4/14.8/21.6/28.4/36/44/52.4/63.2/71.6/78.8/86/100）；
+  - `hdr-jump-hop` 重写为 12 个与帧点对齐的节点（下蹲挤压、蹬地拉伸、腾空 -3.5px、落地挤压、回弹），新增 `hdr-jump-shadow` 阴影缩放/淡化；
+  - 新增 `.hdr-mascot .hdr-speed i/b { animation-play-state: paused }` 与 `.hdr-mascot.is-run ... { running }`（注意必须带 `.hdr-mascot` 提高优先级，否则被 `:nth-child` 的速记 `animation` 覆盖）；
+  - 新增 `.top-turn`（92.2×78 居中，800% 宽 `.strip-anim`，`background: var(--mascot-turn)`）；顶部欢迎头部注释更新。
+- **`src/js_mascot_stage.html`**：点击跳跃复位 1120 → 1290ms（12 帧 1.25s）；文件头注释同步 Round 34 动作清单。
+- **`src/js_mascot_welcome.html`**：
+  - 新增全局 `TURN_FRAMES = 8`；`WELCOME_TIME = { pop:420, leftStart:140, leftDur:960, turnDur:560, rightStart:1660, rightDur:1180, endAt:3080 }`；
+  - `mascotWelcomeDom_` 在 `.top-fly` 内新增 `.top-turn > .strip-anim`，返回 `art/turn/turnStrip/sheen` 引用；初始化 `art/sheen opacity 1、turn 0、strip translateX(0)`；
+  - `mascotWelcomeFly_` 改为图层状态机 `layer = 'art' | 'turn' | 'none'`：转身阶段 `turnK = floor(easeInOut(u) * 8)`（缓入缓出驱动帧号）、去除 `face = cos(πu)` 镜像；右飞阶段保持 `turnK = 7`（朝右末帧）+ `face = 1`；落位 `layer='none'`；每帧写 `art/shen/turn` 的 opacity 与 strip `translateX(-k×12.5%)`；
+  - 气泡淡出 2100 → 2300ms。
+- **走查脚本**（`rounds/round-34/scripts/`）：`capture_welcome_r34.js`（欢迎逐帧冻结 + 跑动逐帧冻结 + 自然收尾）、`capture_jump_turn_r34.js`（点击 12 帧冻结 + 手动重放欢迎按逆缓动取 8 个转身帧）、`verify_r34.js`（减弱动效/自然播完/0 动画/Console）、`montage.py`（拼图）。
+- 静态检查：`checked 77 bad 0`、`index include count: 42`。
+- 发布（仅测试）：线上测试项目克隆对比仅本轮 4 个文件有差异 → `clasp push` → v111（主体）→ v112（空闲速度线暂停，选择器优先级不够未生效）→ v113（`.hdr-mascot .hdr-speed` 优先级修正，实测 `animCount=0`）；固定测试部署 `-V 111 → 112 → 113`；正式未推，仍 v9 @9。

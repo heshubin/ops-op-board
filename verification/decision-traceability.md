@@ -562,3 +562,14 @@
 | 加载大米与提示文字 | 加载卡改为 8 帧推车动画（冻结 320ms 显示第 4 格眨眼帧）+ 尘粒；`LOADING_STAGE_SWITCH_MS 1800→2800`；截图 `v108-loader-zoom.png` | `rounds/round-33/test-report.md` |
 | 欢迎双段转身飞行 | 起点 `(1152,101)` → Logo 旁转身点 `(335,89)` → 页头 `(1220,26)`，两段长 818/889px；T=1160 `face=0.383`、光环 0.83；T=1900 `face=-1` 朝右飞行；截图 `v108-turn-zoom.png`、`v108-right-zoom.png`；落位触发 is-land，3.1s 后 DOM 清理、0fps | `rounds/round-33/test-report.md` |
 | 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @108→@109→@110；截图 `v108-run-zoom.png`、`v108-jump-zoom.png`、`v109-jump-zoom.png`、`v108-loader-zoom.png`、`v108-turn-zoom.png`、`v108-right-zoom.png` 与 3 张素材预览已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-33/review.md` |
+
+## 44. Round 34 动画再细腻化（测试 @113，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 飞影在身后 | `.hdr-run` 及 jitter 整体 `scaleX(-1)` 朝右跑，速度线/尘团 `1180..1212` 位于人物 `1198..1242` 左后方，距「更新于」10px 不遮挡；`run8.png` 8 帧逐张确认 | `rounds/round-34/test-report.md` |
+| 欢迎 3D 掉头 | Gemini 8 帧雪碧图 `--mascot-turn`（832×88），转身 560ms 帧号缓入缓出，8 个视角（含背面）逐帧抓图 `turn8_frames.png` 确认；右飞沿用末帧朝右，无 `scaleX` 镜像 | `rounds/round-34/impl-log.md` |
+| 点击 12 帧跳跃转体 | `--mascot-jump` 换 12 帧（1332×126），`mascot-strip-12` 1.25s 逐帧变速 + 挤压拉伸 + `hdr-jump-shadow`；`jump12.png` 12 帧逐张确认，峰值 `figTop=+0.1`，复位 1290ms | `rounds/round-34/test-report.md` |
+| 空闲 0 动画 | 速度线/尘团默认 `animation-play-state: paused`（`.hdr-mascot .hdr-speed i/b` 优先级修正），仅 `.is-run` 运行；自然播完 `animCount=0 / raf=0 / tasks=[]` | `rounds/round-34/test-report.md` |
+| 走查办法 | 逐帧冻结（欢迎用 `mascotSleep_+mascotWelcomeFrame_(start+T)`、CSS 用 `getAnimations().pause()+currentTime`）+ 几何采集 + PIL 拼图逐张查看；回归含减弱动效、自然计时、Console 收集 | `rounds/round-34/review.md` |
+| 验证与发布 | 静态 `checked 77 bad 0`；线上克隆对比仅本轮 4 个文件差异；测试部署 @111→@112→@113；正式未推，仍 v9 @9；只读未写表格 | `rounds/round-34/test-report.md` |
