@@ -639,3 +639,14 @@
 | 窄屏 | 1100/1038：峰值 864–991 × 100–157，命中控件右侧留白（控件右缘 841），不遮标签/筛选器 | `rounds/round-40/test-report.md` |
 | 回归 | 自然播放按 100ms 采样：1805 起显 → 2020–2700 满透明 → 落位后 2869 op .56 → 3070 消失；结束 `active=false/landed=true/无 .top-welcome/tasks=0/raf=0`；减弱动效 `played=true/active=false/无 .top-welcome`；Console 0 error；静态 `checked 80 bad 0`；未写表格 | `rounds/round-40/test-report.md` |
 | 发布 | 克隆对比仅 `css_mascot_3d.html`、`js_mascot_welcome.html` 2 文件差异；测试部署 @122；正式未推仍 v9 @9 | `rounds/round-40/review.md` |
+
+## 51. Round 41 页头小米各状态统一视觉身高与脚底基线（测试 @123，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 问题 | 默认 idle 身高 41.62px/脚底 42.81，点击动作 38.4–40.5px/脚底 44.85，挥手 40.18/42.37，快跑平均 38.66/≈40.1；素材透明边距不一致导致点击后回 idle「闪一下变大」 | `rounds/round-41/plan.md` |
+| 方案（主人确认推荐） | 统一视觉身高 40px、脚底 y=43.4px：idle 三层 `translateY(1.4px) scale(.961)`；挥手盒 -52%→-50%；快跑 50.7×44.49、translate -48%（jitter -51%）；4 组点击动作各自校准 w/h/baseY（spin 39.6×44.99/-0.74、double-bounce 43.0×45.95/-1.16、backflip 41.6×44.35/-0.37、peekaboo 43.6×44.44/-0.42），去掉全局 `MASCOT_ACT_BASE_Y` | `rounds/round-41/impl-log.md` |
+| 尺寸核对 | 校准后 idle 40.00/43.40、挥手 40.18/43.26、快跑平均 40.00/43.40、点击 f0≈39.2/f11≈40.8/43.40；截图差分 idle h 44→43，act/run 41，`r41-compare.png` 逐行确认改前差 2–4px、改后一致 | `rounds/round-41/test-report.md` |
+| 不裁切 | 逐 10ms 扫 4 组动作 box，最顶时刻截图可见像素 top：spin 1、double-bounce 4、backflip 1、peekaboo 2（均 ≥0）；maxBottom ≤49.18 < 52 页头 | `rounds/round-41/test-report.md` |
+| 切换回归 | 真实点击：is-act 期间 w=43/h=45.95/baseY 生效；结束后 60ms 内 class/inline 样式清空、idle opacity 1、tasks 0；同步 run→is-land→is-wave→2.6s 后 tasks=[]、raf=0；减弱动效 skip；Console 0 error；静态 `checked 80 bad 0` | `rounds/round-41/test-report.md` |
+| 发布 | 克隆对比仅 `css_mascot_3d.html`、`js_mascot_act.html` 2 文件差异；测试部署 @123；正式未推仍 v9 @9 | `rounds/round-41/review.md` |

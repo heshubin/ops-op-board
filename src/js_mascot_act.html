@@ -8,6 +8,8 @@
   连点会立即打断上一组并重播。只跑 1.2–1.9 秒，空闲不占 rAF；减弱动效时直接跳过。
   Round 36 起按需加载：4 组帧条素材不随首屏 HTML 下发，首屏稳定后的空闲时调用 apiGetMascotActs()
   预取并缓存到 sessionStorage；首次点击若素材未到达则先挥手过渡，到达后自动播放动作。
+  Round 41：按素材透明边界为每组校准显示尺寸与 baseY，统一视觉身高 40px / 脚底 y=43.4px，
+  与 idle / 挥手 / 快跑一致，动画结束回到默认不再闪一下变大。
   @author William.He
   @date 2026-12-21
 -->
@@ -15,13 +17,14 @@
   /* ===================== 点击动作组（帧条 + 动作编排） ===================== */
 
   /**
-   * 每组：bg 素材变量；frames 帧数；w/h 页头显示尺寸（按帧格比例算好）；duration 总时长 ms；
-   * framesMs 每帧结束时刻（累计 ms，最后一项 = duration）；
+   * 每组：bg 素材变量；frames 帧数；w/h 页头显示尺寸（按帧格比例算好，并按素材透明边界校准到
+   * 视觉身高 40px / 脚底 y=43.4px）；baseY 相对 44px 舞台中心的垂直偏移（负=上移）；
+   * duration 总时长 ms；framesMs 每帧结束时刻（累计 ms，最后一项 = duration）；
    * keys 动作编排 [时刻ms, y位移px(负=上跳), scaleX, scaleY, rotateDeg, 阴影缩放, 阴影不透明度]。
    */
   const MASCOT_ACT_GROUPS = [
     {
-      key: 'spin', bg: 'var(--mascot-jump)', frames: 12, w: 38.8, h: 44, duration: 1250,
+      key: 'spin', bg: 'var(--mascot-jump)', frames: 12, w: 39.6, h: 44.99, baseY: -0.74, duration: 1250,
       framesMs: [80, 185, 270, 355, 450, 550, 655, 790, 895, 985, 1075, 1250],
       keys: [
         [0, 0, 1, 1, 0, 1, 1],
@@ -39,7 +42,7 @@
       ]
     },
     {
-      key: 'double-bounce', bg: 'var(--mascot-act-b)', frames: 12, w: 41.2, h: 44, duration: 1600,
+      key: 'double-bounce', bg: 'var(--mascot-act-b)', frames: 12, w: 43.0, h: 45.95, baseY: -1.16, duration: 1600,
       framesMs: [90, 210, 320, 450, 560, 690, 800, 950, 1060, 1170, 1290, 1600],
       keys: [
         [0, 0, 1, 1, 0, 1, 1],
@@ -57,7 +60,7 @@
       ]
     },
     {
-      key: 'backflip', bg: 'var(--mascot-act-c)', frames: 12, w: 41.3, h: 44, duration: 1560,
+      key: 'backflip', bg: 'var(--mascot-act-c)', frames: 12, w: 41.6, h: 44.35, baseY: -0.37, duration: 1560,
       framesMs: [110, 250, 360, 470, 580, 700, 830, 940, 1050, 1160, 1270, 1560],
       keys: [
         [0, 0, 1, 1, 0, 1, 1],
@@ -76,7 +79,7 @@
       ]
     },
     {
-      key: 'peekaboo', bg: 'var(--mascot-act-d)', frames: 12, w: 43.2, h: 44, duration: 1900,
+      key: 'peekaboo', bg: 'var(--mascot-act-d)', frames: 12, w: 43.6, h: 44.44, baseY: -0.42, duration: 1900,
       framesMs: [110, 220, 350, 470, 600, 760, 910, 1080, 1260, 1410, 1550, 1900],
       keys: [
         [0, 0, 1, 1, 0, 1, 1],
@@ -101,8 +104,7 @@
     loaded: false, loading: false, pending: false, pendingAt: 0, attempts: 0
   };
 
-  /** 动作基准下移像素：页头高约 50px、小米 44px，留出上跳余量，保证峰值不顶出视口顶部 */
-  const MASCOT_ACT_BASE_Y = 1.2;
+  /** 动作基线偏移由各组 baseY 提供（Round 41 按素材透明边界校准，统一脚底 y=43.4px） */
 
   /** 点击动作组素材的 sessionStorage 缓存键（同标签页刷新/二次打开不再请求） */
   const MASCOT_ACT_STORE_KEY = 'ob.mascot.acts.v1';
@@ -288,7 +290,7 @@
     void H.stage.offsetWidth;
     fig.style.width = g.w + 'px';
     fig.style.height = g.h + 'px';
-    fig.style.transform = 'translate(-50%, -50%) translateY(' + MASCOT_ACT_BASE_Y + 'px)';
+    fig.style.transform = 'translate(-50%, -50%) translateY(' + g.baseY + 'px)';
     strip.style.backgroundImage = g.bg;
     strip.style.width = (g.frames * 100) + '%';
     strip.style.transform = 'translateX(0)';
@@ -329,7 +331,7 @@
     const k = mascotActFrameIndex_(g, t);
     strip.style.transform = 'translateX(' + (-k * (100 / g.frames)).toFixed(3) + '%)';
     const p = mascotActPose_(g, t);
-    fig.style.transform = 'translate(-50%, -50%) translateY(' + (p[1] + MASCOT_ACT_BASE_Y).toFixed(2) + 'px) scale(' +
+    fig.style.transform = 'translate(-50%, -50%) translateY(' + (p[1] + g.baseY).toFixed(2) + 'px) scale(' +
       p[2].toFixed(3) + ', ' + p[3].toFixed(3) + ') rotate(' + p[4].toFixed(2) + 'deg)';
     if (H.shadow) {
       H.shadow.style.transform = 'scale(' + p[5].toFixed(3) + ')';

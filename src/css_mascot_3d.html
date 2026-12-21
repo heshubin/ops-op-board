@@ -2,6 +2,7 @@
   吉祥物 3D 舞台样式（Round 34）：官方 3D 软胶渲染形象（内联 WebP）+ 局部微动效。
   - 页头值班小米 44px：指针 3D 倾斜 / 高光跟随 / 12 帧「蓄力-起跳-转体-落地-挥手」点击动作 /
     8 帧朝右快跑（速度线、尘团留在左后方）/ 定时眨眼与挥手；
+    Round 41 统一各状态视觉身高 40px、脚底基线 y=43.4px（idle/点击动作/挥手/快跑切换零跳动）；
   - 冷启动 3D 大米推车：8 帧推车小跑 + 弹性滑行 + 尘粒；
   - 完成庆祝 3D 举旗小米：3D 跃出回弹 + 高光 + 星芒 + Canvas 彩屑；
   - 开机欢迎：仅限顶部带的背景局部动画（极光 / 光束 / 星点 / 飞行小米双段轨迹 /
@@ -37,18 +38,25 @@
     background: radial-gradient(circle at var(--sheen-x, 30%) var(--sheen-y, 28%), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 42%);
     -webkit-mask: var(--mascot-hero) no-repeat center / contain;
     mask: var(--mascot-hero) no-repeat center / contain; }
+  /* Round 41 尺寸统一：idle 视觉高 41.62→40px（×0.961）、脚底 42.81→43.4px（下移 1.4px）；
+     贴图/眨眼/高光三层同步变换，保证高光与眨眼位置对齐 */
+  .hdr-idle .mascot-art, .hdr-idle .mascot-blink, .hdr-idle .mascot-sheen {
+    transform: translateY(1.4px) scale(.961); transform-origin: 50% 50%; }
   .hdr-mascot:hover .hdr-idle .mascot-sheen { opacity: .92; }
   .hdr-mascot.is-wave .hdr-idle .mascot-sheen { opacity: 0; }
   .hdr-mascot .mascot-shadow { width: 26px; height: 6px; margin-left: -13px; bottom: 0; }
   /* 挥手 / 点击动作 / 快跑 帧动画条：逐格平移（合成层动画）。
      动画只挂在状态类上：类移除即销毁动画，下次加类从第 1 帧重新播放（避免二次点击/二次挥手停在末帧）。 */
   .hdr-wave, .hdr-act, .hdr-run { overflow: hidden; border-radius: 8px; }
-  .hdr-wave { left: 50%; top: 50%; right: auto; bottom: auto; width: 52px; height: 44.1px; transform: translate(-50%, -52%); }
-  /* 点击动作条：帧格比例/背景随随机动作组变化，由 JS 写入 width/height/background 与 translateX */
-  .hdr-act { left: 50%; top: 50%; right: auto; bottom: auto; width: 38.8px; height: 44px; transform: translate(-50%, -50%); }
-  /* 快跑条水平翻转：小米朝右跑向“更新于/刷新”，速度线与尘团留在左后方 */
-  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 49px; height: 43px;
-    transform: translate(-50%, -54%) scaleX(-1); }
+  /* Round 41：挥手帧盒下移 2%（-52%→-50%），脚底 y≈43.3，视觉高 40.2px，与 idle/点击动作同基线 */
+  .hdr-wave { left: 50%; top: 50%; right: auto; bottom: auto; width: 52px; height: 44.1px; transform: translate(-50%, -50%); }
+  /* 点击动作条：帧格比例/背景随随机动作组变化，由 JS 写入 width/height/background 与 translateX；
+     默认值对应 spin 组的校准尺寸，其余组见 js_mascot_act.html 的 MASCOT_ACT_GROUPS */
+  .hdr-act { left: 50%; top: 50%; right: auto; bottom: auto; width: 39.6px; height: 44.99px; transform: translate(-50%, -50%); }
+  /* 快跑条水平翻转：小米朝右跑向“更新于/刷新”，速度线与尘团留在左后方；
+     Round 41：按素材平均身高 40px / 脚底 43.4px 放大并下移（49×43 -54% → 50.7×44.49 -48%） */
+  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 50.7px; height: 44.49px;
+    transform: translate(-50%, -48%) scaleX(-1); }
   .hdr-wave .strip-anim, .hdr-act .strip-anim, .hdr-run .strip-anim { right: auto; bottom: auto;
     height: 100%; background-size: 100% 100%; transform: translateX(0); will-change: transform; }
   .hdr-wave .strip-anim { width: 600%; background-image: var(--mascot-wave); }
@@ -79,18 +87,18 @@
   /* 挥手小跳：整体轻微弹跳与倾斜，叠加在帧动画之上 */
   .hdr-mascot.is-wave .hdr-wave { animation: hdr-wave-pop .82s var(--ease) both; }
   @keyframes hdr-wave-pop {
-    0% { transform: translate(-50%, -52%) scale(.94) rotate(-3deg); }
-    26% { transform: translate(-50%, -56%) scale(1.04) rotate(2deg); }
-    52% { transform: translate(-50%, -51%) scale(.99) rotate(-1.5deg); }
-    74% { transform: translate(-50%, -58%) scale(1.05) rotate(1.5deg); }
-    100% { transform: translate(-50%, -52%) scale(1) rotate(0deg); }
+    0% { transform: translate(-50%, -50%) scale(.94) rotate(-3deg); }
+    26% { transform: translate(-50%, -54%) scale(1.04) rotate(2deg); }
+    52% { transform: translate(-50%, -49%) scale(.99) rotate(-1.5deg); }
+    74% { transform: translate(-50%, -56%) scale(1.05) rotate(1.5deg); }
+    100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
   }
   /* 点击动作条（is-act）的逐帧位移/挤压/旋转/阴影由 JS 直接写 inline style，不占用 CSS 动画 */
   /* 刷新快跑：朝右原地奔跑帧循环（镜像）+ 速度线/尘团在左后方 + 轻微前后颠动 */
   .hdr-mascot.is-run .hdr-run { animation: hdr-run-jitter .3s ease-in-out infinite alternate; }
   @keyframes hdr-run-jitter {
-    from { transform: translate(-50%, -54%) scaleX(-1) rotate(-2deg) scale(.985, 1.01); }
-    to { transform: translate(-50%, -57%) scaleX(-1) rotate(1.4deg) scale(1.015, .99); }
+    from { transform: translate(-50%, -48%) scaleX(-1) rotate(-2deg) scale(.985, 1.01); }
+    to { transform: translate(-50%, -51%) scaleX(-1) rotate(1.4deg) scale(1.015, .99); }
   }
   .hdr-speed { position: absolute; left: -18px; top: 50%; width: 32px; height: 28px; margin-top: -4px; opacity: 0;
     pointer-events: none; transition: opacity .12s linear; z-index: 0; }
