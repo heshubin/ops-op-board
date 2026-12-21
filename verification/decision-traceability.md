@@ -573,3 +573,14 @@
 | 空闲 0 动画 | 速度线/尘团默认 `animation-play-state: paused`（`.hdr-mascot .hdr-speed i/b` 优先级修正），仅 `.is-run` 运行；自然播完 `animCount=0 / raf=0 / tasks=[]` | `rounds/round-34/test-report.md` |
 | 走查办法 | 逐帧冻结（欢迎用 `mascotSleep_+mascotWelcomeFrame_(start+T)`、CSS 用 `getAnimations().pause()+currentTime`）+ 几何采集 + PIL 拼图逐张查看；回归含减弱动效、自然计时、Console 收集 | `rounds/round-34/review.md` |
 | 验证与发布 | 静态 `checked 77 bad 0`；线上克隆对比仅本轮 4 个文件差异；测试部署 @111→@112→@113；正式未推，仍 v9 @9；只读未写表格 | `rounds/round-34/test-report.md` |
+
+## 45. Round 35 点击随机多组动作 + 连点修复（测试 @116，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 连点停末帧根因 | 帧条 CSS 动画常驻，首播后 `mascot-strip-12:finished@1250` 停在末帧，二次点击仅 hop/shadow 在动 | `rounds/round-35/plan.md` |
+| 修复重播 | 动画只挂状态类（`.is-wave .hdr-wave .strip-anim` / `.is-run .hdr-run .strip-anim`），类移除即销毁；挥手二次播放实测同帧位 | `rounds/round-35/test-report.md` |
+| 随机 4 组 12 帧动作 | `js_mascot_act.html`：`spin`/`double-bounce`/`backflip`/`peekaboo`，Gemini 生成 B/C/D 三张 12 帧雪碧图内联为 `--mascot-act-b/c/d`；随机且不连续重复，连点打断重播；`acts4x5.png` 逐组查看 | `rounds/round-35/impl-log.md` |
+| 不裁切 | `MASCOT_ACT_BASE_Y=1.2px` + 幅度收敛；4 组逐 20ms 采样 `minTop 0.4~1.6 / maxBottom ≤49.1` | `rounds/round-35/test-report.md` |
+| 回归 | 8 连点 4 组全覆盖无连续重复、每次结束 `raf=0/tasks=[]/animCount=0`；快速连点打断；减弱动效点击无效；自然加载欢迎/空闲正常；静态 `checked 78 bad 0` | `rounds/round-35/test-report.md` |
+| 发布 | 线上克隆对比仅 5 文件差异；测试部署 @114→@115→@116；正式未推仍 v9 @9；只读未写表格 | `rounds/round-35/review.md` |

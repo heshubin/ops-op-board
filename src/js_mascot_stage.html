@@ -2,7 +2,8 @@
   吉祥物 3D 舞台（Round 34：帧动画 + 灵性动作）：官方 3D 渲染形象（内联 WebP）做局部动效，只做展示层增强：
   - 共享 rAF 调度器：有任务才醒来，空闲 0fps；标签页隐藏自动停帧；
   - 页头值班小米（44px）：指针 3D 跟随倾斜 + 高光、定时眨眼、待机挥手（6 帧）、
-    点击 12 帧「蓄力-起跳-转体-落地-挥手」、刷新同步时朝右快跑（8 帧循环 + 速度线在左后方），结束回弹挥手；
+    点击随机 4 组 12 帧动作（跳跃转体 / 开心双蹦 / 后空翻比 V / 惊吓比心，见 js_mascot_act.html）、
+    刷新同步时朝右快跑（8 帧循环 + 速度线在左后方），结束回弹挥手；
   - 冷启动加载：3D 大米推车 8 帧小跑 + 滑行 + 尘粒；
   - 完成庆祝：3D 举旗小米（CSS 3D 跃出 + 高光 + 星芒 + Canvas 彩屑，播完销毁画布）；
   - 开机欢迎顶部局部动画由 js_mascot_welcome.html 挂到 OB.mascot.maybeWelcome（含 8 帧 3D 掉头转身）。
@@ -200,39 +201,23 @@
     }
   }
 
-  /** 点击页头小米：播放一次「蓄力 + 起跳 + 空中转体一圈 + 落地挥手」帧动画（同步中或欢迎期间不抢戏） */
+  /** 点击页头小米：随机播放一组 12 帧点击动作（见 js_mascot_act.html；同步中或欢迎期间不抢戏） */
   function mascotHeadClick_() {
     const H = MASCOT_HEAD;
     if (mascotReduced_() || H.syncing || document.body.classList.contains('is-welcome')) {
       return;
     }
-    mascotPlayJump_();
-  }
-
-  /** 播放一次 12 帧跳跃转体帧动画（约 1.25 秒，逐帧变速），播完回到静止并继续眨眼 */
-  function mascotPlayJump_() {
-    const H = MASCOT_HEAD;
-    if (!H.stage || mascotReduced_() || H.syncing) {
-      return;
-    }
-    clearTimeout(H.waveEndTimer);
-    H.stage.classList.remove('is-blink', 'is-wave', 'is-jump');
-    void H.stage.offsetWidth;
-    H.stage.classList.add('is-jump');
-    H.waveEndTimer = setTimeout(function () {
-      H.stage.classList.remove('is-jump');
-      mascotHeadScheduleBlink_();
-    }, 1290);
+    mascotPlayAct_();
   }
 
   /** 播放一次挥手小跳帧动画（6 帧，约 0.8 秒），播完回到静止并继续眨眼 */
   function mascotPlayWave_() {
     const H = MASCOT_HEAD;
-    if (!H.stage || mascotReduced_() || H.syncing) {
+    if (!H.stage || mascotReduced_() || H.syncing || MASCOT_ACT.active) {
       return;
     }
     clearTimeout(H.waveEndTimer);
-    H.stage.classList.remove('is-blink', 'is-wave', 'is-jump');
+    H.stage.classList.remove('is-blink', 'is-wave', 'is-land');
     void H.stage.offsetWidth;
     H.stage.classList.add('is-wave');
     H.waveEndTimer = setTimeout(function () {
@@ -246,7 +231,8 @@
     const H = MASCOT_HEAD;
     clearTimeout(H.blinkTimer);
     H.blinkTimer = setTimeout(function () {
-      if (!document.hidden && !H.syncing && !mascotReduced_() && !H.stage.classList.contains('is-wave')) {
+      if (!document.hidden && !H.syncing && !mascotReduced_() && !MASCOT_ACT.active &&
+        !H.stage.classList.contains('is-wave')) {
         H.stage.classList.add('is-blink');
         setTimeout(function () {
           H.stage.classList.remove('is-blink');
@@ -263,7 +249,7 @@
     H.waveTimer = setTimeout(function () {
       const busy = !H.stage || document.hidden || H.syncing || mascotReduced_() ||
         document.body.classList.contains('is-welcome') || H.stage.classList.contains('is-wave') ||
-        H.stage.classList.contains('is-jump');
+        MASCOT_ACT.active;
       if (!busy) {
         mascotPlayWave_();
       }
@@ -318,7 +304,7 @@
       mascotSleep_('head');
       return;
     }
-    if (H.shadow) {
+    if (H.shadow && !MASCOT_ACT.active) {
       const flat = Math.max(0.4, 1 - lift * 0.4);
       H.shadow.style.transform = 'scale(' + flat.toFixed(3) + ')';
       H.shadow.style.opacity = (0.95 - lift * 0.3).toFixed(2);
@@ -339,13 +325,16 @@
       return;
     }
     if (on) {
+      if (MASCOT_ACT.active) {
+        mascotActEnd_();
+      }
       H.syncing = true;
       H.inside = false;
       H.cx = 0;
       H.cy = 0;
       clearTimeout(H.waveDelayTimer);
       clearTimeout(H.waveEndTimer);
-      H.stage.classList.remove('is-blink', 'is-wave', 'is-jump', 'is-land');
+      H.stage.classList.remove('is-blink', 'is-wave', 'is-act', 'is-land');
       H.stage.classList.add('is-run');
       if (H.rig) {
         H.rig.style.transform = '';
@@ -379,7 +368,7 @@
     }, 520);
     clearTimeout(H.waveDelayTimer);
     H.waveDelayTimer = setTimeout(function () {
-      if (!H.syncing) {
+      if (!H.syncing && !MASCOT_ACT.active) {
         mascotPlayWave_();
       }
     }, 360);

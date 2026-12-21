@@ -1,0 +1,265 @@
+<!--
+  页头小米点击动作组（Round 35）：每次点击随机抽一组（不与上一组重复），共 4 组 12 帧 3D 动作：
+    A 跳跃转体（蓄力 → 起跳 → 空中 360° 转体 → 落地缓冲 → 挥手）
+    B 开心双蹦（连续蹦两下，第二跳更高更张开）
+    C 后空翻比 V（起跳后空翻一周 → 落地深蹲 → 起身比 V 眨眼）
+    D 惊吓比心（被吓一跳 → 捂脸偷看 → 害羞比心 → 开心挥手）
+  由 JS rAF 驱动：逐帧切帧 + 位移/挤压拉伸/旋转 + 阴影缩放同步，播完自动回到静止；
+  连点会立即打断上一组并重播。只跑 1.2–1.9 秒，空闲不占 rAF；减弱动效时直接跳过。
+  @author William.He
+  @date 2026-12-21
+-->
+<script>
+  /* ===================== 点击动作组（帧条 + 动作编排） ===================== */
+
+  /**
+   * 每组：bg 素材变量；frames 帧数；w/h 页头显示尺寸（按帧格比例算好）；duration 总时长 ms；
+   * framesMs 每帧结束时刻（累计 ms，最后一项 = duration）；
+   * keys 动作编排 [时刻ms, y位移px(负=上跳), scaleX, scaleY, rotateDeg, 阴影缩放, 阴影不透明度]。
+   */
+  const MASCOT_ACT_GROUPS = [
+    {
+      key: 'spin', bg: 'var(--mascot-jump)', frames: 12, w: 38.8, h: 44, duration: 1250,
+      framesMs: [80, 185, 270, 355, 450, 550, 655, 790, 895, 985, 1075, 1250],
+      keys: [
+        [0, 0, 1, 1, 0, 1, 1],
+        [185, 1, 1.05, .92, 0, 1.08, 1],
+        [355, -.6, .97, 1.04, 0, .95, .95],
+        [450, -1.1, .98, 1.02, -.6, .82, .78],
+        [550, -1.5, 1, 1, -1, .74, .68],
+        [655, -1.6, 1.01, .99, 0, .64, .55],
+        [790, -1.5, 1, 1, .9, .7, .64],
+        [895, -1.2, .99, 1.01, .6, .78, .72],
+        [985, -.6, .98, 1.02, 0, .9, .86],
+        [1075, 1.5, 1.06, .91, 0, 1.12, 1],
+        [1150, -.3, .99, 1.01, 0, 1.02, 1],
+        [1250, 0, 1, 1, 0, 1, 1]
+      ]
+    },
+    {
+      key: 'double-bounce', bg: 'var(--mascot-act-b)', frames: 12, w: 41.2, h: 44, duration: 1600,
+      framesMs: [90, 210, 320, 450, 560, 690, 800, 950, 1060, 1170, 1290, 1600],
+      keys: [
+        [0, 0, 1, 1, 0, 1, 1],
+        [210, 1.2, 1.05, .91, 0, 1.08, 1],
+        [320, -.8, .96, 1.05, 0, .95, .95],
+        [450, -1.5, 1, 1, -.8, .7, .64],
+        [560, 1.4, 1.06, .9, 0, 1.1, 1],
+        [690, 1.8, 1.07, .88, 0, 1.12, 1],
+        [800, -.9, .95, 1.06, 0, .92, .92],
+        [950, -1.5, 1, 1, 1.2, .62, .55],
+        [1060, 1.6, 1.07, .9, 0, 1.12, 1],
+        [1170, .4, .99, 1.02, 0, 1.02, 1],
+        [1290, 0, 1, 1, 0, 1, 1],
+        [1600, 0, 1, 1, 0, 1, 1]
+      ]
+    },
+    {
+      key: 'backflip', bg: 'var(--mascot-act-c)', frames: 12, w: 41.3, h: 44, duration: 1560,
+      framesMs: [110, 250, 360, 470, 580, 700, 830, 940, 1050, 1160, 1270, 1560],
+      keys: [
+        [0, 0, 1, 1, 0, 1, 1],
+        [110, .2, 1, 1, 0, 1, 1],
+        [250, 1.5, 1.06, .9, 0, 1.1, 1],
+        [360, -.8, .96, 1.05, -2.5, .92, .9],
+        [470, -1.2, .98, 1.02, -1.5, .75, .68],
+        [580, -1.5, 1, 1, 0, .62, .55],
+        [700, -1.6, .99, 1.01, 0, .6, .53],
+        [830, -1.4, .99, 1.01, 1.2, .68, .6],
+        [940, -.8, .97, 1.04, 1.8, .85, .82],
+        [1050, 1.6, 1.07, .9, 0, 1.12, 1],
+        [1160, .3, .99, 1.02, 0, 1.02, 1],
+        [1270, 0, 1, 1, 0, 1, 1],
+        [1560, 0, 1, 1, 0, 1, 1]
+      ]
+    },
+    {
+      key: 'peekaboo', bg: 'var(--mascot-act-d)', frames: 12, w: 43.2, h: 44, duration: 1900,
+      framesMs: [110, 220, 350, 470, 600, 760, 910, 1080, 1260, 1410, 1550, 1900],
+      keys: [
+        [0, 0, 1, 1, 0, 1, 1],
+        [110, 0, 1, 1, 0, 1, 1],
+        [220, .3, .98, 1.02, -3, 1, 1],
+        [350, -1.5, 1.02, .97, -2, .68, .6],
+        [470, 1.2, 1.05, .93, 1, 1.08, 1],
+        [600, 0, 1, 1, 0, 1, 1],
+        [910, -.3, 1, 1, 0, 1, 1],
+        [1080, -.5, 1.02, 1, -1, .96, .96],
+        [1260, -.8, 1.03, 1, 0, .92, .9],
+        [1410, 0, 1, 1, 0, 1, 1],
+        [1550, -.4, 1, 1, 1.2, .98, 1],
+        [1900, 0, 1, 1, 0, 1, 1]
+      ]
+    }
+  ];
+
+  /** 点击动作运行状态（rAF 任务名 'act'，只在动作播放期间运行） */
+  const MASCOT_ACT = { active: false, group: null, start: 0, last: -1, endTimer: null };
+
+  /** 动作基准下移像素：页头高约 50px、小米 44px，留出上跳余量，保证峰值不顶出视口顶部 */
+  const MASCOT_ACT_BASE_Y = 1.2;
+
+  /**
+   * 随机抽一组点击动作：不会连续两次抽到同一组。
+   * @return {Object} 动作组配置
+   */
+  function mascotPickAct_() {
+    const n = MASCOT_ACT_GROUPS.length;
+    let i = Math.floor(Math.random() * n);
+    if (n > 1 && i === MASCOT_ACT.last) {
+      i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    }
+    MASCOT_ACT.last = i;
+    return MASCOT_ACT_GROUPS[i];
+  }
+
+  /**
+   * 当前时刻 t 应显示第几帧。
+   * @param {Object} g 动作组
+   * @param {number} t 已播放毫秒
+   * @return {number} 帧下标 0..frames-1
+   */
+  function mascotActFrameIndex_(g, t) {
+    for (let i = 0; i < g.framesMs.length; i++) {
+      if (t < g.framesMs[i]) {
+        return i;
+      }
+    }
+    return g.frames - 1;
+  }
+
+  /**
+   * 计算 t 时刻的动作姿态（相邻关键点间用平滑缓动插值）。
+   * @param {Object} g 动作组
+   * @param {number} t 已播放毫秒
+   * @return {Array<number>} [t, y, sx, sy, rot, 阴影缩放, 阴影不透明度]
+   */
+  function mascotActPose_(g, t) {
+    const ks = g.keys;
+    if (t >= g.duration) {
+      return ks[ks.length - 1];
+    }
+    let i = 0;
+    while (i < ks.length - 2 && t >= ks[i + 1][0]) {
+      i++;
+    }
+    const a = ks[i];
+    const b = ks[i + 1];
+    const span = (b[0] - a[0]) || 1;
+    let u = Math.max(0, Math.min(1, (t - a[0]) / span));
+    u = u * u * (3 - 2 * u);
+    return [t, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u,
+      a[4] + (b[4] - a[4]) * u, a[5] + (b[5] - a[5]) * u, a[6] + (b[6] - a[6]) * u];
+  }
+
+  /**
+   * 播放一组点击动作（不传下标则随机；传下标用于走查）。
+   * 连点会立即打断上一组并从第 1 帧重播；播完自动回到静止并恢复眨眼。
+   * @param {number=} index 指定动作组下标
+   * @return {void}
+   */
+  function mascotPlayAct_(index) {
+    const H = MASCOT_HEAD;
+    if (!H.stage || mascotReduced_() || H.syncing) {
+      return;
+    }
+    let g;
+    if (typeof index === 'number' && MASCOT_ACT_GROUPS[index]) {
+      g = MASCOT_ACT_GROUPS[index];
+      MASCOT_ACT.last = index;
+    } else {
+      g = mascotPickAct_();
+    }
+    const fig = H.stage.querySelector('.hdr-act');
+    const strip = fig ? fig.querySelector('.strip-anim') : null;
+    if (!fig || !strip) {
+      return;
+    }
+    clearTimeout(H.waveEndTimer);
+    clearTimeout(H.waveDelayTimer);
+    clearTimeout(H.landTimer);
+    clearTimeout(MASCOT_ACT.endTimer);
+    H.stage.classList.remove('is-blink', 'is-wave', 'is-land', 'is-act');
+    void H.stage.offsetWidth;
+    fig.style.width = g.w + 'px';
+    fig.style.height = g.h + 'px';
+    fig.style.transform = 'translate(-50%, -50%) translateY(' + MASCOT_ACT_BASE_Y + 'px)';
+    strip.style.backgroundImage = g.bg;
+    strip.style.width = (g.frames * 100) + '%';
+    strip.style.transform = 'translateX(0)';
+    H.stage.classList.add('is-act');
+    MASCOT_ACT.active = true;
+    MASCOT_ACT.group = g;
+    MASCOT_ACT.start = 0;
+    mascotWake_('act', mascotActFrame_);
+    MASCOT_ACT.endTimer = setTimeout(mascotActEnd_, g.duration + 70);
+  }
+
+  /**
+   * 点击动作每帧：按时间推进帧格，并写入位移/挤压/旋转与地面阴影。
+   * @param {number} ts 时间戳
+   * @return {void}
+   */
+  function mascotActFrame_(ts) {
+    const H = MASCOT_HEAD;
+    const A = MASCOT_ACT;
+    const g = A.group;
+    if (!A.active || !g || !H.stage || document.hidden) {
+      return;
+    }
+    if (mascotReduced_() || H.syncing) {
+      mascotActEnd_();
+      return;
+    }
+    if (!A.start) {
+      A.start = ts;
+    }
+    const t = Math.max(0, Math.min(g.duration, ts - A.start));
+    const fig = H.stage.querySelector('.hdr-act');
+    const strip = fig ? fig.querySelector('.strip-anim') : null;
+    if (!fig || !strip) {
+      mascotActEnd_();
+      return;
+    }
+    const k = mascotActFrameIndex_(g, t);
+    strip.style.transform = 'translateX(' + (-k * (100 / g.frames)).toFixed(3) + '%)';
+    const p = mascotActPose_(g, t);
+    fig.style.transform = 'translate(-50%, -50%) translateY(' + (p[1] + MASCOT_ACT_BASE_Y).toFixed(2) + 'px) scale(' +
+      p[2].toFixed(3) + ', ' + p[3].toFixed(3) + ') rotate(' + p[4].toFixed(2) + 'deg)';
+    if (H.shadow) {
+      H.shadow.style.transform = 'scale(' + p[5].toFixed(3) + ')';
+      H.shadow.style.opacity = p[6].toFixed(2);
+    }
+  }
+
+  /** 结束点击动作：清掉内联样式与状态类，恢复待机与眨眼（不残留动画，空闲 0 动画） */
+  function mascotActEnd_() {
+    const H = MASCOT_HEAD;
+    const A = MASCOT_ACT;
+    A.active = false;
+    A.group = null;
+    clearTimeout(A.endTimer);
+    mascotSleep_('act');
+    if (!H.stage) {
+      return;
+    }
+    H.stage.classList.remove('is-act');
+    const fig = H.stage.querySelector('.hdr-act');
+    const strip = fig ? fig.querySelector('.strip-anim') : null;
+    if (fig) {
+      fig.style.transform = '';
+      fig.style.width = '';
+      fig.style.height = '';
+    }
+    if (strip) {
+      strip.style.transform = 'translateX(0)';
+    }
+    if (H.shadow && !H.inside) {
+      H.shadow.style.transform = '';
+      H.shadow.style.opacity = '';
+    }
+    if (!H.syncing) {
+      mascotHeadScheduleBlink_();
+    }
+  }
+</script>

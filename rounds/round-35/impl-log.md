@@ -1,0 +1,26 @@
+# Round 35 实现记录（点击随机 4 组动作 + 连点修复）
+
+- 日期：2026-12-21；测试部署 @114（主体）→ @115（幅度收敛）→ @116（基准下移 1.2px，最终）
+- **复现**：v113 页连续点击，第二次 `strip` 恒 `-426.766px`、动画 `mascot-strip-12:finished@1250`；`mascot-strip-6:paused@800`（挥手同样会停末帧）。
+- **Gemini 素材**（会话 `https://gemini.google.com/app/9d57929916836c9f`，Round 33/34 同一会话上下文）：
+  - `rounds/round-35/gem-actb-sheet.jpg`：开心双蹦（实际生成 12 帧）→ 连通域 12 帧；
+  - `gem-actc-sheet.jpg`：后空翻一周 + 落地比 V（12 帧，含倒立/团身翻转帧）；
+  - `gem-actd-sheet.jpg`：惊吓 → 后跳 → 捂脸 → 偷看 → 害羞 → 比心 → 举高比心 → 眨眼 → 挥手（12 帧）；
+  - 取图时页面被插入了 1 条非本会话提问（Gemini 自动建议「根据生成的图片创建风格」），C 的图位于倒数第 2 条 `message-content`，已按含图消息回溯取回，未误取 B。
+- **切帧**：`rounds/round-35/scripts/build_strip.py`（复用 Round 34 连通域 + 共享垂直带算法）：B 1212×108（格 101×108）、C 1260×112（格 105×112）、D 1296×110（格 108×110）；原图/动画条保存在 `rounds/round-35/scripts/`。
+- **`rounds/round-35/scripts/gen_css_mascots_r35.py`**：重写 `src/css_mascots.html`，在 Round 34 变量基础上新增 `--mascot-act-b/c/d`（原始 WebP 30/32/30KB，q62），去掉未用的 `--mascot-dami-blink` 保持；CSS 238KB → 364KB。
+- **`src/css_mascot_3d.html`**：
+  - `.hdr-jump` → `.hdr-act`（通用动作层，宽高/背景由 JS 写入）；删除 `mascot-strip-12`、`hdr-jump-hop`、`hdr-jump-shadow` 关键帧与 `.is-jump` 规则；
+  - 帧动画只挂状态类：`.hdr-mascot.is-wave .hdr-wave .strip-anim { animation: mascot-strip-6 ... }`、`.hdr-mascot.is-run .hdr-run .strip-anim { animation: mascot-strip-8 ... infinite }`；移除旧 `animation-play-state: paused/running` 切换（连点/连续挥手不再停末帧）；
+  - 减弱动效块 `.hdr-jump` → `.hdr-act`；顶部注释同步。
+- **`src/js_mascot_act.html`**（新文件，265 行，避免 stage 文件超 800 行）：
+  - `MASCOT_ACT_GROUPS`：4 组配置（`spin` 1250ms / `double-bounce` 1600ms / `backflip` 1560ms / `peekaboo` 1900ms），每组 `bg/frames/w/h/duration/framesMs/keys`；
+  - `mascotPickAct_`（随机且不与 `last` 重复）、`mascotActFrameIndex_`（按 `framesMs` 推进 12 帧）、`mascotActPose_`（keys 间 smoothstep 插值 6 个维度）；
+  - `mascotPlayAct_(index?)`：可指定组便于走查；清定时器/旧类 → 配置 `.hdr-act` 尺寸与背景、`strip` 宽度 `frames*100%` → 加 `is-act` → `mascotWake_('act', mascotActFrame_)` → 结束定时 `duration+70ms`；
+  - `mascotActFrame_`：写 `strip.translateX(-k*100/N%)`、`fig` 的 `translateY(y+1.2px) scale(sx,sy) rotate()` 与阴影 `scale/opacity`；
+  - `mascotActEnd_`：清状态/内联样式/类，恢复眨眼；
+  - `MASCOT_ACT_BASE_Y = 1.2`：基准下移，配合收敛后的上跳幅度（峰值约 -1.6px）保证页头不裁切。
+- **`src/js_mascot_stage.html`**：`mascotHeadClick_` 改调 `mascotPlayAct_()`；删除 `mascotPlayJump_`；`mascotPlayWave_` 加 `MASCOT_ACT.active` 守卫；眨眼/偶发挥手 busy 判断改用 `MASCOT_ACT.active`；指针跟随期间 `MASCOT_ACT.active` 时不写阴影；`mascotSetSyncing_(true)` 时先 `mascotActEnd_()` 并移除 `is-act`；落位挥手延迟回调加守卫。
+- **`src/index.html`**：页头 `.hdr-jump` → `.hdr-act`；新增 `include_('js_mascot_act')`（js_mascot_stage 之后、js_mascot_welcome 之前）；include 数 42 → 43。
+- 静态检查：`checked 78 bad 0`、`index include count: 43`。
+- 发布：线上测试项目克隆对比仅 5 个文件差异（css_mascots / css_mascot_3d / index / js_mascot_stage / 新增 js_mascot_act）；`clasp push` → v114 → v115 → v116，固定测试部署同步 `-V 114/115/116`；正式未推，仍 v9 @9。
