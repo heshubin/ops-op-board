@@ -606,3 +606,14 @@
 | 滑块行为 | 滚动 420px → `is-on`、拇指 451px/translate232；1.4s 后隐藏；右边缘悬停显示；拖拽 46px → scrollY 84 且 `is-drag` 仅拖拽中；隐藏时右边缘命中页面元素（MAIN/tabs） | `rounds/round-37/test-report.md` |
 | 回归 | 减弱动效下显示/隐藏正常且 `transition-duration:0s`；`.meeting-grid .card` 保持 `overflow-y:auto` + `scrollbar-width:thin`；Console 0 error；静态 `checked 80 bad 0`；截图 `overlay-visible/hidden.png` 已逐张查看 | `rounds/round-37/test-report.md` |
 | 发布 | 线上克隆对比仅 3 文件差异；测试部署 @118；正式未推仍 v9 @9；只读未写表格 | `rounds/round-37/review.md` |
+
+## 48. Round 38 归档到 Closed OP 保留源行格式（测试 @119，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 根因 | 旧 `Archive.js` `writeClosedRow_` 只 `setValues` 写值 + 日期列 `M/d/yyyy` + F 列富文本；OP List 源行的背景、边框、对齐、换行、文字样式/颜色、数字格式与其他列富文本全部丢失（旧归档行 Closed OP 490 仅 4 个日期格式） | `rounds/round-38/plan.md` |
+| 方案 | 按表头映射读源行 7 组格式（背景/文字样式/数字格式/水平+垂直对齐/换行/富文本），随值写入 Closed OP 并补整行黑色实线边框；富文本含链接/多段时逐格还原；完成日期取上一条数据行同列模板；对齐归一化；常量 `ARCHIVE_STYLE_DEFAULTS` | `rounds/round-38/impl-log.md` |
+| 用例 | 备份后插入 `[TEST] 99001`（OP List 行 112，自定义 C/E/K/L/Q 格式），经 v119 页面 `apiUpdateField` 改 6.已完成 → `archived:true`，追加 Closed OP 行 491 | `rounds/round-38/test-report.md` |
+| 格式核对 | 行 491：C 加粗红字 `#C00000`+绿底 `#D9EAD3`+LEFT+WRAP；E 橙底 `#FFE599`+CENTER；F 蓝字下划线；J 加粗蓝字 `#1155CC`；K 黄底+RIGHT+数字 `0.0`；L 黄底日期右对齐；M WRAP；A–R 全行黑色实线边框；N 完成日期继承上一行模板 + `M/d/yyyy` | `rounds/round-38/test-report.md` |
+| 清理核对 | 删除 Closed OP 行 491、变更日志行 443–445；OP List 111 / Closed OP 490 / 日志 442 行、透视表 T1:X5、配置人员表 A1:I15、计数器 6652 与基线/备份一致；静态 `checked 80 bad 0`；线上回读 `Archive.js` 哈希一致 | `rounds/round-38/test-report.md` |
+| 发布 | 克隆对比仅 `Archive.js` 1 文件差异；测试部署 @119；正式未推仍 v9 @9；只操作测试副本且已还原 | `rounds/round-38/review.md` |

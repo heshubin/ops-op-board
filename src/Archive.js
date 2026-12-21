@@ -1,7 +1,8 @@
 /**
  * 归档、移动 Hold、移回 Developing、批量处理终态（D4、D5、D6、D20、§10，R1、R5）。
  * - 归档：6.已完成、7.已取消 按表头映射追加到 Closed OP 的 A–R，完成日期 = 中国时间当天，
- *   F 列用富文本保留 OP 号链接，追加位置 = 数据列最后一个非空行的下一行（R5），然后删除原行。
+ *   按字段从 OP List 原行复制格式（背景/对齐/换行/数字格式/文字样式/富文本链接），补整行边框，
+ *   追加位置 = 数据列最后一个非空行的下一行（R5），然后删除原行。
  * - 9.Hold：移到 Waiting Pool 标题下第一行（任何分区，包括 Adhoc）。8.已合并 不动。
  * - 移回：Waiting Pool 的需求移到 Developing 末尾再排序（FEAT-004 接管理员按钮）。
  * 全部在脚本锁里做、记变更日志；打开表格统一走 openSource_()，正式表直接报错。
@@ -49,9 +50,15 @@ function archiveRow_(number, opts) {
   });
 }
 
+/** 归档写 Closed OP 时的格式兜底与边框样式（与 Closed OP 现有数据行保持一致） */
+const ARCHIVE_STYLE_DEFAULTS = Object.freeze({
+  BG: '#FFFFFF', H_ALIGN: 'left', V_ALIGN: 'middle', BORDER_COLOR: '#000000'
+});
+
 /**
  * 按 Closed OP 的表头逐列取 OP List 同名字段的原值写入；完成日期写中国时间当天（表格时区 0 点，R14）。
- * 日期格统一设成 M/d/yyyy；F 列（OP 号）复制富文本，链接不丢。
+ * 格式随字段一起搬：背景色、文字样式、数字格式、水平/垂直对齐、换行策略；富文本（含链接、局部颜色）
+ * 在需要时逐格还原；整行补上与 Closed OP 一致的边框；完成日期取上一条数据行同列格式做模板。
  *
  * @param {Object} model readOpList_ 的结果
  * @param {Object} record 要归档的行记录
@@ -64,32 +71,142 @@ function writeClosedRow_(model, record, closed, targetRow, today) {
   const rawRow = model.grid.values[record.rowNumber - 1];
   const fromIndex = model.grid.fieldIndex;
   const toIndex = closed.grid.fieldIndex;
-  const out = [];
-  for (let c = 0; c < closed.grid.width; c++) {
-    out.push('');
-  }
-  const dateCols = [];
+  const width = closed.grid.width;
+  const src = readSourceRowFormats_(model.sheet, record.rowNumber, model.grid.width);
+  const doneTpl = readPrevDoneFormat_(closed, toIndex[FIELD.DONE_DATE]);
+  const out = new Array(width).fill('');
+  const bg = new Array(width).fill(ARCHIVE_STYLE_DEFAULTS.BG);
+  const styles = new Array(width).fill(SpreadsheetApp.newTextStyle().build());
+  const formats = new Array(width).fill(GENERAL_NUMBER_FORMAT);
+  const hAlign = new Array(width).fill(ARCHIVE_STYLE_DEFAULTS.H_ALIGN);
+  const vAlign = new Array(width).fill(ARCHIVE_STYLE_DEFAULTS.V_ALIGN);
+  const wrap = new Array(width).fill(SpreadsheetApp.WrapStrategy.CLIP);
+  const rich = new Array(width).fill(null);
   Object.keys(toIndex).forEach(function (key) {
-    let value = '';
+    const dst = toIndex[key];
     if (key === FIELD.DONE_DATE) {
-      value = isoToSheetDate_(today, closed.timeZone);
-    } else if (fromIndex[key] !== undefined) {
-      value = rawRow[fromIndex[key]];
+      out[dst] = isoToSheetDate_(today, closed.timeZone);
+      bg[dst] = doneTpl.bg;
+      styles[dst] = doneTpl.style;
+      formats[dst] = SHEET_DATE_NUMBER_FORMAT;
+      hAlign[dst] = doneTpl.hAlign;
+      vAlign[dst] = doneTpl.vAlign;
+      wrap[dst] = doneTpl.wrap;
+      return;
     }
-    out[toIndex[key]] = value;
-    if (value instanceof Date) {
-      dateCols.push(toIndex[key]);
+    const s = fromIndex[key];
+    if (s === undefined) {
+      return;
+    }
+    out[dst] = rawRow[s];
+    bg[dst] = src.bg[s];
+    styles[dst] = src.styles[s];
+    formats[dst] = out[dst] instanceof Date ? SHEET_DATE_NUMBER_FORMAT : src.formats[s];
+    hAlign[dst] = src.hAlign[s];
+    vAlign[dst] = src.vAlign[s];
+    wrap[dst] = src.wrap[s];
+    rich[dst] = src.rich[s];
+  });
+  const range = closed.sheet.getRange(targetRow, 1, 1, width);
+  range.setValues([out]);
+  range.setBackgrounds([bg]);
+  range.setTextStyles([styles]);
+  range.setNumberFormats([formats]);
+  range.setHorizontalAlignments([hAlign]);
+  range.setVerticalAlignments([vAlign]);
+  range.setWrapStrategies([wrap]);
+  range.setBorder(true, true, true, true, true, false, ARCHIVE_STYLE_DEFAULTS.BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
+  Object.keys(toIndex).forEach(function (key) {
+    const s = fromIndex[key];
+    const dst = toIndex[key];
+    if (key === FIELD.DONE_DATE || s === undefined || !rich[dst] || typeof out[dst] !== 'string') {
+      return;
+    }
+    if (richNeedsCopy_(rich[dst])) {
+      closed.sheet.getRange(targetRow, dst + 1).setRichTextValue(rich[dst]);
     }
   });
-  closed.sheet.getRange(targetRow, 1, 1, closed.grid.width).setValues([out]);
-  dateCols.forEach(function (c) {
-    closed.sheet.getRange(targetRow, c + 1).setNumberFormat(SHEET_DATE_NUMBER_FORMAT);
-  });
-  const richText = model.sheet.getRange(record.rowNumber, fromIndex[FIELD.OP_NO] + 1).getRichTextValue();
-  // 富文本为 null（单元格是日期等非文字）时，上面 setValues 已经写了原值
-  if (richText && richText.getText()) {
-    closed.sheet.getRange(targetRow, toIndex[FIELD.OP_NO] + 1).setRichTextValue(richText);
+}
+
+/**
+ * 读 OP List 一行的格式数组（背景、文字样式、数字格式、对齐、换行、富文本）。
+ * 对齐值做归一化，避免不同版本表格返回 'general' 等不被 setter 接受的值。
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet OP List 页
+ * @param {number} rowNumber 行号
+ * @param {number} width 读取列数（表头识别到的宽度）
+ * @return {Object} 与列下标对齐的格式数组
+ */
+function readSourceRowFormats_(sheet, rowNumber, width) {
+  const range = sheet.getRange(rowNumber, 1, 1, width);
+  return {
+    rich: range.getRichTextValues()[0],
+    bg: range.getBackgrounds()[0],
+    styles: range.getTextStyles()[0],
+    formats: range.getNumberFormats()[0],
+    hAlign: range.getHorizontalAlignments()[0].map(safeHAlign_),
+    vAlign: range.getVerticalAlignments()[0].map(safeVAlign_),
+    wrap: range.getWrapStrategies()[0]
+  };
+}
+
+/**
+ * Closed OP 完成日期列的格式模板：取最后一条数据行同列的背景/字体样式/对齐/换行；
+ * 还没有数据行时退回默认值。
+ *
+ * @param {Object} closed readClosedOp_ 的结果
+ * @param {number} col 完成日期列下标（从 0 开始）
+ * @return {Object} bg、style、hAlign、vAlign、wrap
+ */
+function readPrevDoneFormat_(closed, col) {
+  if (closed.lastDataRow <= SOURCE_HEADER_ROW) {
+    return {
+      bg: ARCHIVE_STYLE_DEFAULTS.BG, style: SpreadsheetApp.newTextStyle().build(),
+      hAlign: ARCHIVE_STYLE_DEFAULTS.H_ALIGN, vAlign: ARCHIVE_STYLE_DEFAULTS.V_ALIGN,
+      wrap: SpreadsheetApp.WrapStrategy.CLIP
+    };
   }
+  const cell = closed.sheet.getRange(closed.lastDataRow, col + 1);
+  return {
+    bg: cell.getBackground(), style: cell.getTextStyle(),
+    hAlign: safeHAlign_(cell.getHorizontalAlignment()), vAlign: safeVAlign_(cell.getVerticalAlignment()),
+    wrap: cell.getWrapStrategy() || SpreadsheetApp.WrapStrategy.CLIP
+  };
+}
+
+/**
+ * 水平对齐归一化：只保留表格接受的 left/center/right，其余按 left。
+ *
+ * @param {string} value 原对齐值
+ * @return {string} 归一化后的对齐值
+ */
+function safeHAlign_(value) {
+  return value === 'center' || value === 'right' ? value : 'left';
+}
+
+/**
+ * 垂直对齐归一化：只保留 top/middle/bottom，其余按 middle。
+ *
+ * @param {string} value 原对齐值
+ * @return {string} 归一化后的对齐值
+ */
+function safeVAlign_(value) {
+  return value === 'top' || value === 'bottom' ? value : 'middle';
+}
+
+/**
+ * 富文本是否需要单独写回：含超链接，或一格内有多段不同样式（局部颜色/加粗等）。
+ * 单段纯文字样式已由 setTextStyles 统一搬过去，不必逐格再写。
+ *
+ * @param {GoogleAppsScript.Spreadsheet.RichTextValue} rich 富文本值
+ * @return {boolean} 是否需要逐格写回富文本
+ */
+function richNeedsCopy_(rich) {
+  const runs = rich.getRuns();
+  if (runs.length > 1) {
+    return true;
+  }
+  return runs.some(function (run) { return !!run.getLinkUrl(); });
 }
 
 /**
