@@ -5,7 +5,7 @@
     2. 3D 飞行小米（官方 3D 渲染）从右侧留白处弹入，先向左飞到品牌 Logo 附近；
     3. 在 Logo 旁播放 8 帧 3D 掉头转身帧（左飞 → 侧身 → 背面 → 朝右，替代生硬的镜像翻转），
        带光环涟漪，再以转身末帧沿柔和弧线飞向页头「更新于」左侧的小米位；
-       SVG 光尾随之描出整条 S 形轨迹并沿途点亮星点；玻璃问候气泡在飞行途中按时段问好；
+       SVG 光尾随之描出整条 S 形轨迹并沿途点亮星点；问候光云在右飞轨迹上方凝成、漂浮，再化作光点散入天空（Round 39）；
     4. 落位时与页头小米交叉淡入并触发落位回弹 + 挥手；约 3 秒后销毁覆盖层与任务，空闲回到 0fps。
   减弱动效、窄屏（< WELCOME_MIN_WIDTH）或后台标签直接跳过；每次页面加载只播一次。
   由 js_quiet.applyBoardData 在首屏数据画完后调用 OB.mascot.maybeWelcome()。
@@ -22,6 +22,17 @@
     pop: 420, leftStart: 140, leftDur: 960, turnDur: 560,
     rightStart: 1660, rightDur: 1180, endAt: 3080
   };
+  /** 问候光云的时间点：转身后开始凝成 → 悬停漂浮 → 落位前化作光点散去 */
+  const WELCOME_GREET_TIME = {
+    inStart: 1460, inDur: 520, outStart: 2400, outDur: 540,
+    trailAt: 0.62, driftX: 16, riseY: -7, blurIn: 6, blurOut: 5
+  };
+  /** 问候光云消散时飘向轨迹的 3 个光点位移：dx、dy、缩放终点 */
+  const WELCOME_WISPS = [
+    { dx: -12, dy: 15, sc: 0.55 },
+    { dx: -2, dy: 22, sc: 0.45 },
+    { dx: 13, dy: 17, sc: 0.6 }
+  ];
 
   /** 欢迎动画的运行状态：每次页面加载只播一次；结束即清理 DOM 与 rAF */
   const MASCOT_WELCOME = {
@@ -157,10 +168,17 @@
     append(fly, [art, turn, sheen]);
     const bubble = el('div', 'top-greeting');
     append(bubble, [el('span', 'greet-hi', greeting.hi), el('span', 'greet-sub', greeting.sub)]);
+    const wisps = [];
+    for (let i = 0; i < WELCOME_WISPS.length; i++) {
+      const wisp = el('i', 'greet-wisp');
+      bubble.appendChild(wisp);
+      wisps.push(wisp);
+    }
     append(wrap, [aurora, dust, svg, ring, bubble, fly]);
     return {
       wrap: wrap, aurora: aurora, dust: dust, svg: svg, glow: glow, line: line, dots: dots,
-      ring: ring, fly: fly, art: art, turn: turn, turnStrip: turnStrip, sheen: sheen, bubble: bubble
+      ring: ring, fly: fly, art: art, turn: turn, turnStrip: turnStrip, sheen: sheen, bubble: bubble,
+      wisps: wisps
     };
   }
 
@@ -198,6 +216,24 @@
     }
     const rot = Math.max(-16, Math.min(16, ang * 0.42));
     return { x: pt.x, y: pt.y, rot: rot };
+  }
+
+  /**
+   * 顶部带内已有控件（标签、筛选器）的最右边缘：光云放到它们右侧的留白天空，避免压住文字和下拉框。
+   * @param {Object} geo 几何参数
+   * @return {number} 控件最右边缘的 x 坐标（没有控件时返回 0）
+   */
+  function mascotWelcomeSafeRight_(geo) {
+    const nodes = document.querySelectorAll('#tabs .tab, #tabs button, #filterbar label, #filterbar select, #filterbar input, #filterbar button');
+    let right = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      const r = nodes[i].getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.top > geo.bandH || r.bottom < geo.barBottom) {
+        continue;
+      }
+      right = Math.max(right, r.right);
+    }
+    return right;
   }
 
   /**
@@ -244,12 +280,23 @@
       dom.dots[i].setAttribute('cy', pt.y.toFixed(1));
       dom.dots[i].style.opacity = '0';
     }
+    // 问候光云锚定在右飞轨迹下沿的留白天空：落在标签/筛选器右侧的空白处，托在轨迹下方一点，避免压住控件
     const bw = dom.bubble.offsetWidth || 200;
-    const left = Math.max(340, Math.min(geo.sx - 330, geo.vw - bw - 24));
-    const top = Math.max(8, Math.min(geo.bandH - 64, geo.barBottom + 3));
+    const bh = dom.bubble.offsetHeight || 54;
+    const anchor = mascotCubic_(geo.pT, geo.r1, geo.r2, geo.p3, WELCOME_GREET_TIME.trailAt);
+    const safeLeft = mascotWelcomeSafeRight_(geo) + 16;
+    let left = Math.max(anchor.x - bw * 0.5, safeLeft);
+    if (left + bw > geo.vw - 16) {
+      left = Math.max(16, geo.vw - bw - 16);
+    }
+    const top = Math.max(geo.barBottom + 4, Math.min(anchor.y + 8, geo.bandH - bh - 8));
     dom.bubble.style.left = Math.round(left) + 'px';
     dom.bubble.style.top = Math.round(top) + 'px';
     dom.bubble.style.opacity = '0';
+    dom.bubble.style.filter = '';
+    for (let i = 0; i < dom.wisps.length; i++) {
+      dom.wisps[i].style.opacity = '0';
+    }
     dom.ring.style.left = geo.lx.toFixed(1) + 'px';
     dom.ring.style.top = geo.ly.toFixed(1) + 'px';
     dom.ring.style.opacity = '0';
@@ -308,14 +355,60 @@
     const env = Math.min(aIn, aOut);
     dom.aurora.style.opacity = env.toFixed(2);
     dom.dust.style.opacity = env.toFixed(2);
-    const bp = Math.max(0, Math.min(1, (t - 180) / 420));
-    const bOut = Math.max(0, Math.min(1, (2300 - t) / 240));
-    dom.bubble.style.opacity = (bp * bOut).toFixed(2);
-    dom.bubble.style.transform = 'translate3d(0,' + ((1 - mascotEaseOutBack_(bp)) * 8).toFixed(1) +
-      'px,0) scale(' + (0.8 + 0.2 * mascotEaseOutBack_(bp)).toFixed(3) + ')';
+    mascotWelcomeBubble_(t, dom);
     mascotWelcomeFly_(t, dom, geo);
     if (t >= WELCOME_TIME.endAt) {
       mascotFinishWelcome_(true);
+    }
+  }
+
+  /**
+   * 平滑缓动 0..1（smoothstep），用于光云入场、漂移与消散。
+   * @param {number} p 进度
+   * @return {number} 缓动后的 0..1
+   */
+  function welcomeSmooth_(p) {
+    const x = Math.max(0, Math.min(1, p));
+    return x * x * (3 - 2 * x);
+  }
+
+  /**
+   * 问候光云（Round 39）：转身后在右飞轨迹上方凝成（去模糊 + 缩放回弹 + 轻微上扬），
+   * 悬停时向飞行方向缓慢漂浮并轻晃；消散时放大、变模糊、上浮淡出，同时 3 个光点朝轨迹方向飘落消失。
+   * @param {number} t 已过毫秒
+   * @param {Object} dom 欢迎层节点
+   * @return {void}
+   */
+  function mascotWelcomeBubble_(t, dom) {
+    const G = WELCOME_GREET_TIME;
+    const b = dom.bubble;
+    if (t < G.inStart) {
+      b.style.opacity = '0';
+      return;
+    }
+    const pin = Math.max(0, Math.min(1, (t - G.inStart) / G.inDur));
+    const pout = Math.max(0, Math.min(1, (t - G.outStart) / G.outDur));
+    const eIn = mascotEaseOutBack_(pin);
+    const sIn = welcomeSmooth_(pin);
+    const eOut = welcomeSmooth_(pout);
+    const drift = welcomeSmooth_((t - G.inStart) / 1320);
+    const bob = Math.sin((t - G.inStart) / 310) * 1.3 * sIn;
+    const x = -10 * (1 - sIn) + G.driftX * drift + 4 * eOut;
+    const y = 13 * (1 - sIn) + G.riseY * drift + bob - 9 * eOut;
+    const scale = (0.72 + 0.28 * eIn) * (1 + 0.05 * eOut);
+    const rot = -2.4 * (1 - sIn) + 1.2 * eOut + Math.sin((t - G.inStart) / 480) * 0.5 * sIn;
+    const blur = G.blurIn * (1 - sIn) + G.blurOut * eOut;
+    const op = Math.min(1, pin * 2.2) * (1 - eOut);
+    b.style.opacity = op.toFixed(3);
+    b.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' +
+      rot.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')';
+    b.style.filter = blur > 0.05 ? 'blur(' + blur.toFixed(2) + 'px)' : '';
+    for (let i = 0; i < dom.wisps.length; i++) {
+      const w = WELCOME_WISPS[i];
+      const wo = pout > 0 && pout < 1 ? Math.sin(Math.PI * pout) : 0;
+      dom.wisps[i].style.opacity = (wo * 0.95).toFixed(2);
+      dom.wisps[i].style.transform = 'translate3d(' + (w.dx * eOut).toFixed(1) + 'px,' +
+        (w.dy * eOut).toFixed(1) + 'px,0) scale(' + (1 + (w.sc - 1) * eOut).toFixed(2) + ')';
     }
   }
 

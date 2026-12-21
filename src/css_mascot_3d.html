@@ -272,15 +272,23 @@
   .top-ring { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
     border: 2px solid rgba(245, 158, 11, .78); pointer-events: none; opacity: 0;
     box-shadow: 0 0 16px rgba(245, 158, 11, .42), inset 0 0 10px rgba(255, 255, 255, .7); }
+  /* 问候光云（Round 39）：不用对话框尖角，像一团在轨迹上方凝成的云，漂浮后化作光点散入天空 */
   .top-greeting { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 8px 13px 9px;
-    border-radius: 14px; background: rgba(255, 255, 255, .84);
+    border-radius: 16px; background: rgba(255, 255, 255, .8);
     -webkit-backdrop-filter: blur(10px) saturate(1.25); backdrop-filter: blur(10px) saturate(1.25);
-    border: 1px solid rgba(255, 255, 255, .9);
-    box-shadow: 0 10px 26px rgba(16, 24, 40, .12), 0 1px 2px rgba(16, 24, 40, .06), inset 0 1px 0 rgba(255, 255, 255, .9);
-    white-space: nowrap; opacity: 0; transform-origin: 16% 110%; will-change: transform, opacity; z-index: 2; }
-  .top-greeting::after { content: ""; position: absolute; left: 16px; bottom: -5px; width: 9px; height: 9px;
-    background: rgba(255, 255, 255, .9); border-right: 1px solid rgba(16, 24, 40, .08);
-    border-bottom: 1px solid rgba(16, 24, 40, .08); transform: rotate(45deg); }
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 10px 26px rgba(16, 24, 40, .1), 0 1px 2px rgba(16, 24, 40, .05), inset 0 1px 0 rgba(255, 255, 255, .92);
+    white-space: nowrap; opacity: 0; transform-origin: 50% 70%; will-change: transform, opacity, filter; z-index: 2; }
+  .top-greeting::before { content: ""; position: absolute; left: -26px; right: -26px; top: -18px; bottom: -16px;
+    border-radius: 50%; pointer-events: none; z-index: -1;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .72), rgba(245, 158, 11, .2) 58%, rgba(255, 255, 255, 0) 100%);
+    filter: blur(5px); }
+  .greet-wisp { position: absolute; bottom: 1px; width: 5px; height: 5px; border-radius: 50%; opacity: 0;
+    pointer-events: none; will-change: transform, opacity;
+    background: radial-gradient(circle, #fff 0%, rgba(245, 158, 11, .82) 42%, rgba(245, 158, 11, 0) 76%); }
+  .greet-wisp:nth-of-type(1) { left: 22%; }
+  .greet-wisp:nth-of-type(2) { left: 50%; bottom: -2px; }
+  .greet-wisp:nth-of-type(3) { left: 76%; }
   .greet-hi { font-size: 14px; font-weight: 800; color: var(--text); letter-spacing: .2px; line-height: 1.25; }
   .greet-sub { font-size: 12px; color: var(--text-3); line-height: 1.35; }
 

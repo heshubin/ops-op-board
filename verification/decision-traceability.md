@@ -617,3 +617,14 @@
 | 格式核对 | 行 491：C 加粗红字 `#C00000`+绿底 `#D9EAD3`+LEFT+WRAP；E 橙底 `#FFE599`+CENTER；F 蓝字下划线；J 加粗蓝字 `#1155CC`；K 黄底+RIGHT+数字 `0.0`；L 黄底日期右对齐；M WRAP；A–R 全行黑色实线边框；N 完成日期继承上一行模板 + `M/d/yyyy` | `rounds/round-38/test-report.md` |
 | 清理核对 | 删除 Closed OP 行 491、变更日志行 443–445；OP List 111 / Closed OP 490 / 日志 442 行、透视表 T1:X5、配置人员表 A1:I15、计数器 6652 与基线/备份一致；静态 `checked 80 bad 0`；线上回读 `Archive.js` 哈希一致 | `rounds/round-38/test-report.md` |
 | 发布 | 克隆对比仅 `Archive.js` 1 文件差异；测试部署 @119；正式未推仍 v9 @9；只操作测试副本且已还原 | `rounds/round-38/review.md` |
+
+## 49. Round 39 欢迎问候光云（测试 @121，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 问题 | 旧问候气泡带向下三角尖角、固定一处弹出 + 线性淡出，与右飞轨迹无呼应；若直接锚定 0.46 轨迹点还会压住筛选控件（控件右缘 ≈841） | `rounds/round-39/plan.md` |
+| 方案 | 去尖角改柔光光晕光云；锚定右飞曲线 `trailAt=0.62` 下方 8px，并用 `mascotWelcomeSafeRight_` 避开标签/筛选器；`inStart=1460/inDur=520` 模糊+缩放回弹凝成，漂浮 16px/上浮 7px，`outStart=2400/outDur=540` 放大变模糊淡出 + 3 个光点下沉散去 | `rounds/round-39/impl-log.md` |
+| 逐帧核对 | 1536：1600 blur 4.93/scale .959 → 1980 峰值清晰（944–1069 × 79–134）→ 2450 起模糊上浮成光点 → 2990 完全消失；全程与 `.tab`/筛选控件零重叠；光点透明度 0→0.27→0.87→0.85→0.22→0；拼图与截图已逐张查看 | `rounds/round-39/test-report.md` |
+| 窄屏 | 1100 峰值 857–991 × 93–148；1038 峰值 866–990 × 91–146，均在控件右侧留白区、轨迹下方 | `rounds/round-39/test-report.md` |
+| 回归 | 自然播放 `active=false/landed=true/无 .top-welcome/raf=0/tasks=[]`；减弱动效 `played=true/active=false`；Console 0 error；静态 `checked 80 bad 0`；未写表格 | `rounds/round-39/test-report.md` |
+| 发布 | 克隆对比仅 2 文件差异；v120 初版→v121 调整后测试部署 @121；正式未推仍 v9 @9 | `rounds/round-39/review.md` |
