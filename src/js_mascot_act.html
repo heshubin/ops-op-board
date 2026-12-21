@@ -6,6 +6,8 @@
     D 惊吓比心（被吓一跳 → 捂脸偷看 → 害羞比心 → 开心挥手）
   由 JS rAF 驱动：逐帧切帧 + 位移/挤压拉伸/旋转 + 阴影缩放同步，播完自动回到静止；
   连点会立即打断上一组并重播。只跑 1.2–1.9 秒，空闲不占 rAF；减弱动效时直接跳过。
+  Round 36 起按需加载：4 组帧条素材不随首屏 HTML 下发，首屏稳定后的空闲时调用 apiGetMascotActs()
+  预取并缓存到 sessionStorage；首次点击若素材未到达则先挥手过渡，到达后自动播放动作。
   @author William.He
   @date 2026-12-21
 -->
@@ -93,11 +95,106 @@
     }
   ];
 
-  /** 点击动作运行状态（rAF 任务名 'act'，只在动作播放期间运行） */
-  const MASCOT_ACT = { active: false, group: null, start: 0, last: -1, endTimer: null };
+  /** 点击动作运行状态（rAF 任务名 'act'，只在动作播放期间运行；loaded/loading 为按需加载状态） */
+  const MASCOT_ACT = {
+    active: false, group: null, start: 0, last: -1, endTimer: null,
+    loaded: false, loading: false, pending: false, pendingAt: 0, attempts: 0
+  };
 
   /** 动作基准下移像素：页头高约 50px、小米 44px，留出上跳余量，保证峰值不顶出视口顶部 */
   const MASCOT_ACT_BASE_Y = 1.2;
+
+  /** 点击动作组素材的 sessionStorage 缓存键（同标签页刷新/二次打开不再请求） */
+  const MASCOT_ACT_STORE_KEY = 'ob.mascot.acts.v1';
+
+  /**
+   * 注入点击动作组的 CSS 变量（只做一次）。若之前有点击在等素材且未超时，注入后立刻播放一组动作。
+   * @param {string} css CSS 变量声明串
+   * @return {boolean} 是否注入成功
+   */
+  function mascotActInject_(css) {
+    const A = MASCOT_ACT;
+    if (A.loaded) {
+      return true;
+    }
+    if (!css || css.indexOf('--mascot-jump') !== 0 || css.indexOf('--mascot-act-d') < 0) {
+      return false;
+    }
+    const style = document.createElement('style');
+    style.id = 'mascot-act-style';
+    style.textContent = ':root {' + css + '}';
+    document.head.appendChild(style);
+    A.loaded = true;
+    A.loading = false;
+    const pending = A.pending && Date.now() - A.pendingAt < 6000;
+    A.pending = false;
+    if (pending) {
+      mascotPlayAct_();
+    }
+    return true;
+  }
+
+  /**
+   * 尝试使用 sessionStorage 缓存注入素材。
+   * @return {boolean} 是否命中缓存并注入成功
+   */
+  function mascotActFromCache_() {
+    try {
+      const css = sessionStorage.getItem(MASCOT_ACT_STORE_KEY);
+      return css ? mascotActInject_(css) : false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * 按需加载点击动作组素材：优先缓存，否则调用服务端 apiGetMascotActs，
+   * 成功后注入并缓存；失败最多重试 2 次；减弱动效时不加载。
+   * @return {void}
+   */
+  function mascotActLoad_() {
+    const A = MASCOT_ACT;
+    if (A.loaded || A.loading || mascotReduced_() || typeof callServer !== 'function') {
+      return;
+    }
+    if (mascotActFromCache_()) {
+      return;
+    }
+    A.loading = true;
+    callServer('apiGetMascotActs').then(function (css) {
+      A.loading = false;
+      if (mascotActInject_(css)) {
+        try {
+          sessionStorage.setItem(MASCOT_ACT_STORE_KEY, css);
+        } catch (e) {
+          // 隐私模式或存储配额不足时忽略缓存失败，不影响本次播放
+        }
+      } else if (A.attempts < 2) {
+        A.attempts++;
+        setTimeout(mascotActLoad_, 4000);
+      }
+    }).catch(function () {
+      A.loading = false;
+      if (A.attempts < 2) {
+        A.attempts++;
+        setTimeout(mascotActLoad_, 5000);
+      }
+    });
+  }
+
+  /** 首屏稳定后的空闲预取：延迟 1.2s + requestIdleCallback，避免抢占首屏渲染与看板数据请求 */
+  function mascotActSchedulePrefetch_() {
+    if (MASCOT_ACT.loaded || mascotReduced_() || mascotActFromCache_()) {
+      return;
+    }
+    setTimeout(function () {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(function () { mascotActLoad_(); }, { timeout: 2000 });
+      } else {
+        mascotActLoad_();
+      }
+    }, 1200);
+  }
 
   /**
    * 随机抽一组点击动作：不会连续两次抽到同一组。
@@ -161,6 +258,14 @@
   function mascotPlayAct_(index) {
     const H = MASCOT_HEAD;
     if (!H.stage || mascotReduced_() || H.syncing) {
+      return;
+    }
+    if (!MASCOT_ACT.loaded) {
+      // 素材尚未到达：先挥手过渡并触发按需加载，到达后（6 秒内）自动补播一组随机动作
+      MASCOT_ACT.pending = true;
+      MASCOT_ACT.pendingAt = Date.now();
+      mascotActLoad_();
+      mascotPlayWave_();
       return;
     }
     let g;
@@ -261,5 +366,13 @@
     if (!H.syncing) {
       mascotHeadScheduleBlink_();
     }
+  }
+
+  /* ===================== 初始化：命中缓存立即注入，否则首屏稳定后空闲预取 ===================== */
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mascotActSchedulePrefetch_);
+  } else {
+    mascotActSchedulePrefetch_();
   }
 </script>

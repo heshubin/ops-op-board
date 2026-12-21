@@ -584,3 +584,14 @@
 | 不裁切 | `MASCOT_ACT_BASE_Y=1.2px` + 幅度收敛；4 组逐 20ms 采样 `minTop 0.4~1.6 / maxBottom ≤49.1` | `rounds/round-35/test-report.md` |
 | 回归 | 8 连点 4 组全覆盖无连续重复、每次结束 `raf=0/tasks=[]/animCount=0`；快速连点打断；减弱动效点击无效；自然加载欢迎/空闲正常；静态 `checked 78 bad 0` | `rounds/round-35/test-report.md` |
 | 发布 | 线上克隆对比仅 5 文件差异；测试部署 @114→@115→@116；正式未推仍 v9 @9；只读未写表格 | `rounds/round-35/review.md` |
+
+## 46. Round 36 点击动作组按需加载（测试 @117，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 首屏减负 | 4 组动作条移出 `css_mascots.html`（364KB → 187KB，−177KB），冷启动就绪时 `loaded=false`、`--mascot-act-b` 为空、无 `style#mascot-act-style` | `rounds/round-36/test-report.md` |
+| 服务端接口 | 新增 `MascotActAssets.js`（177KB 常量）与 `apiGetMascotActs()`（`runApi_` + `requireViewer_` + `resolveSnapshotVisitor_`，只读不打开表格） | `rounds/round-36/impl-log.md` |
+| 空闲预取 + 缓存 | 就绪后 1.2s + `requestIdleCallback` 预取，4065ms 完成并写 `sessionStorage`（181039B）；再次刷新 1513ms 已由缓存同步注入；失败最多重试 2 次 | `rounds/round-36/test-report.md` |
+| 点击兜底 | 素材未到达时点击：先 `is-wave` 挥手并加载，到达（3.4s）后 `pending` 自动补播 `is-act` 随机动作，播完干净 | `rounds/round-36/test-report.md` |
+| 回归 | 减弱动效下不注入缓存/不请求/点击无动作；恢复后 `raf=0/tasks=[]/animCount=0`、时间轴 34 项、`updated` 正常、Console 0 error；静态 `checked 79 bad 0` | `rounds/round-36/test-report.md` |
+| 发布 | 线上克隆对比仅 4 文件差异；测试部署 @117；正式未推仍 v9 @9；只读未写表格 | `rounds/round-36/review.md` |

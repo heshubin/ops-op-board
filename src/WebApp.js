@@ -99,6 +99,20 @@ function apiBoardVersion() {
 }
 
 /**
+ * 页头吉祥物点击动作组的帧条素材（Round 36 按需加载）：返回 CSS 变量声明串。
+ * 不随首屏页面下发；前端首屏稳定后空闲预取并缓存到 sessionStorage，首次点击若未到达则先挥手过渡。
+ * 只读脚本常量，不打开表格。
+ *
+ * @return {Object} {ok, data: string} 或 {ok: false, error}
+ */
+function apiGetMascotActs() {
+  return runApi_('apiGetMascotActs', function (visitor) {
+    requireViewer_(visitor);
+    return MASCOT_ACT_ASSETS_CSS;
+  }, function () { return resolveSnapshotVisitor_(); });
+}
+
+/**
  * 保存例会基线（§8.4、Q8），只有管理员。
  *
  * @return {Object} {ok, data: {date, count, replaced, previousDate}} 或 {ok: false, error}
