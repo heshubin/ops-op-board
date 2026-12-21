@@ -628,3 +628,14 @@
 | 窄屏 | 1100 峰值 857–991 × 93–148；1038 峰值 866–990 × 91–146，均在控件右侧留白区、轨迹下方 | `rounds/round-39/test-report.md` |
 | 回归 | 自然播放 `active=false/landed=true/无 .top-welcome/raf=0/tasks=[]`；减弱动效 `played=true/active=false`；Console 0 error；静态 `checked 80 bad 0`；未写表格 | `rounds/round-39/test-report.md` |
 | 发布 | 克隆对比仅 2 文件差异；v120 初版→v121 调整后测试部署 @121；正式未推仍 v9 @9 | `rounds/round-39/review.md` |
+
+## 50. Round 40 问候光云贴合主飞行轨迹并与落位同步（测试 @122，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 诉求 | 「出现在小米飞行轨迹的主要路径区域，小米最终停留在右上角时文字再消失；自然、不突兀、有高级感和亲切感」 | `rounds/round-40/plan.md` |
+| 方案 | 问候光云时间改由 `WELCOME_TIME` 推导：`inStart=rightStart+120`（1780）、`inDur=460`（右飞时凝成）；`outStart=rightStart+rightDur-160`（2680）、`outDur=400` 至 `endAt=3080`（落位瞬间仍可见并随回弹散去）；`trailAt=0.56`、轨迹下方 10px；主副句错峰 130ms 凝出；光点改为向上轻扬；气泡暖白渐变 + 暖光阴影 | `rounds/round-40/impl-log.md` |
+| 逐帧核对 | 1536：T1850 op .20/blur 5.63 → T2050 凝成中（hi .96 / sub .22）→ T2200–2650 清晰（rect 884–1011 × 80–137，位于主轨迹 335→1331 中段下方，轨迹从气泡上方滑过）→ T2800 op .78 → T2880 已落位 op .5 → T3040 .028 → T3070 消失；全程 `hit` 为空；拼图与截图已逐张查看 | `rounds/round-40/test-report.md` |
+| 窄屏 | 1100/1038：峰值 864–991 × 100–157，命中控件右侧留白（控件右缘 841），不遮标签/筛选器 | `rounds/round-40/test-report.md` |
+| 回归 | 自然播放按 100ms 采样：1805 起显 → 2020–2700 满透明 → 落位后 2869 op .56 → 3070 消失；结束 `active=false/landed=true/无 .top-welcome/tasks=0/raf=0`；减弱动效 `played=true/active=false/无 .top-welcome`；Console 0 error；静态 `checked 80 bad 0`；未写表格 | `rounds/round-40/test-report.md` |
+| 发布 | 克隆对比仅 `css_mascot_3d.html`、`js_mascot_welcome.html` 2 文件差异；测试部署 @122；正式未推仍 v9 @9 | `rounds/round-40/review.md` |
