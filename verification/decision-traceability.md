@@ -541,3 +541,13 @@
 | 页头与其它局部动效 | 页头 42px 3D 小米：点击 360° 翻转跳跃（按帧实测 `rotateY 69°/-20px`，1.4s 后 `raf=0`）、指针倾斜 17° + 高光跟随、同步光环/轻摆、落位回弹；加载 3D 大米推车滑行 + 尘粒；庆祝 3D 举旗小米 3D 跃出 + Canvas 彩屑；全屏动画播完自动销毁 | `rounds/round-31/test-report.md` |
 | 降级与隔离 | `reduce` 下欢迎 `display:none`、点击/同步不唤醒 rAF、庆祝无画布；700 宽 `overflowX=0` 且跳过欢迎；四标签计数/视图正常；Console 0 error；只改 5 个展示层文件，未动数据/写回/权限逻辑 | `rounds/round-31/review.md` |
 | 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @101→@102→@103；截图 `v102-header-zoom.png`、`v103-greet(-zoom).png`、`v103-fly(-zoom).png`、`v102-loader(-zoom).png`、`v102-cheer(-zoom).png` 已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-31/test-report.md` |
+
+## 42. Round 32 吉祥物眨眼 / 挥手 / 快跑帧动画（测试 @106，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 帧动画素材 | Gemini 同会话生成 2 张 6 帧绿幕雪碧图（快跑循环、打招呼+眨眼+小跳），抠图切帧重排为等格动画条内联：`--mascot-run`（143×126/格）、`--mascot-wave`（201×162/格）；眨眼用同画布 inpaint 覆盖层 `--mascot-hero-blink / --mascot-dami-blink` 保证像素对齐 | `rounds/round-32/impl-log.md` |
+| 页头交互 | 44px 分层图：定时眨眼（3.6–6.4s）；点击触发 `is-wave` 6 帧挥手小跳（冻结 620ms 时动画条 `-216px` 第 5 格，`.hdr-wave` 可见 / `.hdr-idle` 隐藏，截图单帧无串格）；11–20s 主动挥手；指针倾斜/高光保留 | `rounds/round-32/test-report.md` |
+| 刷新快跑 | 删除 `.mascot-aura` 旧光环（DOM 0）；`setSyncing(true)` → `is-run` 快跑 6 帧循环 + 速度线；真实点击 `#btn-refresh` 更新于 10:30→10:35 且完成后 `raf=0/tasks=0/aura=false`；`setSyncing(false)` 时序：80ms `is-land` → 410ms `is-land is-wave` → 1410ms 静止 0fps | `rounds/round-32/test-report.md` |
+| 加载与降级 | 加载 3D 大米加眨眼层 + 加快滑行；`reduce` 下点击/同步保持普通态、`raf=0`、`.hdr-run/.hdr-wave` 计算样式 `display:none`；当前页 Console 0 error | `rounds/round-32/review.md` |
+| 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @105→@106；截图 `v106-wave-zoom.png`、`v106-run-zoom.png`、`v106-blink-zoom.png` 与预览 `run-strip-prev.png`、`wave-strip-prev.png`、`_preview_blink.png`、`_preview_dami_blink.png` 已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-32/test-report.md` |

@@ -1,0 +1,24 @@
+# Round 32 实现记录（眨眼 / 挥手小跳 / 快跑帧动画）
+
+- 日期：2026-12-21
+- **Gemini 生成（会话 `9d57929916836c9f`）**：
+  - `gem-run-sheet.png`（4096×683，6 帧，纯绿 `#00FF66`）：小米原地快跑循环，手脚交替、`> <` 笑眼张嘴；
+  - `gem-wave-sheet.png`（4096×683，6 帧）：站立 → 闭眼眨眼 → 抬手 → 挥手 → `> <` 跳起 → 落回。
+- **脚本（已归档 `rounds/round-32/scripts/`）**：
+  - `build_sprites.py`：色度键抠图 + 去绿溢色 + 连通域切 6 帧 + 同比例缩放 + 底部居中重排为等格动画条；产出 `run-strip.png`（858×126，单格 143×126）与 `wave-strip.png`（1206×162，单格 201×162），并输出浅底预览确认。
+  - `build_puppets.py` 的 `build_blink_overlay()`：对原图眼睛区域做 inpaint + 绘制闭眼弧，输出与主图同画布的透明覆盖层（`hero_wave_blink.png`、`dami_blink.png`），已验证与主图对齐无接缝（`_preview_blink.png`、`_preview_dami_blink.png`）。
+  - `gen_css_mascots_r31b.py`：重写 `src/css_mascots.html`，新增 `--mascot-hero-blink`（1KB）、`--mascot-dami-blink`（<1KB）、`--mascot-wave`（32KB）、`--mascot-run`（26KB），主图/眨眼层共用同一裁切框保证像素对齐；CSS 总计 149KB（内联 base64）。
+- **`src/index.html`**：页头 `#hdr-mascot` 去掉旧 `svg.mascot-aura`；`#hdr-mascot-rig` 内改为三层图：`.hdr-idle`（主图 + 眨眼层 + 高光）、`.hdr-wave`（挥手动画条）、`.hdr-run`（快跑动画条）+ `.hdr-speed` 三条速度线。
+- **`src/js_mascot_stage.html`**（重写页头段，733 行）：
+  - `MASCOT_HEAD` 精简为指针跟随 + 同步态；新增 `mascotPlayWave_()`（切 `is-wave` class，840ms 后复位）、`mascotHeadScheduleBlink_()`（3.6–6.4s 随机眨眼 150ms）、`mascotHeadScheduleWave_()`（11–20s 随机主动挥手）；
+  - `mascotSetSyncing_(on)`：开启时清掉挥手/眨眼/落位并加 `is-run`（不再加旧光环）；结束时 `mascotHeadLand_()` 回弹 + 360ms 后挥手一次；
+  - `mascotHeadFrame_()` 只保留指针 3D 跟随（旋转 + 位移 + 阴影缩放），无活动即停 rAF；
+  - 加载：`mascotMakeStage_()` 骨架增加 `.mascot-blink` 层；`mascotLoaderFrame_()` 每 1.9s 切 150ms `is-blink`，滑行频率提到 14.5，保留尘粒/高光；
+  - 庆祝与欢迎接口不变。
+- **`src/css_mascot_3d.html`**：
+  - 页头 44px；新增 `.hdr-figure` 分层、`is-blink` 显示眨眼层、6 格动画条 `mascot-strip` 关键帧（逐格 `translateX(-k×16.6667%)`，合成层动画）、`.is-wave` 弹跳（`hdr-wave-pop`）、`.is-run` 颠动（`hdr-run-jitter`）+ 速度线（`hdr-speed-dash`）、`.is-land` 回弹（`hdr-land-bounce`）；
+  - 删除全部 `.mascot-aura` / `@keyframes mascot-aura-spin`；`.hdr-wave/.hdr-run` 加 `overflow:hidden` 防动画条串格；
+  - 加载 `.sk-mascot .mascot-blink` 显示大米眨眼层；
+  - 减弱动效：帧动画条/速度线/眨眼层全部 `display:none` 且 `animation:none`。
+- 静态检查：`checked 77 bad 0`、`index include count: 42`。
+- 发布（仅测试）：`clasp push --force` → `clasp version`（v105 首版、v106 修复动画条溢出裁切）→ 固定测试部署 `-V 105 → 106`；正式未推，仍 v9 @9。
