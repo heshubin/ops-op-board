@@ -550,4 +550,15 @@
 | 页头交互 | 44px 分层图：定时眨眼（3.6–6.4s）；点击触发 `is-wave` 6 帧挥手小跳（冻结 620ms 时动画条 `-216px` 第 5 格，`.hdr-wave` 可见 / `.hdr-idle` 隐藏，截图单帧无串格）；11–20s 主动挥手；指针倾斜/高光保留 | `rounds/round-32/test-report.md` |
 | 刷新快跑 | 删除 `.mascot-aura` 旧光环（DOM 0）；`setSyncing(true)` → `is-run` 快跑 6 帧循环 + 速度线；真实点击 `#btn-refresh` 更新于 10:30→10:35 且完成后 `raf=0/tasks=0/aura=false`；`setSyncing(false)` 时序：80ms `is-land` → 410ms `is-land is-wave` → 1410ms 静止 0fps | `rounds/round-32/test-report.md` |
 | 加载与降级 | 加载 3D 大米加眨眼层 + 加快滑行；`reduce` 下点击/同步保持普通态、`raf=0`、`.hdr-run/.hdr-wave` 计算样式 `display:none`；当前页 Console 0 error | `rounds/round-32/review.md` |
-| 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @105→@106；截图 `v106-wave-zoom.png`、`v106-run-zoom.png`、`v106-blink-zoom.png` 与预览 `run-strip-prev.png`、`wave-strip-prev.png`、`_preview_blink.png`、`_preview_dami_blink.png` 已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-32/test-report.md` |
+| 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @105→@106；截图 `v109-wave-zoom.png`、`v106-run-zoom.png`、`v106-blink-zoom.png` 与预览 `run-strip-prev.png`、`wave-strip-prev.png`、`_preview_blink.png`、`_preview_dami_blink.png` 已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-32/test-report.md` |
+
+## 43. Round 33 动画细腻化（测试 @110，正式未推）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 更多动作与帧数 | Gemini 同会话生成 3 张 8 帧雪碧图：8 帧快跑、8 帧跳跃+空中转身一圈+落地挥手、8 帧大米推车小跑+眨眼；等格切分保留垂直偏移（起跳高度不丢），资源 `--mascot-run/jump/dami-run` 内联（CSS 200KB） | `rounds/round-33/impl-log.md` |
+| 速度线后置 | `.hdr-speed` 移到 DOM 最前且 `z-index:0`，人物层 `z-index:1`；加脚下尘团；截图 `v108-run-zoom.png` 确认飞影/尘团在小米身后 | `rounds/round-33/test-report.md` |
+| 点击跳跃转身 | 点击触发 `is-jump`，冻结 560ms 动画条 `-200px` 显示背侧转身帧；`v108/v109-jump-zoom.png` 可见腾空转身；v110 `figTop=+1、overflowX=0` 不切屏 | `rounds/round-33/test-report.md` |
+| 加载大米与提示文字 | 加载卡改为 8 帧推车动画（冻结 320ms 显示第 4 格眨眼帧）+ 尘粒；`LOADING_STAGE_SWITCH_MS 1800→2800`；截图 `v108-loader-zoom.png` | `rounds/round-33/test-report.md` |
+| 欢迎双段转身飞行 | 起点 `(1152,101)` → Logo 旁转身点 `(335,89)` → 页头 `(1220,26)`，两段长 818/889px；T=1160 `face=0.383`、光环 0.83；T=1900 `face=-1` 朝右飞行；截图 `v108-turn-zoom.png`、`v108-right-zoom.png`；落位触发 is-land，3.1s 后 DOM 清理、0fps | `rounds/round-33/test-report.md` |
+| 验证与发布 | 静态 `checked 77 bad 0`、`index include count: 42`；测试部署 @108→@109→@110；截图 `v108-run-zoom.png`、`v108-jump-zoom.png`、`v109-jump-zoom.png`、`v108-loader-zoom.png`、`v108-turn-zoom.png`、`v108-right-zoom.png` 与 3 张素材预览已逐张查看；只读未写表格；正式未推，仍 v9 @9 | `rounds/round-33/review.md` |

@@ -20,12 +20,12 @@
   .hdr-mascot { width: 44px; height: 44px; margin: -7px 0; perspective: 260px; cursor: pointer; opacity: .97;
     transition: opacity var(--t-fast) var(--ease); }
   .hdr-mascot .mascot-rig { transform-origin: 50% 78%; }
-  .hdr-figure { position: absolute; inset: 0; display: block; pointer-events: none; opacity: 0; }
+  .hdr-figure { position: absolute; inset: 0; display: block; pointer-events: none; opacity: 0; z-index: 1; }
   .hdr-figure .mascot-art, .hdr-figure .mascot-blink, .hdr-figure .mascot-sheen,
-  .hdr-wave .strip-anim, .hdr-run .strip-anim { position: absolute; left: 0; top: 0; background-repeat: no-repeat;
-    background-position: center; background-size: contain; }
+  .hdr-wave .strip-anim, .hdr-jump .strip-anim, .hdr-run .strip-anim { position: absolute; left: 0; top: 0;
+    background-repeat: no-repeat; background-position: center; background-size: contain; }
   .hdr-idle { opacity: 1; }
-  .hdr-mascot.is-wave .hdr-idle, .hdr-mascot.is-run .hdr-idle { opacity: 0; }
+  .hdr-mascot.is-wave .hdr-idle, .hdr-mascot.is-jump .hdr-idle, .hdr-mascot.is-run .hdr-idle { opacity: 0; }
   .hdr-idle .mascot-art { width: 100%; height: 100%; background-image: var(--mascot-hero);
     filter: drop-shadow(0 2px 3px rgba(16, 24, 40, .16)); }
   .hdr-idle .mascot-blink { width: 100%; height: 100%; background-image: var(--mascot-hero-blink); opacity: 0; }
@@ -39,26 +39,39 @@
   .hdr-mascot.is-wave .hdr-idle .mascot-sheen { opacity: 0; }
   .hdr-mascot .mascot-shadow { width: 26px; height: 6px; margin-left: -13px; bottom: 0; }
   /* 6 格动画条：transform 逐格平移，纯合成层动画 */
-  .hdr-wave, .hdr-run { overflow: hidden; border-radius: 8px; }
-  .hdr-wave { left: 50%; top: 50%; right: auto; bottom: auto; width: 54px; height: 43.5px; transform: translate(-50%, -52%); }
-  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 49px; height: 43.2px; transform: translate(-50%, -54%); }
-  .hdr-wave .strip-anim, .hdr-run .strip-anim { right: auto; bottom: auto; width: 600%; height: 100%;
-    background-size: 100% 100%; transform: translateX(0); will-change: transform; }
-  .hdr-wave .strip-anim { background-image: var(--mascot-wave);
-    animation: mascot-strip .82s linear 1 both; animation-play-state: paused; }
-  .hdr-run .strip-anim { background-image: var(--mascot-run);
-    animation: mascot-strip .62s linear infinite; animation-play-state: paused; }
-  .hdr-mascot.is-wave .hdr-wave { opacity: 1; }
-  .hdr-mascot.is-wave .hdr-wave .strip-anim { animation-play-state: running; }
-  .hdr-mascot.is-run .hdr-run { opacity: 1; }
+  .hdr-wave, .hdr-jump, .hdr-run { overflow: hidden; border-radius: 8px; }
+  .hdr-wave { left: 50%; top: 50%; right: auto; bottom: auto; width: 52px; height: 44.1px; transform: translate(-50%, -52%); }
+  .hdr-jump { left: 50%; top: 50%; right: auto; bottom: auto; width: 46px; height: 40.9px; transform: translate(-50%, -50%); }
+  .hdr-run { left: 50%; top: 50%; right: auto; bottom: auto; width: 49px; height: 43px; transform: translate(-50%, -54%); }
+  .hdr-wave .strip-anim, .hdr-jump .strip-anim, .hdr-run .strip-anim { right: auto; bottom: auto;
+    height: 100%; background-size: 100% 100%; transform: translateX(0); will-change: transform; }
+  .hdr-wave .strip-anim { width: 600%; background-image: var(--mascot-wave);
+    animation: mascot-strip-6 .8s linear 1 both; animation-play-state: paused; }
+  .hdr-jump .strip-anim { width: 800%; background-image: var(--mascot-jump);
+    animation: mascot-strip-8 1.08s linear 1 both; animation-play-state: paused; }
+  .hdr-run .strip-anim { width: 800%; background-image: var(--mascot-run);
+    animation: mascot-strip-8 .72s linear infinite; animation-play-state: paused; }
+  .hdr-mascot.is-wave .hdr-wave, .hdr-mascot.is-jump .hdr-jump, .hdr-mascot.is-run .hdr-run { opacity: 1; }
+  .hdr-mascot.is-wave .hdr-wave .strip-anim,
+  .hdr-mascot.is-jump .hdr-jump .strip-anim,
   .hdr-mascot.is-run .hdr-run .strip-anim { animation-play-state: running; }
-  @keyframes mascot-strip {
+  @keyframes mascot-strip-6 {
     0%, 16.6% { transform: translateX(0); }
     16.7%, 33.2% { transform: translateX(-16.6667%); }
     33.3%, 49.9% { transform: translateX(-33.3333%); }
     50%, 66.5% { transform: translateX(-50%); }
     66.6%, 83.2% { transform: translateX(-66.6667%); }
     83.3%, 100% { transform: translateX(-83.3333%); }
+  }
+  @keyframes mascot-strip-8 {
+    0%, 12.4% { transform: translateX(0); }
+    12.5%, 24.9% { transform: translateX(-12.5%); }
+    25%, 37.4% { transform: translateX(-25%); }
+    37.5%, 49.9% { transform: translateX(-37.5%); }
+    50%, 62.4% { transform: translateX(-50%); }
+    62.5%, 74.9% { transform: translateX(-62.5%); }
+    75%, 87.4% { transform: translateX(-75%); }
+    87.5%, 100% { transform: translateX(-87.5%); }
   }
   /* 挥手小跳：整体轻微弹跳与倾斜，叠加在帧动画之上 */
   .hdr-mascot.is-wave .hdr-wave { animation: hdr-wave-pop .82s var(--ease) both; }
@@ -69,6 +82,16 @@
     74% { transform: translate(-50%, -58%) scale(1.05) rotate(1.5deg); }
     100% { transform: translate(-50%, -52%) scale(1) rotate(0deg); }
   }
+  /* 点击：8 帧跳跃 + 空中转身一圈 + 落地挥手，叠加起跳弧线与落地缓冲 */
+  .hdr-mascot.is-jump .hdr-jump { animation: hdr-jump-hop 1.08s cubic-bezier(.3, .1, .3, 1) both; }
+  @keyframes hdr-jump-hop {
+    0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    18% { transform: translate(-50%, -49%) scale(1.03, .95) rotate(-1deg); }
+    34% { transform: translate(-50%, -54%) scale(.98, 1.03) rotate(1deg); }
+    52% { transform: translate(-50%, -58%) scale(1.01, 1) rotate(2deg); }
+    72% { transform: translate(-50%, -52%) scale(1.02, .97) rotate(-.6deg); }
+    86% { transform: translate(-50%, -50%) scale(.99, 1.01) rotate(0deg); }
+  }
   /* 刷新快跑：原地奔跑帧循环 + 速度线 + 轻微前后颠动 */
   .hdr-mascot.is-run .hdr-run { animation: hdr-run-jitter .3s ease-in-out infinite alternate; }
   @keyframes hdr-run-jitter {
@@ -76,7 +99,7 @@
     to { transform: translate(-50%, -57%) rotate(1.5deg) scale(1.015, .99); }
   }
   .hdr-speed { position: absolute; left: -18px; top: 50%; width: 32px; height: 28px; margin-top: -4px; opacity: 0;
-    pointer-events: none; transition: opacity .12s linear; }
+    pointer-events: none; transition: opacity .12s linear; z-index: 0; }
   .hdr-mascot.is-run .hdr-speed { opacity: 1; }
   .hdr-speed i { position: absolute; height: 2px; border-radius: 2px; opacity: 0;
     background: linear-gradient(90deg, rgba(245, 158, 11, 0), rgba(245, 158, 11, .9)); }
@@ -89,6 +112,16 @@
     28% { opacity: .95; }
     100% { transform: translateX(-14px) scaleX(1); opacity: 0; }
   }
+  /* 脚下小尘团：留在人物后面，比速度线更柔和 */
+  .hdr-speed b { position: absolute; bottom: -2px; width: 5px; height: 5px; border-radius: 50%; opacity: 0;
+    background: rgba(176, 188, 204, .85); }
+  .hdr-speed b:nth-of-type(1) { left: 18px; animation: hdr-dust .58s linear infinite; }
+  .hdr-speed b:nth-of-type(2) { left: 28px; animation: hdr-dust .58s .29s linear infinite; }
+  @keyframes hdr-dust {
+    0% { transform: translate(0, 0) scale(.5); opacity: 0; }
+    26% { opacity: .8; }
+    100% { transform: translate(-18px, -7px) scale(1.5); opacity: 0; }
+  }
   /* 落位回弹（欢迎落位 / 刷新结束） */
   .hdr-mascot.is-land .hdr-idle { animation: hdr-land-bounce .5s cubic-bezier(.22, .9, .32, 1.08) both; }
   @keyframes hdr-land-bounce {
@@ -98,27 +131,16 @@
     100% { transform: translateY(0) scale(1, 1); }
   }
 
-  /* ===== 2. 冷启动骨架：3D 大米推车滑行 + 高光扫过 + Canvas 尘粒 ===== */
-  .sk-mascot { width: 96px; height: 88px; margin: -14px -8px -14px -12px; perspective: 220px; }
-  .sk-mascot .mascot-art { background-image: var(--mascot-dami);
+  /* ===== 2. 冷启动骨架：3D 大米推车 8 帧小跑（带眨眼表情）+ 轻微颠动 + Canvas 尘粒 ===== */
+  .sk-mascot { width: 96px; height: 84px; margin: -12px -8px -12px -10px; }
+  .sk-mascot .sk-figure { position: absolute; left: 50%; top: 50%; width: 88px; height: 86px;
+    transform: translate(-50%, -52%); overflow: hidden; border-radius: 14px;
     filter: drop-shadow(0 4px 5px rgba(16, 24, 40, .12)); }
-  .sk-mascot .mascot-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
-    background: linear-gradient(105deg, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, 0) 64%);
-    background-size: 260% 100%; background-position: 130% 0;
-    -webkit-mask: var(--mascot-dami) no-repeat center / contain;
-    mask: var(--mascot-dami) no-repeat center / contain;
-    animation: mascot-sheen-loop 1.65s ease-in-out infinite; }
-  @keyframes mascot-sheen-loop {
-    0% { background-position: 130% 0; opacity: 0; }
-    16% { opacity: .8; }
-    58% { background-position: -30% 0; opacity: .8; }
-    68%, 100% { background-position: -30% 0; opacity: 0; }
-  }
-  .sk-mascot .mascot-blink { position: absolute; inset: 0; opacity: 0;
-    background: var(--mascot-dami-blink) no-repeat center / contain; }
-  .sk-mascot.is-blink .mascot-blink { opacity: 1; }
-  .sk-mascot .mascot-shadow { width: 58px; height: 10px; margin-left: -29px; bottom: 3px; }
-  .mascot-dust { position: absolute; left: 0; bottom: 10px; width: 42px; height: 24px; pointer-events: none; }
+  .sk-mascot .sk-figure .strip-anim { position: absolute; left: 0; top: 0; width: 800%; height: 100%;
+    background: var(--mascot-dami-run) no-repeat 0 0 / 100% 100%;
+    transform: translateX(0); will-change: transform; animation: mascot-strip-8 .8s linear infinite; }
+  .sk-mascot .mascot-shadow { width: 62px; height: 10px; margin-left: -31px; bottom: 1px; }
+  .mascot-dust { position: absolute; left: 4px; bottom: 8px; width: 42px; height: 24px; pointer-events: none; }
 
   /* ===== 3. 完成轻庆祝：3D 举旗小米（立体跃出 + 软胶回弹 + 高光扫过）+ 金色星芒 ===== */
   .toast-cheer { position: absolute; left: 2px; top: 50%; width: 56px; height: 56px; margin-top: -28px;
@@ -238,12 +260,16 @@
   .top-trail .trail-dot { opacity: 0; }
   .top-fly { position: absolute; left: 0; top: 0; width: 110px; height: 78px; transform-origin: 50% 50%;
     will-change: transform, opacity; opacity: 0; z-index: 1; }
-  .top-fly .mascot-art { background-image: var(--mascot-fly); transform: scaleX(-1);
+  .top-fly .mascot-art { background-image: var(--mascot-fly); transform: scaleX(var(--face, 1));
     filter: drop-shadow(0 8px 10px rgba(16, 24, 40, .16)); }
-  .top-fly .mascot-sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; transform: scaleX(-1);
+  .top-fly .mascot-sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+    transform: scaleX(var(--face, 1));
     background: radial-gradient(circle at var(--sheen-x, 30%) var(--sheen-y, 34%), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 40%);
     -webkit-mask: var(--mascot-fly) no-repeat center / contain;
     mask: var(--mascot-fly) no-repeat center / contain; }
+  .top-ring { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+    border: 2px solid rgba(245, 158, 11, .78); pointer-events: none; opacity: 0;
+    box-shadow: 0 0 16px rgba(245, 158, 11, .42), inset 0 0 10px rgba(255, 255, 255, .7); }
   .top-greeting { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 8px 13px 9px;
     border-radius: 14px; background: rgba(255, 255, 255, .84);
     -webkit-backdrop-filter: blur(10px) saturate(1.25); backdrop-filter: blur(10px) saturate(1.25);
@@ -258,12 +284,13 @@
 
   /* ===== 7. 减弱动效偏好：静态 3D 图保留，所有动画与顶部欢迎全部关闭 ===== */
   @media (prefers-reduced-motion: reduce) {
-    .hdr-mascot, .hdr-idle .mascot-sheen, .hdr-wave, .hdr-wave .strip-anim, .hdr-run, .hdr-run .strip-anim,
-    .hdr-speed, .hdr-speed i, .sk-mascot .mascot-sheen, .toast-cheer .mascot-rig, .toast-cheer .mascot-sheen,
+    .hdr-mascot, .hdr-idle .mascot-sheen, .hdr-wave, .hdr-wave .strip-anim, .hdr-jump, .hdr-jump .strip-anim,
+    .hdr-run, .hdr-run .strip-anim, .hdr-speed, .hdr-speed i, .hdr-speed b, .sk-mascot .sk-figure,
+    .sk-mascot .sk-figure .strip-anim, .toast-cheer .mascot-rig, .toast-cheer .mascot-sheen,
     .toast-cheer .mascot-shadow, .toast-spark, .tl-empty::before, .risk-all-clear::before {
       animation: none !important; transition: none !important; }
-    .hdr-wave, .hdr-run, .hdr-speed, .hdr-idle .mascot-sheen, .hdr-idle .mascot-blink, .sk-mascot .mascot-sheen,
-    .sk-mascot .mascot-blink, .toast-cheer .mascot-sheen, .toast-cheer .mascot-blink, .mascot-dust, .toast-spark {
+    .hdr-wave, .hdr-jump, .hdr-run, .hdr-speed, .hdr-idle .mascot-sheen, .hdr-idle .mascot-blink,
+    .toast-cheer .mascot-sheen, .toast-cheer .mascot-blink, .mascot-dust, .toast-spark, .top-ring {
       display: none; }
     .toast-cheer .mascot-rig { opacity: 1 !important; transform: none !important; }
     .toast-cheer .mascot-shadow { opacity: .8 !important; transform: none !important; }

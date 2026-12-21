@@ -200,24 +200,39 @@
     }
   }
 
-  /** 点击页头小米：播放一次「挥手 + 开心小跳」帧动画（同步中或欢迎期间不抢戏） */
+  /** 点击页头小米：播放一次「起跳 + 空中转身一圈 + 落地挥手」帧动画（同步中或欢迎期间不抢戏） */
   function mascotHeadClick_() {
     const H = MASCOT_HEAD;
     if (mascotReduced_() || H.syncing || document.body.classList.contains('is-welcome')) {
       return;
     }
-    mascotPlayWave_();
+    mascotPlayJump_();
   }
 
-  /** 播放一次挥手小跳帧动画（6 帧，约 0.82 秒），播完回到静止并继续眨眼 */
+  /** 播放一次跳跃转身帧动画（8 帧，约 1.08 秒），播完回到静止并继续眨眼 */
+  function mascotPlayJump_() {
+    const H = MASCOT_HEAD;
+    if (!H.stage || mascotReduced_() || H.syncing) {
+      return;
+    }
+    clearTimeout(H.waveEndTimer);
+    H.stage.classList.remove('is-blink', 'is-wave', 'is-jump');
+    void H.stage.offsetWidth;
+    H.stage.classList.add('is-jump');
+    H.waveEndTimer = setTimeout(function () {
+      H.stage.classList.remove('is-jump');
+      mascotHeadScheduleBlink_();
+    }, 1120);
+  }
+
+  /** 播放一次挥手小跳帧动画（6 帧，约 0.8 秒），播完回到静止并继续眨眼 */
   function mascotPlayWave_() {
     const H = MASCOT_HEAD;
     if (!H.stage || mascotReduced_() || H.syncing) {
       return;
     }
     clearTimeout(H.waveEndTimer);
-    H.stage.classList.remove('is-blink');
-    H.stage.classList.remove('is-wave');
+    H.stage.classList.remove('is-blink', 'is-wave', 'is-jump');
     void H.stage.offsetWidth;
     H.stage.classList.add('is-wave');
     H.waveEndTimer = setTimeout(function () {
@@ -247,7 +262,8 @@
     clearTimeout(H.waveTimer);
     H.waveTimer = setTimeout(function () {
       const busy = !H.stage || document.hidden || H.syncing || mascotReduced_() ||
-        document.body.classList.contains('is-welcome') || H.stage.classList.contains('is-wave');
+        document.body.classList.contains('is-welcome') || H.stage.classList.contains('is-wave') ||
+        H.stage.classList.contains('is-jump');
       if (!busy) {
         mascotPlayWave_();
       }
@@ -329,7 +345,7 @@
       H.cy = 0;
       clearTimeout(H.waveDelayTimer);
       clearTimeout(H.waveEndTimer);
-      H.stage.classList.remove('is-blink', 'is-wave', 'is-land');
+      H.stage.classList.remove('is-blink', 'is-wave', 'is-jump', 'is-land');
       H.stage.classList.add('is-run');
       if (H.rig) {
         H.rig.style.transform = '';
@@ -386,8 +402,13 @@
    * @return {HTMLElement} 舞台节点
    */
   function mascotMakeLoader_() {
-    const stage = mascotMakeStage_('sk-mascot');
-    stage.appendChild(el('canvas', 'mascot-dust'));
+    const stage = el('span', 'mascot-stage sk-mascot');
+    stage.setAttribute('aria-hidden', 'true');
+    const rig = el('span', 'mascot-rig');
+    const fig = el('span', 'sk-figure');
+    fig.appendChild(el('span', 'strip-anim'));
+    rig.appendChild(fig);
+    append(stage, [el('span', 'mascot-shadow'), rig, el('canvas', 'mascot-dust')]);
     return stage;
   }
 
@@ -430,9 +451,6 @@
     L.started = false;
     L.particles = [];
     mascotSleep_('loader');
-    if (L.stage) {
-      L.stage.classList.remove('is-blink');
-    }
     if (L.rig) {
       L.rig.style.transform = '';
     }
@@ -461,20 +479,16 @@
       mascotStopLoader_();
       return;
     }
-    const w = ts / 1000 * 14.5;
+    const w = ts / 1000 * 16.5;
     const sw = Math.sin(w);
     const lift = Math.abs(sw);
-    if (L.stage) {
-      L.stage.classList.toggle('is-blink', (ts % 1900) < 150);
-    }
     if (L.rig) {
-      L.rig.style.transform = 'translate3d(' + (1.6 * sw).toFixed(2) + 'px,' + (-3.4 * lift).toFixed(2) +
-        'px,0) rotateZ(' + (2.4 * sw).toFixed(2) + 'deg) rotateY(' + (7 * Math.sin(w * 0.5)).toFixed(2) +
-        'deg) scale(' + (1 - 0.015 * lift).toFixed(3) + ',' + (1 + 0.022 * lift).toFixed(3) + ')';
+      L.rig.style.transform = 'translate3d(' + (1.2 * sw).toFixed(2) + 'px,' + (-1.7 * lift).toFixed(2) +
+        'px,0) rotateZ(' + (0.9 * sw).toFixed(2) + 'deg)';
     }
     if (L.shadow) {
-      L.shadow.style.transform = 'scale(' + (1 - 0.12 * lift).toFixed(3) + ')';
-      L.shadow.style.opacity = (0.95 - 0.32 * lift).toFixed(2);
+      L.shadow.style.transform = 'scale(' + (1 - 0.08 * lift).toFixed(3) + ')';
+      L.shadow.style.opacity = (0.95 - 0.2 * lift).toFixed(2);
     }
     if (!L.ctx || !L.canvas) {
       return;

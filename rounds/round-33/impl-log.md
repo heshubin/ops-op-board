@@ -1,0 +1,30 @@
+# Round 33 实现记录（动画细腻化）
+
+- 日期：2026-12-21
+- **Gemini 生成（会话 `9d57929916836c9f`，全部 8 帧 4096×512 纯绿背景）**：
+  - `gem-run8-sheet.png`：8 帧原地快跑，迈步更大、双臂前后摆、围巾后飘、`> <` 笑眼张嘴；
+  - `gem-jump-sheet.png`：8 帧「下蹲 → 起跳举臂 → 腾空 → 侧面转身 → 背侧转身 → 转回正面张开双臂 → 落地微蹲 → 起身眯眼挥手」；
+  - `gem-dami-sheet.png`：8 帧「大米推车小跑」，双腿交替、推车前行、含眨眼帧。
+- **切帧脚本**（`rounds/round-33/scripts/`）：
+  - 等格切分 `grid_strip`（写入 `build_sprites.py` 同思路脚本调用）：整图色度键去绿溢色 → 按 8/6 等分 → 取所有帧的联合包围盒（保留每帧相对垂直偏移，起跳高度不丢）→ 同比例裁边缩放 → 横向拼接；
+  - 产出：`run8-strip.png`（912×100，单格 114×100）、`jump-strip.png`（1136×126，单格 142×126）、`dami-strip.png`（720×88，单格 90×88）、`wave-strip.png`（792×112，单格 132×112）。
+- **资源**：`gen_css_mascots_r31c.py` 重写 `src/css_mascots.html`：新增 `--mascot-jump`、`--mascot-dami-run`，替换 `--mascot-run` 为 8 帧版；WebP q70（大米条 q62）；CSS 总计 200KB，无外链。
+- **`src/index.html`**：`#hdr-mascot-rig` 内 `.hdr-speed` 移到最前并新增 2 个尘团 `<b>`；新增 `.hdr-figure.hdr-jump`。
+- **`src/ConstantsUiUx3.js`**：`LOADING_STAGE_SWITCH_MS: 1800 → 2800`（加载提示多显示 1 秒）。
+- **`src/css_mascot_3d.html`**：
+  - `.hdr-figure z-index:1`、`.hdr-speed z-index:0`（速度线/尘团在人物背后）；新增 `.hdr-speed b` 尘团动画 `hdr-dust`；
+  - `.hdr-jump`（46×40.9，`overflow:hidden`）+ `mascot-strip-8`（8 格 `translateX(-k×12.5%)`）+ `.is-jump` 的 `hdr-jump-hop` 1.08s（最大上移 -58%，`figTop` 实测 +1px 不顶出屏幕）；
+  - `.hdr-run` 改用 `mascot-strip-8` 0.72s 循环；`.hdr-wave` 沿用 `mascot-strip-6` 0.8s；
+  - 加载改为 `.sk-mascot .sk-figure .strip-anim`（800% 宽，`mascot-strip-8` 0.8s 无限循环），移除旧静态大米/眨眼/高光蒙版样式；
+  - 顶部欢迎新增 `.top-ring` 转身光环；`.top-fly .mascot-art/.mascot-sheen` 朝向改为 `scaleX(var(--face, 1))`；
+  - 减弱动效块同步加入 `.hdr-jump`、`.sk-figure`、`.hdr-speed b`、`.top-ring`。
+- **`src/js_mascot_stage.html`**：
+  - 新增 `mascotPlayJump_()`（点击触发 `is-jump` 1.12s 后复位）；`mascotPlayWave_` / `mascotHeadScheduleWave_` / `mascotSetSyncing_` 清理 `is-jump`；
+  - 加载：`mascotMakeLoader_` 改为 `shadow + rig(.sk-figure > .strip-anim) + canvas.mascot-dust`；`mascotLoaderFrame_` 去掉旧旋转/眨眼逻辑，改为轻微 `translate/rotateZ` 颠动 + 尘粒；`stopLoader` 移除旧 blink 清理。
+- **`src/js_mascot_welcome.html`**（重写，431 行）：
+  - `WELCOME_TIME = { pop:420, leftStart:140, leftDur:900, turnDur:320, rightStart:1360, rightDur:1150, endAt:2960 }`；
+  - 几何：1440 实测 `bandH=147`、起点 `(1152,101)`、转身点 `(335,89)`（`.brand` 右侧 34px）、页头目标 `(1220,26)`、左右段长 818 / 889px；
+  - `mascotPathPose_` 按切线计算倾角并自动处理朝左/朝右（左飞时 `ang += 180`）；转身阶段 `face = cos(πu)` 由 1 → -1，配 `-8px` 上浮、`+12%` 弹性缩放、光环 `opacity 0.83 / scale 0.45→1.5`；
+  - 轨迹用临时 `<path>` 求两段长度，合并 `d` 后按「左段进度 / 转身 / 右段进度」分段描出；8 颗星点按归一化弧长位置依次点亮；气泡固定在 `x=822,y=55` 空白处，180ms 弹入、2100ms 起淡出；落位触发 `headLand()`（回弹 + 挥手）。
+- 静态检查：`checked 77 bad 0`、`index include count: 42`。
+- 发布（仅测试）：`clasp version` v108（主体）→ v109（跳跃收敛）→ v110（跳跃帧尺寸微调，避免顶出页头）；固定测试部署 `-V 108 → 109 → 110`；正式未推，仍 v9 @9。

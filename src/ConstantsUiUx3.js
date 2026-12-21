@@ -48,7 +48,7 @@ function ux3UiConstants_() {
     POP_EDGE_PX: 8,
     POP_OFFSET_PX: 6,
     // 交互趣味（Round 28）：冷启动第一段加载文案停留多久切第二段；完成庆祝的连击窗口、连击起点与彩屑数量
-    LOADING_STAGE_SWITCH_MS: 1800,
+    LOADING_STAGE_SWITCH_MS: 2800,
     CELEBRATE_COMBO_WINDOW_MS: 15000,
     CELEBRATE_COMBO_MIN: 3,
     CELEBRATE_CONFETTI: 12,
