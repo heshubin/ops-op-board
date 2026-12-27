@@ -101,7 +101,7 @@ function debugBoardSummary() {
   requireAdmin_();
   const board = computeBoard_();
   const displayed = board.opItems.filter(function (item) { return item.rules.length > 0; });
-  const risks = buildRisks_(displayed, board.ctx);
+  const risks = buildRisks_(displayed, board.ctx, board.opItems);
   const ruleHits = {};
   Object.keys(DISPLAY_RULES).forEach(function (key) { ruleHits[DISPLAY_RULES[key]] = []; });
   displayed.forEach(function (item) {
@@ -161,8 +161,8 @@ function describeItem_(item) {
  * @return {Object} 编号和风险的附加信息
  */
 function describeRisk_(risk, items) {
-  const item = items.find(function (it) { return it.id === risk.itemId; });
-  return Object.assign({ number: item ? item.number : '' }, risk, { itemId: undefined });
+  const item = items.find(function (it) { return it.id === risk.itemId; }) || risk.item;
+  return Object.assign({ number: item ? item.number : '' }, risk, { itemId: undefined, item: undefined });
 }
 
 /**

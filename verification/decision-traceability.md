@@ -650,3 +650,16 @@
 | 不裁切 | 逐 10ms 扫 4 组动作 box，最顶时刻截图可见像素 top：spin 1、double-bounce 4、backflip 1、peekaboo 2（均 ≥0）；maxBottom ≤49.18 < 52 页头 | `rounds/round-41/test-report.md` |
 | 切换回归 | 真实点击：is-act 期间 w=43/h=45.95/baseY 生效；结束后 60ms 内 class/inline 样式清空、idle opacity 1、tasks 0；同步 run→is-land→is-wave→2.6s 后 tasks=[]、raf=0；减弱动效 skip；Console 0 error；静态 `checked 80 bad 0` | `rounds/round-41/test-report.md` |
 | 发布 | 克隆对比仅 `css_mascot_3d.html`、`js_mascot_act.html` 2 文件差异；测试部署 @123；经主人确认后 2026-12-22 push origin/main（ec7a2d2）并发布正式：创建 version 11、正式部署 @11，复克隆正式项目 90 文件与本地 0 差异，「PD 看板 应用」@1 未动 | `rounds/round-41/review.md` |
+
+## 52. Round 42：未填状态可编辑、风险清单统计状态不准确、时间轴按需求标签可点击
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 问题 1 | 状态看板「未填状态」列 `col.kind=''` 未创建 Sortable，卡片无法拖出改状态；详情抽屉对有编号条目本可编辑 | `rounds/round-42/plan.md` |
+| 方案 1 | `enableDrag(zone, canDrop)` 用 `group: { name: 'kanban', put: !!canDrop }`；所有状态列建 Sortable，「未填状态」列只出不进；仅可接收列绑定 dragover 高亮 | `rounds/round-42/impl-log.md` |
+| 验证 1 | 实测拖出：`saveField` 收到 `oldV:''`、`newV:'1.需求中'`，卡片落目标列；Hold 拖入未填状态列被拒（`saved=[]`、仍在 HOLD）；详情状态下拉可用；截图 `r42-kanban.png` 已查看 | `rounds/round-42/test-report.md` |
+| 问题 2 / 方案 2 | `buildRisks_` 跳过非 1–5 状态；新增 `RISK_KEYS.STATUS_INVALID`「状态未填或不准确」，统计全部 OP List 状态为空（NONE）或无法识别（UNKNOWN）需求，隐藏条目的风险项带 `risk.item` 精简快照，该组不受筛选影响并计入总数/角标；`Mail.js`/`Maintenance.js` 同步 | `rounds/round-42/impl-log.md` |
+| 验证 2 | 浏览器注入显示「状态未填或不准确 2」、明细「状态为空」「无法识别：进行中」、角标 19→21（截图 `r42-risk.png` 已查看）；Node VM 自检 `count=3`、隐藏条目有快照、正常状态不入组 | `rounds/round-42/test-report.md` |
+| 问题 3 / 方案 3 | 时间轴按需求左侧标签无点击事件；新增 `bindGroupLabelClick_`，需求父行/人员子行标签单击弹小卡片、双击开详情，OP 链接不拦截，`.grp.is-clickable` 手型与悬停高亮；覆盖归档行与未填状态空行 | `rounds/round-42/impl-log.md` |
+| 验证 3 | 「按需求」27/27 标签 `is-clickable`；已归档 OP-41460 标签单击出现 `.item-card`、双击打开只读抽屉（截图 `r42-timeline-card.png` 已查看）；Console 0 error；静态 `checked 80 bad 0`、`include_` 44 | `rounds/round-42/test-report.md` |
+| 部署与提交 | 测试项目创建 v124/v125（同代码，v124 中间版本），测试部署 @125；正式未推仍 @11；commit 后按规则先问主人是否 push | `rounds/round-42/review.md` |

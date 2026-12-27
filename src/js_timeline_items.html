@@ -492,9 +492,43 @@
     if (group.kind === TL_GROUP.CHILD) {
       const child = el('div', 'grp child');
       append(child, [el('span', '', group.laneLabel + (group.days ? OB.T.SEPARATOR + investText(group.days) : ''))]);
-      return child;
+      return bindGroupLabelClick_(child, group.item);
     }
-    return reqLabel(group.item);
+    return bindGroupLabelClick_(reqLabel(group.item), group.item);
+  }
+
+  /**
+   * 按需求视图左侧标签也能点开需求：单击弹小卡片、双击打开详情（和条块一致）。
+   * 没有条块的未填状态需求、只显示完成点的已归档需求，也能从左侧标签打开详情。
+   * 标签里的 OP 号链接保留原跳转，不拦截。
+   * @param {HTMLElement} node 标签元素
+   * @param {Object} item 看板条目
+   * @return {HTMLElement} 标签元素
+   */
+  function bindGroupLabelClick_(node, item) {
+    if (!item || !item.id) {
+      return node;
+    }
+    node.classList.add('is-clickable');
+    const isLink = function (event) {
+      return !!(event.target && event.target.closest && event.target.closest('a'));
+    };
+    node.addEventListener('click', function (event) {
+      if (isLink(event)) {
+        return;
+      }
+      event.stopPropagation();
+      openItemCard(item.id, null, event.clientX, event.clientY);
+    });
+    node.addEventListener('dblclick', function (event) {
+      if (isLink(event)) {
+        return;
+      }
+      event.stopPropagation();
+      closeItemCard();
+      openDrawer(item.id);
+    });
+    return node;
   }
 
   /** @param {Object} group 泳道分组 @return {HTMLElement} 人名、身份标签、需求数 */

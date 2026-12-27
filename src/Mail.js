@@ -97,7 +97,7 @@ function digestRecipients_(people) {
 function buildDigestContent_(board) {
   const ctx = board.ctx;
   const displayed = board.opItems.filter(function (item) { return item.rules.length > 0; });
-  const risks = buildRisks_(displayed, ctx);
+  const risks = buildRisks_(displayed, ctx, board.opItems);
   const byId = {};
   board.opItems.forEach(function (item) { byId[item.id] = item; });
   const name = function (item) { return item.number + ' ' + item.name; };

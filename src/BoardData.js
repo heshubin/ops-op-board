@@ -82,7 +82,7 @@ function buildBoardItems_(model, closed, ctx, opLinks, closedLinks) {
 function buildBoardBase_(board, showAll, version) {
   const displayed = board.opItems.filter(function (item) { return item.rules.length > 0; });
   const pending = board.opItems.filter(isPendingItem_).sort(compareItems_);
-  const risks = buildRisks_(displayed, board.ctx);
+  const risks = buildRisks_(displayed, board.ctx, board.opItems);
   // 本周负载超过 100% 的人：按人列，不是按需求列（§8.3）
   risks[RISK_KEYS.OVERLOAD] = board.load.overload;
   const extra = !showAll ? [] : board.opItems.filter(function (item) { return !item.rules.length; })
@@ -372,19 +372,33 @@ function matchClosedRules_(item, ctx) {
 }
 
 /**
- * 风险清单（§8.3、R12、R23）。只看显示范围内、状态 1–5 的 OP List 需求；本周负载超过 100% 由 FEAT-005 接入。
+ * 风险清单（§8.3、R12、R23）。状态 1–5 的风险只看显示范围内的 OP List 需求；
+ * 状态未填或无法识别的需求属于数据质量问题，统计全部 OP List 需求（包括不满足显示规则的）。
+ * 本周负载超过 100% 由 FEAT-005 接入。
  * 同时把命中的风险 key 记到条目的 risks 上，前端卡片和条块用它标红。
  *
  * @param {Array<Object>} items 按显示规则显示的 OP List 条目
  * @param {Object} ctx computeBoard_ 的上下文
+ * @param {Array<Object>=} allOpItems 全部 OP List 条目（包含未显示的需求）
  * @return {Object<string, Array<Object>>} RISK_KEYS 到风险项
  */
-function buildRisks_(items, ctx) {
+function buildRisks_(items, ctx, allOpItems) {
   const groups = {};
   Object.keys(RISK_KEYS).forEach(function (key) { groups[RISK_KEYS[key]] = []; });
+  const seen = {};
   items.forEach(function (item) {
     item.risks = [];
-    if (item.closed || ACTIVE_STATUS_KINDS.indexOf(item.statusKind) < 0) {
+    seen[item.id] = true;
+    if (item.closed) {
+      return;
+    }
+    if (isInvalidStatusItem_(item)) {
+      const risk = invalidStatusRisk_(item);
+      groups[RISK_KEYS.STATUS_INVALID].push(risk);
+      item.risks.push(RISK_KEYS.STATUS_INVALID);
+      return;
+    }
+    if (ACTIVE_STATUS_KINDS.indexOf(item.statusKind) < 0) {
       return;
     }
     collectItemRisks_(item, ctx).forEach(function (risk) {
@@ -392,7 +406,47 @@ function buildRisks_(items, ctx) {
       item.risks.push(risk.key);
     });
   });
+  // 未显示在时间轴上的 OP List 需求：状态为空或无法识别时也统计，risk.item 是给风险清单展示的快照
+  (allOpItems || []).forEach(function (item) {
+    if (seen[item.id] || item.closed || !isInvalidStatusItem_(item)) {
+      return;
+    }
+    const risk = invalidStatusRisk_(item);
+    risk.item = riskItemSnapshot_(item);
+    item.risks = [RISK_KEYS.STATUS_INVALID];
+    groups[RISK_KEYS.STATUS_INVALID].push(risk);
+  });
   return groups;
+}
+
+/**
+ * 条目的状态是否未填或无法识别（空、或不是 1–9 的可识别状态）。
+ * @param {Object} item 看板条目
+ * @return {boolean} 是否状态不准确
+ */
+function isInvalidStatusItem_(item) {
+  return item.statusKind === STATUS_KIND.NONE || item.statusKind === STATUS_KIND.UNKNOWN;
+}
+
+/**
+ * 「状态未填或不准确」风险项。
+ * @param {Object} item 看板条目
+ * @return {Object} 风险项
+ */
+function invalidStatusRisk_(item) {
+  return { key: RISK_KEYS.STATUS_INVALID, itemId: item.id, empty: item.statusKind === STATUS_KIND.NONE,
+    value: item.status || '' };
+}
+
+/**
+ * 风险清单展示用的条目快照：只带风险表格要用的字段，避免把未显示需求的整条数据发给前端。
+ * @param {Object} item 看板条目
+ * @return {Object} 快照
+ */
+function riskItemSnapshot_(item) {
+  return { id: item.id, number: item.number, opNumbers: item.opNumbers, opLinks: item.opLinks, name: item.name,
+    owner: item.owner, techOwner: item.techOwner, status: item.status, statusKind: item.statusKind,
+    effectiveEta: item.effectiveEta, priority: item.priority, priorityText: item.priorityText };
 }
 
 /**

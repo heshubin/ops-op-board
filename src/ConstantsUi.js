@@ -196,7 +196,7 @@ function uiTexts_() {
     KANBAN_DROP_HINT: '拖入改状态',
     KANBAN_DROP_RELEASE: '松手',
     KANBAN_DROP_TARGET_PREFIX: '松手改为 ',
-    RISK_HINT: '只看显示范围内、状态 1–5 的需求；没有风险的组收起来显示在顶部，最后一组是表格数据问题',
+    RISK_HINT: '风险组默认只列显示范围内、状态 1–5 的需求，状态未填或不准确统计全部 OP List 需求；没有风险的组收起来显示在顶部，最后一组是表格数据问题',
     RISK_ALL_CLEAR: '当前没有需要处理的风险',
     RISK_ZERO_GROUPS: '无风险项：',
     RISK_SUMMARY_PREFIX: '共 ', RISK_SUMMARY_RISK_UNIT: ' 项风险', RISK_SUMMARY_ISSUE_UNIT: ' 项数据问题',
@@ -228,10 +228,13 @@ function uiRiskTexts_() {
   texts[RISK_KEYS.NO_ETA] = { title: '没有 ETA', hint: '已确认（3/4/5）但没有预计发布时间；1/2 确认前不承诺 ETA（D10）' };
   texts[RISK_KEYS.NO_OWNER] = { title: '没有负责人', hint: 'Tech Owner 为空' };
   texts[RISK_KEYS.NO_PRIORITY] = { title: '新需求未排优先级', hint: '新增区、或上次基线之后新增的需求，Priority 不是数字' };
+  texts[RISK_KEYS.STATUS_INVALID] = { title: '状态未填或不准确', hint: 'OP List 里的状态为空、或不是 1–9 可识别的状态；到状态看板「未填状态」列拖到正确状态，或点开详情补上' };
   texts[RISK_KEYS.DETAIL_AFTER_ETA] = { title: '排期明细超出发布日期', hint: '排期明细最晚的结束日晚于有效 ETA' };
   texts[RISK_KEYS.MISSING_PLAN] = { title: '缺人天或缺计划开始', hint: '没有排期明细，人天或计划开始为空；写明缺哪项、负载怎么计入（R23）' };
   texts[RISK_KEYS.OVERLOAD] = { title: '本周负载超过 100% 的人', hint: '产能负载计算上线后显示（P4）' };
   texts.DATA = { title: '数据问题', hint: '表格里需要修正的数据（R9）' };
+  texts.STATUS_EMPTY = '状态为空';
+  texts.STATUS_UNKNOWN = '无法识别';
   texts.MISSING = {};
   texts.MISSING[MISSING_FIELD.MAN_DAYS] = '缺人天';
   texts.MISSING[MISSING_FIELD.PLAN_START] = '缺计划开始';

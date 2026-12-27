@@ -1,12 +1,12 @@
 <!--
-  风险清单（§8.3、R9、R23）：确认逾期、开发逾期、没有 ETA、没有负责人、新需求未排优先级、排期明细超出发布日期、
-  缺人天或缺计划开始（写明缺哪项、负载按推算计入还是未计入）、本周负载超过 100% 的人（FEAT-005 接数据），最后一组数据问题。
+  风险清单（§8.3、R9、R23）：确认逾期、开发逾期、没有 ETA、没有负责人、新需求未排优先级、状态未填或不准确、
+  排期明细超出发布日期、缺人天或缺计划开始（写明缺哪项、负载按推算计入还是未计入）、本周负载超过 100% 的人（FEAT-005 接数据），最后一组数据问题。
   @author William.He
   @date 2026-12-01
 -->
 <script>
   /**
-   * 渲染风险清单。各组只列满足筛选条件的需求；数据问题不受筛选影响。
+   * 渲染风险清单。各组只列满足筛选条件的需求；本周负载、状态未填或不准确和数据问题不受筛选影响。
    * @return {void}
    */
   function renderRisk() {
@@ -17,14 +17,15 @@
     box.innerHTML = '';
     const visibleIds = {};
     filteredItems().forEach(function (item) { visibleIds[item.id] = true; });
-    // 按严重度显示：逾期/超载（danger）→ 缺 ETA/Owner/优先级/明细/缺计划（warning）→ 数据问题（info）
+    // 按严重度显示：逾期/超载（danger）→ 缺 ETA/Owner/优先级/状态/明细/缺计划（warning）→ 数据问题（info）
     const keys = [K.CONFIRM_OVERDUE, K.DEV_OVERDUE, K.OVERLOAD, K.NO_ETA, K.NO_OWNER, K.NO_PRIORITY,
-      K.DETAIL_AFTER_ETA, K.MISSING_PLAN];
+      K.STATUS_INVALID, K.DETAIL_AFTER_ETA, K.MISSING_PLAN];
     const active = [];
     const zeroTitles = [];
     keys.forEach(function (key) {
       const raw = OB.data.risks[key] || [];
-      const risks = key === K.OVERLOAD ? raw : raw.filter(function (risk) { return visibleIds[risk.itemId]; });
+      const unfiltered = key === K.OVERLOAD || key === K.STATUS_INVALID;
+      const risks = unfiltered ? raw : raw.filter(function (risk) { return visibleIds[risk.itemId]; });
       if (risks.length) {
         active.push({ key: key, risks: risks });
       } else {
@@ -77,7 +78,8 @@
     const table = el('table', 'grid');
     table.appendChild(headerRow([T.OP, T.NAME, T.OWNER, T.TECH, T.STATUS, T.DETAIL]));
     risks.forEach(function (risk) {
-      const item = OB.itemsById[risk.itemId];
+      // 未显示在时间轴上的状态不准确需求，服务端在风险项里带了条目快照（risk.item）
+      const item = OB.itemsById[risk.itemId] || risk.item;
       if (!item) {
         return;
       }
@@ -123,6 +125,9 @@
     }
     if (key === K.NO_PRIORITY) {
       return T.PRIORITY + T.COLON + (item.priorityText || T.NONE_TEXT);
+    }
+    if (key === K.STATUS_INVALID) {
+      return risk.empty ? R.STATUS_EMPTY : R.STATUS_UNKNOWN + T.COLON + risk.value;
     }
     return T.ETA + ' ' + fmtOrDash(item.effectiveEta);
   }

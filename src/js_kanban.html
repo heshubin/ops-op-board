@@ -125,8 +125,9 @@
       }
       column.appendChild(dropZone);
       board.appendChild(column);
-      if (can(WR.ACTIONS.EDIT_STATUS) && col.kind) {
-        enableDrag(dropZone);
+      // 「未填状态」列也可以把卡片拖出去改成正确状态，但不能把别的卡片拖进来（状态不能清空）
+      if (can(WR.ACTIONS.EDIT_STATUS)) {
+        enableDrag(dropZone, !!col.kind);
       }
     });
   }
@@ -203,12 +204,15 @@
   /**
    * 让一列可以接收和拖出卡片（技术组和管理员）。放到另一列 = 改状态；已归档的和没有编号的不能拖。
    * @param {HTMLElement} zone 列的卡片容器
+   * @param {boolean} canDrop 这列是否允许接收卡片（「未填状态」列只出不进）
    * @return {void}
    */
-  function enableDrag(zone) {
-    zone.addEventListener('dragover', onZoneDragOver);
+  function enableDrag(zone, canDrop) {
+    if (canDrop) {
+      zone.addEventListener('dragover', onZoneDragOver);
+    }
     KANBAN_SORTABLES.push(Sortable.create(zone, {
-      group: 'kanban', sort: false, animation: 120, ghostClass: 'drag-ghost',
+      group: { name: 'kanban', put: !!canDrop }, sort: false, animation: 120, ghostClass: 'drag-ghost',
       filter: '.empty', draggable: '.kcard',
       onStart: function (evt) { onCardDragStart(evt); },
       onMove: function (evt) {
