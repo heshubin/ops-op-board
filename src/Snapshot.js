@@ -165,9 +165,11 @@ function snapshotTick() {
     return;
   }
   PropertiesService.getScriptProperties().setProperty(SNAP_PROPS.BUILD_STARTED, String(Date.now()));
+  // 重建前把表格里漏补的空编号补上（例如历史行、触发器漏掉的编辑），补完再读表格生成快照
+  const numbered = assignMissingNumbersSafely_(runOpts_(LOG_SOURCES.SCHEDULED), 'snapshotTick ');
   const startedAt = Date.now();
   buildSnapshot_();
-  console.log(JSON.stringify({ rebuilt: true, ms: Date.now() - startedAt }));
+  console.log(JSON.stringify({ rebuilt: true, numbered: numbered ? numbered.assigned.length : 0, ms: Date.now() - startedAt }));
 }
 
 /**
@@ -182,6 +184,7 @@ function onSourceChange(e) {
     return;
   }
   markSnapshotDirty_();
+  numberRowsAfterStructureChange_(e);
 }
 
 /**

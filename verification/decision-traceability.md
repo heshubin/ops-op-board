@@ -663,3 +663,13 @@
 | 问题 3 / 方案 3 | 时间轴按需求左侧标签无点击事件；新增 `bindGroupLabelClick_`，需求父行/人员子行标签单击弹小卡片、双击开详情，OP 链接不拦截，`.grp.is-clickable` 手型与悬停高亮；覆盖归档行与未填状态空行 | `rounds/round-42/impl-log.md` |
 | 验证 3 | 「按需求」27/27 标签 `is-clickable`；已归档 OP-41460 标签单击出现 `.item-card`、双击打开只读抽屉（截图 `r42-timeline-card.png` 已查看）；Console 0 error；静态 `checked 80 bad 0`、`include_` 44 | `rounds/round-42/test-report.md` |
 | 部署与提交 | 测试项目创建 v124/v125（同代码，v124 中间版本），测试部署 @125；正式未推仍 @11；commit 后按规则先问主人是否 push | `rounds/round-42/review.md` |
+
+## 53. Round 43：表格新增需求自动补编号与看板兜底
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 问题 | 表格新增只编辑名称/状态列才调用补号，填其他列/插行不补；`assignMissingNumbers_` 只补 A 列为空的行，人工误填不覆盖；无编号时看板不能拖/编辑 | `rounds/round-43/plan.md` |
+| 方案 | `handleOpListEdit_` 任意编辑后补号并触发 Adhoc 扫描；`onSourceChange` 对插入/删除行、排序补号；`snapshotTick` 重建前补号；`buildBoardData_` 对管理员/技术 fresh 刷新补号，业务只读不写；沿用统一计数器与 `AUTO_NUMBER` 日志 | `rounds/round-43/impl-log.md` |
+| 真实测试环境 | 备份测试两表；测试 OP List 第 112 行 `[TEST] R43 自动编号测试`（A 列留空）由定时快照重建自动补为 6653，计数器 6652→6653，变更日志记「定时任务 / 自动编号（D21）」；随后清空测试行/日志、计数器恢复 6652，与备份一致 | `rounds/round-43/test-report.md` |
+| 单测与静态检查 | Node VM 5/5 通过（任意列编辑补号、补号触发 Adhoc、Status 仍归档、结构变更条件、按角色刷新兜底）；静态 `checked 80 bad 0`、`include_` 44 | `rounds/round-43/test-report.md` |
+| 部署与提交 | 测试项目 v126，测试部署 @126；正式未推仍 @11；正式表 A 列提示/保护未动，待主人确认；commit 后按规则先问主人是否 push | `rounds/round-43/review.md` |

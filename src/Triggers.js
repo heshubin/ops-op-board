@@ -1,7 +1,9 @@
 /**
  * 触发器入口（§10、§14，R11、R19、R22）：
  * - onSourceEdit(e)：测试副本的可安装编辑触发器，只处理 OP List。每个改动记日志（来源 = 表格）；
- *   新行填了 Project Name 且 A 列为空 → 编号；Status 改成 6/7 → 归档；改成 9 → 移到 Waiting Pool；8 不动。
+ *   任意编辑后都会给「有 Project Name 且 A 列为空」的行补编号，不要求编辑的是名称/状态列；
+ *   Status 改成 6/7 → 归档；改成 9 → 移到 Waiting Pool；8 不动。
+ * - onSourceChange(e)：插入/删除行、排序等结构变更也会补一次编号（Snapshot.js 里调用）。
  * - dailyJob()：每天中国时间 07:00，补编号、新增区移入和 Developing 排序、确认逾期顺延、Adhoc 兜底扫描、Waiting Pool 提醒。
  * 触发器只由 Maintenance.js 的 installTriggers() 建，只建在测试副本上。
  *
@@ -56,21 +58,33 @@ function handleOpListEdit_(e, sheet) {
     return;
   }
   logSheetEdit_(e, sheet, headerRow, fieldIndex, edit, opts);
+  // 表格里的任何一次编辑都补一次编号：只填 OP No./Priority 等其他列、粘贴多格时也能自动编号；
+  // 改状态的行也可能还没编号，必须先补号才能按编号归档或移动
+  const numbering = assignMissingNumbers_(opts);
   const touches = function (key) {
     const col = fieldIndex[key] === undefined ? -1 : fieldIndex[key] + 1;
     return col >= edit.firstCol && col <= edit.lastCol;
   };
-  if (touches(FIELD.NAME) || touches(FIELD.STATUS)) {
-    // 改状态的行也可能还没编号，先补号才能按编号归档或移动
-    assignMissingNumbers_(opts);
-  }
   if (touches(FIELD.STATUS)) {
     applyStatusEdits_(sheet, fieldIndex, edit, opts);
   }
-  if (touches(FIELD.NAME) || touches(FIELD.STATUS)) {
+  if (touches(FIELD.NAME) || touches(FIELD.STATUS) || numbering.assigned.length > 0) {
     // D18 实时识别：Adhoc 区出现新编号就生成提醒。放在最后，编号和移动都处理完了再看 Adhoc 区
     scanAdhocSafely_(opts);
   }
+}
+
+/**
+ * onChange 的结构变更（插行、删行、排序）后补一次编号，作为编辑事件之外的兜底。
+ *
+ * @param {Object} e 变更事件
+ * @return {void}
+ */
+function numberRowsAfterStructureChange_(e) {
+  if (!e || AUTO_NUMBER_CHANGE_TYPES.indexOf(e.changeType) < 0) {
+    return;
+  }
+  assignMissingNumbersSafely_(runOpts_(LOG_SOURCES.SHEET, editorEmail_(e)), 'onSourceChange ');
 }
 
 /**

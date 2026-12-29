@@ -67,3 +67,19 @@ function assignMissingNumbers_(opts) {
     return { assigned: assigned, counter: numbers[numbers.length - 1] };
   });
 }
+
+/**
+ * 兜底补编号：失败只记执行日志，不影响快照重建、结构变更监听等主流程。
+ *
+ * @param {{logSource: string, operator: string}} opts 日志来源和操作人
+ * @param {string} context 失败日志前缀
+ * @return {?Object} assignMissingNumbers_ 的结果，失败时为 null
+ */
+function assignMissingNumbersSafely_(opts, context) {
+  try {
+    return assignMissingNumbers_(opts);
+  } catch (err) {
+    console.error(context + '自动补编号失败', err);
+    return null;
+  }
+}

@@ -185,6 +185,10 @@ function personalizeBoard_(base, visitor) {
  */
 function buildBoardData_(visitor, options) {
   const opts = options || {};
+  // 管理员/技术刷新或显示全部时现读表格：顺手把表格里漏补的空编号补上，避免未编号需求卡在看板上
+  if (canPerform_(visitor, ACTIONS.EDIT_STATUS) && (opts.fresh || (visitor.isAdmin && opts.showAll))) {
+    assignMissingNumbersSafely_(runOpts_(LOG_SOURCES.BOARD, visitor.email), '看板刷新 ');
+  }
   if (visitor.isAdmin && opts.showAll) {
     return personalizeBoard_(buildBoardBase_(computeBoard_(), true), visitor);
   }

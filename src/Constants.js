@@ -428,6 +428,9 @@ const LOG_SOURCES = Object.freeze({
   MAINTENANCE: '维护'
 });
 
+/** 需要补编号的结构变更（onChange）：插行、删行、排序；单格/多格编辑由 onEdit 处理 */
+const AUTO_NUMBER_CHANGE_TYPES = Object.freeze(['INSERT_ROW', 'REMOVE_ROW', 'SORT']);
+
 /** 拿不到操作人、多格粘贴拿不到旧值时的占位（R19） */
 const LOG_PLACEHOLDERS = Object.freeze({
   UNKNOWN_USER: '(未知)',
