@@ -54,7 +54,8 @@
   input[type="date"] { position: relative; cursor: pointer; }
   input[type="date"]::-webkit-calendar-picker-indicator {
     position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer;
-    background-repeat: no-repeat; background-position: right center;
+    /* 热区铺满输入框后，图标会跟着伪元素盒子一起放大，固定成 16px 并保留右侧留白（Round 48） */
+    background-repeat: no-repeat; background-position: right 8px center; background-size: 16px 16px;
   }
   a { color: var(--blue); text-decoration: none; }
   a:hover { text-decoration: underline; }

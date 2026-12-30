@@ -716,3 +716,12 @@
 | 真实测试环境 | 备份测试两表（测试副本 `1MWxi4xFarMpjaYHl0xqyt-RifLs2BLiDssYCrfgwOZg`、测试辅助表格 `1OlWMxQwED_UuOLESjl2RxX-kYNVjvrXk9SpNuEvZRVM`）；测试项目 v132 部署 @132；新建 `[TEST] R47缓冲手柄`（0.5 人天、ETA 12/30、无明细），拖「+缓冲」到 1/5：本地即时出现明细与缓冲，最终态 `etaUpdated=2027-01-05`、`buffer=12/31–1/5 4 工作日`，工作段仍 12/30–12/30，toast 正常，0 error；截图逐张查看 | `rounds/round-47/test-report.md` |
 | 清理核对 | 删除 OP List 第 112 行（6653）、排期明细第 7 行；清空变更日志 A449:H453（5 行）；还原 `配置!J8=6652`；OP List 111 行、配置页 20 行、排期明细 6 行与备份逐行 0 差异，Closed OP 第 490 行未变，刷新后测试条目消失 | `rounds/round-47/test-report.md` |
 | 部署与提交 | 测试项目 v132，测试部署 @132；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]feat: 时间轴增加发布缓冲手柄（测试 v132）`（先问主人是否 push） | `rounds/round-47/review.md` |
+
+## 58. Round 48：日期框日历图标尺寸修正（D33 补充）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求 | Round 46 将日期指示器铺满输入框后，原生日历图标随伪元素盒子放大（主人截图「结束日期」图标过大）；需保留整块可点热区并把图标恢复到正常尺寸 | `rounds/round-48/plan.md` |
+| 实现 | `src/css_main.html` 的 `::-webkit-calendar-picker-indicator` 增加 `background-size: 16px 16px; background-position: right 8px center;`，其余铺满热区规则不变；无 JS/后端改动 | `rounds/round-48/impl-log.md` |
+| 验证 | 推送前克隆对比仅 `css_main.html` 差异；测试项目 v133 部署 @133；测试页页头日期框与新增需求弹层日期框图标均为 16px（截图逐张查看），左右两端 `elementFromPoint` 均命中输入框，控制台 0 error；只读无写入 | `rounds/round-48/test-report.md` |
+| 部署与提交 | 测试项目 v133，测试部署 @133；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]fix: 修正日期框日历图标过大（测试 v133）`（先问主人是否 push） | `rounds/round-48/review.md` |
