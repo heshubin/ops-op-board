@@ -16,6 +16,8 @@ function ux3UiConstants_() {
   return {
     VIEW_DEFAULTS: VIEW_DEFAULTS,
     VIEW_RANGE: VIEW_RANGE,
+    UI_DEFAULTS: UI_DEFAULTS,
+    UI_VALUES: UI_VALUES,
     PEOPLE_LIMITS: PEOPLE_LIMITS,
     PEOPLE_ROLES: peopleRoleOptions_(),
     GROUP_MEMBER_ROLES: groupMemberRoles_(),
@@ -62,7 +64,7 @@ function ux3UiConstants_() {
       { from: 18, to: 23, hi: '晚上好', sub: '辛苦啦，早点收工' },
       { from: 23, to: 5, hi: '夜深了', sub: '注意休息，明天见' }
     ],
-    TAB_KEYS: { MAIL: 'mail', VIEW: 'view', PEOPLE: 'people', SOURCE: 'source' },
+    TAB_KEYS: { MAIL: 'mail', VIEW: 'view', UI: 'ui', PEOPLE: 'people', SOURCE: 'source' },
     TEXT: ux3UiTexts_()
   };
 }
@@ -89,13 +91,15 @@ function calendarTagTexts_() {
  */
 function ux3UiTexts_() {
   return {
-    SETTINGS_TITLE: '设置', TAB_MAIL: '汇总邮件', TAB_VIEW: '显示范围', TAB_PEOPLE: '人员与权限', TAB_SOURCE: '数据源',
+    SETTINGS_TITLE: '设置', TAB_MAIL: '汇总邮件', TAB_VIEW: '显示范围', TAB_UI: '界面', TAB_PEOPLE: '人员与权限', TAB_SOURCE: '数据源',
     LOADING_FIRST: '正在读取设置…', LOADING_FRESH: '正在读取最新设置…', READ_AT: '设置读取于 ',
     FRESH_FAILED_PREFIX: '读取失败，显示的是 ', FRESH_FAILED_SUFFIX: ' 的设置', FRESH_CHANGED: '表格里的设置有更新，这一页保留了你的输入',
     SAVE: '保存', CLOSE: '关闭', SAVING: '保存中…',
     VIEW_HINT: '打开看板、点「今天」按这里显示，全员共用。本次打开期间手动缩放、滚动的范围会保留，下次打开再按这里。',
     VIEW_DAILY: '日常（打开看板、点「今天」）', VIEW_MEETING: '例会回顾（例会页的「例会回顾」按钮）',
     VIEW_PAST: '过去', VIEW_FUTURE: '未来（本周之后）', WEEKS_SUFFIX: ' 周', VIEW_SAVED: '已保存。本页点「今天」立即生效；新打开的页面和其他人约 1 分钟后生效',
+    UI_HINT: '看板打开时的动画由管理员统一开关，全员共用。关闭后新打开的看板不再播放；已打开的页面不受影响。',
+    UI_WELCOME_LABEL: '看板开机欢迎动画', UI_SAVED: '已保存，新打开的看板按新设置显示',
     PEOPLE_HINT: '只有管理员能改。姓名用于排期明细和日历，已有人员的姓名不能改；邮箱只接受 @yamibuy.com、@yami.com；' +
       '分组写组名，多个用 / 隔开（例如「全组」），Tech Owner 写组名时按组员平均分配。',
     COL_NAME: '姓名', COL_FULL: '全名', COL_EMAIL: '邮箱', COL_ROLE: '角色', COL_CAP: '计入产能', COL_DAYS: '每周天数',

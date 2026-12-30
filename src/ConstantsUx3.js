@@ -93,6 +93,28 @@ const VIEW_MESSAGES = Object.freeze({
   FUTURE_INVALID: '未来周数只能是 1–8 的整数'
 });
 
+/** 配置页参数块里的界面设置参数名（Round 44） */
+const UI_PARAMS = Object.freeze({
+  WELCOME_ANIMATION: '开机欢迎动画'
+});
+
+/** 界面设置的默认值：默认开启，老快照或参数缺失时保持原有体验 */
+const UI_DEFAULTS = Object.freeze({ welcomeAnimation: true });
+
+/** 界面开关在配置页里的取值 */
+const UI_VALUES = Object.freeze({ ON: '开启', OFF: '关闭' });
+
+/** 界面设置不合法时的提示 */
+const UI_MESSAGES = Object.freeze({
+  WELCOME_INVALID: '开机欢迎动画只能是开启或关闭'
+});
+
+/** 界面设置写进变更日志的字段名和原因 */
+const UI_LOG = Object.freeze({
+  FIELD_PREFIX: '界面设置：',
+  REASON: '管理员修改界面设置'
+});
+
 /** 已归档需求能改的字段 key（和 FIELD 同名，前端也用这几个 key） */
 const ARCHIVED_FIELD_KEYS = Object.freeze({ NAME: 'NAME', DONE_DATE: 'DONE_DATE', TECH_OWNER: 'TECH_OWNER', COMMENT: 'COMMENT' });
 

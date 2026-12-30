@@ -94,8 +94,9 @@ function buildBoardBase_(board, showAll, version) {
   const now = new Date();
   const ux3 = buildUx3Base_(board);
   return {
-    // 第三轮：显示范围（D27）、分组（D25）所有人都有；adminSettings 只留给管理员（personalizeBoard_）
+    // 第三轮：显示范围（D27）、界面设置（Round 44）、分组（D25）所有人都有；adminSettings 只留给管理员（personalizeBoard_）
     viewDefaults: ux3.viewDefaults,
+    uiDefaults: ux3.uiDefaults,
     groups: ux3.groups,
     adminSettings: ux3.adminSettings,
     people: board.people.map(function (p) { return { name: p.name, fullName: p.fullName, role: p.role }; }),

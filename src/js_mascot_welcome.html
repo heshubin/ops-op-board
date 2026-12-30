@@ -59,14 +59,20 @@
     return { hi: '你好', sub: '欢迎回来，今天也稳稳推进' };
   }
 
-  /** 页面首次有数据时尝试播放欢迎动效（只播一次；减弱动效 / 后台标签 / 窄屏直接跳过） */
+  /** @return {boolean} 管理员是否开启看板开机欢迎动画（旧快照缺 uiDefaults 时默认开启） */
+  function mascotWelcomeEnabled_() {
+    const ui = OB.data && OB.data.uiDefaults;
+    return !ui || ui.welcomeAnimation !== false;
+  }
+
+  /** 页面首次有数据时尝试播放欢迎动效（只播一次；管理员关闭 / 减弱动效 / 后台标签 / 窄屏直接跳过） */
   function mascotMaybeWelcome_() {
     const W = MASCOT_WELCOME;
     if (W.played) {
       return;
     }
     W.played = true;
-    if (mascotReduced_() || document.hidden || !OB.data) {
+    if (!mascotWelcomeEnabled_() || mascotReduced_() || document.hidden || !OB.data) {
       return;
     }
     const minWidth = (OB.ui.UX3 && OB.ui.UX3.WELCOME_MIN_WIDTH) || 640;

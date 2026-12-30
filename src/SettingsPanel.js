@@ -16,8 +16,10 @@
  * @return {Object} 设置内容
  */
 function adminSettingsPayload_(aux, source) {
+  const params = readConfigParams_(aux);
   return Object.assign(settingsPayload_(aux), peoplePayload_(readPeopleTable_(aux)), {
-    view: readViewSettings_(readConfigParams_(aux)),
+    view: readViewSettings_(params),
+    ui: readUiSettings_(params),
     roles: peopleRoleOptions_(),
     source: sourceInfo_(source, aux),
     readAt: Utilities.formatDate(new Date(), CHINA_TIME_ZONE, DATETIME_FORMAT)
@@ -57,7 +59,7 @@ function sourceInfoNote_() {
  * Perf.js 的分段计时传进来的 board 没有 source、params，这时设置内容为 null、显示范围用默认值。
  *
  * @param {Object} board computeBoard_ 的结果
- * @return {{viewDefaults: Object, groups: Array<Object>, adminSettings: ?Object}} 新增字段
+ * @return {{viewDefaults: Object, uiDefaults: Object, groups: Array<Object>, adminSettings: ?Object}} 新增字段
  */
 function buildUx3Base_(board) {
   let adminSettings = null;
@@ -71,6 +73,7 @@ function buildUx3Base_(board) {
   }
   return {
     viewDefaults: readViewSettings_(board.params || {}),
+    uiDefaults: readUiSettings_(board.params || {}),
     groups: groupsPayload_(board.people),
     adminSettings: adminSettings
   };

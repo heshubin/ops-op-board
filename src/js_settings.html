@@ -18,6 +18,7 @@
     return [
       { key: K.MAIL, label: UXT.TAB_MAIL, render: renderMailTab },
       { key: K.VIEW, label: UXT.TAB_VIEW, render: renderViewTab },
+      { key: K.UI, label: UXT.TAB_UI, render: renderUiTab },
       { key: K.PEOPLE, label: UXT.TAB_PEOPLE, render: renderPeopleTab },
       { key: K.SOURCE, label: UXT.TAB_SOURCE, render: renderSourceTab }
     ];
@@ -265,6 +266,36 @@
     const meeting = append(el('div', 'form-grid'), [labelled(UXT.VIEW_PAST, inputs.meetingPast),
       labelled(UXT.VIEW_FUTURE, inputs.meetingFuture)]);
     append(pane, [el('p', 'dlg-hint', UXT.VIEW_HINT), el('h3', '', UXT.VIEW_DAILY), daily, el('h3', '', UXT.VIEW_MEETING), meeting, error]);
+  }
+
+  /**
+   * 「界面」页（Round 44）：看板开机欢迎动画全局开关，管理员设置、全员共用。
+   * @param {Object} ctx 弹窗上下文
+   * @param {HTMLElement} pane 页
+   * @return {void}
+   */
+  function renderUiTab(ctx, pane) {
+    const ui = ctx.settings.ui || UX.UI_DEFAULTS;
+    const welcome = optionSelect([
+      [String(true), UX.UI_VALUES.ON],
+      [String(false), UX.UI_VALUES.OFF]
+    ], String(ui.welcomeAnimation !== false));
+    const error = el('div', 'form-error');
+    ctx.saveByTab[UX.TAB_KEYS.UI] = function () {
+      runSettingsSave(ctx, error, function () {
+        return callServer('apiSaveUiSettings', { welcomeAnimation: welcome.value === 'true' }).then(function (result) {
+          mergeSettings(ctx, { ui: result.ui });
+          if (OB.data) {
+            OB.data.uiDefaults = result.ui;
+          }
+          ctx.dirty[UX.TAB_KEYS.UI] = false;
+          showToast(UXT.UI_SAVED);
+          refreshQuietly(true);
+        });
+      });
+    };
+    append(pane, [el('p', 'dlg-hint', UXT.UI_HINT),
+      append(el('div', 'form-grid'), [labelled(UXT.UI_WELCOME_LABEL, welcome)]), error]);
   }
 
   /**

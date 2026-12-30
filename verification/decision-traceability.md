@@ -673,3 +673,13 @@
 | 真实测试环境 | 备份测试两表；测试 OP List 第 112 行 `[TEST] R43 自动编号测试`（A 列留空）由定时快照重建自动补为 6653，计数器 6652→6653，变更日志记「定时任务 / 自动编号（D21）」；随后清空测试行/日志、计数器恢复 6652，与备份一致 | `rounds/round-43/test-report.md` |
 | 单测与静态检查 | Node VM 5/5 通过（任意列编辑补号、补号触发 Adhoc、Status 仍归档、结构变更条件、按角色刷新兜底）；静态 `checked 80 bad 0`、`include_` 44 | `rounds/round-43/test-report.md` |
 | 部署与提交 | 测试项目 v126，测试部署 @126；正式未推仍 @11；正式表 A 列提示/保护未动，待主人确认；commit 后按规则先问主人是否 push | `rounds/round-43/review.md` |
+
+## 54. Round 44：看板开机欢迎动画管理员全局开关（D31）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求与方案 | 主人要求「看板开启时的动画可以有开关 开启 或者 关闭」，确认采用管理员全局开关：设置新增「界面」页签，参数存配置页参数块「开机欢迎动画」，默认开启、全员共用，快照下发 `uiDefaults.welcomeAnimation`，欢迎动画播放前做前置判断，旧快照缺省开启 | `rounds/round-44/plan.md` |
+| 实现 | 新增 `UiSettings.js`（读取/校验/保存、首次追加参数行、变更日志、`apiSaveUiSettings` 需 `EDIT_CONFIG`）；`ConstantsUx3.js` / `ConstantsUiUx3.js` 加参数/默认值/取值/文案与 `TAB_KEYS.UI`；`SettingsPanel.js` 返回 `ui` / `uiDefaults`；`BoardData.js` 下发 `uiDefaults`；`js_settings.html` 新增「界面」页签与 `renderUiTab`；`js_mascot_welcome.html` 增加 `mascotWelcomeEnabled_()` gate | `rounds/round-44/impl-log.md` |
+| 真实测试环境 | 备份测试两表（`1OZN...`、`1ucU...`）；测试项目 v127 部署 @127；设置 → 界面可切换保存，配置页追加参数行 `开机欢迎动画 = 关闭` 并记日志；新打开看板 `uiDefaults.welcomeAnimation=false`、轮询 7.9 秒无 `.top-welcome` / `is-welcome`；切回开启后新打开看板 `welcomeAnimation=true`，欢迎动画正常播放并截图；清理参数行与 2 条日志，OP List 111 行 / Closed OP 490 行与备份一致 | `rounds/round-44/test-report.md` |
+| 单测与静态检查 | Node VM 6 项通过（参数缺失/非法默认开启、关闭/开启识别、保存需管理员权限、首次写参数行与日志、值未变不写、非法输入拒绝、欢迎动画 gate 与旧快照/减弱动效回归、改动脚本语法解析） | `rounds/round-44/test-report.md` |
+| 部署与提交 | 测试项目 v127，测试部署 @127；正式未推仍 @11；正式表未改动；commit 后按规则先问主人是否 push | `rounds/round-44/review.md` |
