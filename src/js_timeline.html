@@ -138,7 +138,8 @@
     if (!hovered || !hovered.editable || TL.dragging) {
       return;
     }
-    if (hovered.role === TL_ROLE.BUFFER ? !can(WR.ACTIONS.EDIT_ETA) : !can(WR.ACTIONS.EDIT_SCHEDULE)) {
+    const etaRole = hovered.role === TL_ROLE.BUFFER || hovered.role === TL_ROLE.BUFFER_ADD;
+    if (etaRole ? !can(WR.ACTIONS.EDIT_ETA) : !can(WR.ACTIONS.EDIT_SCHEDULE)) {
       return;
     }
     // 记下鼠标停在哪个条块上：后台更新换了数据后，renderTimeline 重新选中它，鼠标不动也能直接拖
@@ -156,8 +157,9 @@
   /** 换数据后恢复悬停选中（见 selectDraggableOnHover） */
   function restoreHoverSelection() {
     const hovered = TL.hoverVisId ? TL.itemSet.get(TL.hoverVisId) : null;
+    const etaRole = hovered && (hovered.role === TL_ROLE.BUFFER || hovered.role === TL_ROLE.BUFFER_ADD);
     const allowed = hovered && hovered.editable &&
-      (hovered.role === TL_ROLE.BUFFER ? can(WR.ACTIONS.EDIT_ETA) : can(WR.ACTIONS.EDIT_SCHEDULE));
+      (etaRole ? can(WR.ACTIONS.EDIT_ETA) : can(WR.ACTIONS.EDIT_SCHEDULE));
     if (allowed) {
       TL.timeline.setSelection([TL.hoverVisId]);
       scheduleUpdateEdges();
@@ -382,6 +384,11 @@
         // 缓冲段只用来拖右端改 ETA；按人、按需求两种视图都可以拖
         const okEta = canEta && !!item && !item.closed && !!item.number;
         vis.editable = okEta ? Object.assign({}, BUFFER_DRAG_EDITABLE) : false;
+        return;
+      }
+      if (vis.role === TL_ROLE.BUFFER_ADD) {
+        // 「+缓冲」手柄只横向拖到发布日，不换泳道；两种视图都可以拖
+        vis.editable = canAddBufferFor(item) ? Object.assign({}, BUFFER_DRAG_EDITABLE) : false;
         return;
       }
       const draggable = canDrag && personMode && !!item && vis.role === TL_ROLE.SEG && vis.type === TL_TYPE.RANGE &&
@@ -670,6 +677,11 @@
       const clicked = props.item ? TL.itemSet.get(props.item) : null;
       if (!clicked || !clicked.itemId) {
         closeItemCard();
+        return;
+      }
+      if (clicked.role === TL_ROLE.BUFFER_ADD) {
+        closeItemCard();
+        showToast(WT.BUFFER_ADD_HINT);
         return;
       }
       const src = event.srcEvent || event;

@@ -338,6 +338,10 @@
       onBufferMove(vis, callback);
       return;
     }
+    if (vis.role === TL_ROLE.BUFFER_ADD) {
+      onAddBufferMove(vis, callback);
+      return;
+    }
     const item = OB.itemsById[vis.itemId];
     const original = TL.itemSet.get(vis.id);
     const rows = item && vis.seg && item.number ? rowsFromItem(item) : [];
@@ -424,6 +428,129 @@
     applyBufferLocally(item);
     renderActiveView();
     saveBufferEtaQuiet(item, newEta, prevRelease, prevBuffer);
+  }
+
+  /**
+   * 拖动「+缓冲」手柄（Round 47）：松手的位置就是发布日，工作条保持原结束日，后面直接出现缓冲期。
+   * 没有排期明细的条目先把当前默认条转成明细，和发布日在同一次 apiSaveDrawer 里保存。
+   * @param {Object} vis 拖动后的手柄 vis 条目
+   * @param {function(Object): void} callback vis 回调：传条目 = 接受新位置，传 null = 退回
+   * @return {void}
+   */
+  function onAddBufferMove(vis, callback) {
+    const item = OB.itemsById[vis.itemId];
+    const original = TL.itemSet.get(vis.id);
+    if (!item || !original || !item.number || !canAddBufferFor(item)) {
+      callback(null);
+      scheduleUpdateEdges();
+      return;
+    }
+    const work = workEndSegment(item);
+    const workEnd = work ? work.end : '';
+    const newEta = dateToIso(vis.start);
+    if (!newEta || newEta <= workEnd) {
+      callback(null);
+      scheduleUpdateEdges();
+      showToast(WT.BUFFER_ADD_AFTER_END, true);
+      return;
+    }
+    if (newEta === item.effectiveEta) {
+      callback(null);
+      scheduleUpdateEdges();
+      showToast(WT.DRAG_UNCHANGED);
+      return;
+    }
+    const convertRows = item.hasDetails && item.details && item.details.length ? null : rowsFromItem(item);
+    if (convertRows && convertRows.some(function (row) { return !row.person || !row.start || !row.end; })) {
+      callback(null);
+      scheduleUpdateEdges();
+      showToast(WT.SCHEDULE_NEED_PERSON, true);
+      return;
+    }
+    TL.suppressClickUntil = Date.now() + OB.ui.VIEW.DRAG_CLICK_SUPPRESS_MS;
+    const before = snapshotForAddBuffer(item);
+    const prevRelease = releaseOf(item);
+    callback(null);
+    if (convertRows) {
+      item.hasDetails = true;
+      item.details = convertRows.map(function (row) {
+        return { person: row.person, start: row.start, end: row.end,
+          days: row.days === '' ? null : Number(row.days), note: row.note || '' };
+      });
+    }
+    applyReleaseLocally(item, localEtaRelease(item, newEta));
+    applyBufferLocally(item);
+    LOCAL_SAVING[item.id] = true;
+    renderActiveView();
+    saveAddBufferQuiet(item, newEta, convertRows, before, prevRelease);
+  }
+
+  /**
+   * 加缓冲失败/成功时恢复或更新本地条目要用的快照（含默认条转明细前的状态）。
+   * @param {Object} item 条目
+   * @return {Object} 快照
+   */
+  function snapshotForAddBuffer(item) {
+    return {
+      hasDetails: item.hasDetails, details: (item.details || []).slice(), detailVersion: item.detailVersion,
+      manDays: item.manDays, techOwner: item.techOwner, planStart: item.planStart,
+      eta: item.eta, etaUpdated: item.etaUpdated, effectiveEta: item.effectiveEta,
+      buffer: item.buffer ? Object.assign({}, item.buffer) : null, segments: cloneSegments(item)
+    };
+  }
+
+  /** @param {Object} item 条目 @param {Object} snap snapshotForAddBuffer 的结果 @return {void} */
+  function restoreAddBufferSnapshot(item, snap) {
+    item.hasDetails = snap.hasDetails;
+    item.details = snap.details;
+    item.detailVersion = snap.detailVersion;
+    item.manDays = snap.manDays;
+    item.techOwner = snap.techOwner;
+    item.planStart = snap.planStart;
+    item.eta = snap.eta;
+    item.etaUpdated = snap.etaUpdated;
+    item.effectiveEta = snap.effectiveEta;
+    item.buffer = snap.buffer;
+    item.segments = snap.segments;
+  }
+
+  /**
+   * 加缓冲的后台保存：一次 apiSaveDrawer 同时写明细（需要时）和 ETA；成功去掉「保存中」并提示，失败退回。
+   * @param {Object} item 条目
+   * @param {string} newEta 新的有效发布日期
+   * @param {?Array<Object>} convertRows 默认条转成的明细行；本来就有明细时为 null
+   * @param {Object} before snapshotForAddBuffer 的结果
+   * @param {{eta: string, etaUpdated: string, effectiveEta: string}} prevRelease 拖动前的发布日期
+   * @return {void}
+   */
+  function saveAddBufferQuiet(item, newEta, convertRows, before, prevRelease) {
+    beginQuietSave();
+    const schedule = convertRows ? {
+      rows: schedulePayload(convertRows), version: item.detailVersion || '',
+      release: { expected: prevRelease.effectiveEta || '' }
+    } : null;
+    const change = { fieldKey: WR.FIELD_KEYS.ETA, oldValue: prevRelease.effectiveEta || '', newValue: newEta };
+    callServer('apiSaveDrawer', item.number, schedule, [change], '').then(function (result) {
+      if (result.schedule && convertRows) {
+        // 手填发布日以本地已算好的 N/O 为准，不套用服务端按明细同步的旧 release
+        const synced = Object.assign({}, result.schedule);
+        delete synced.release;
+        applyScheduleLocally(item, convertRows, synced);
+      }
+      delete LOCAL_SAVING[item.id];
+      endQuietSave();
+      renderActiveView();
+      const warning = result.schedule && result.schedule.warning;
+      showToast(WT.BUFFER_ADD_DONE + fmtMd(newEta) + (warning ? WT.DETAIL_AFTER_PREFIX + warning : ''), !!warning);
+      refreshQuietly(true);
+    }).catch(function (err) {
+      delete LOCAL_SAVING[item.id];
+      endQuietSave();
+      restoreAddBufferSnapshot(item, before);
+      renderActiveView();
+      writeFailed(err);
+      flushPendingData();
+    });
   }
 
   /**

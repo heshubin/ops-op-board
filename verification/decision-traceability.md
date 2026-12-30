@@ -705,3 +705,14 @@
 | 真实测试环境 | 备份测试两表（测试副本 `10x53N7ko_RyUbwE7q2iw-josv_3I2oOH6njk92qN4rA`、测试辅助表格 `1F08RfkuK-0fW0sq2dEU5ZZebg4-qmzuJ-JgvNRTfGXo`）；测试项目 v131 部署 @131，clone 线上与本地一致；跨域 iframe 内点临时日期框中心 + ArrowRight + Enter 改值验证原生选择器展开（对照禁用热区值不变）；6 类日期控件逐一验证图标右侧不遮挡，表单均取消未保存；Console 0 error；截图逐张查看 | `rounds/round-46/test-report.md` |
 | 清理核对 | 全程只读未写测试行，无需要清理的测试数据；OP List 111 行（6652）、Closed OP 490 行（849）、配置页与变更日志 448 行均与备份一致 | `rounds/round-46/test-report.md` |
 | 部署与提交 | 测试项目 v131，测试部署 @131；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]style: 日期输入框点击任意位置展开选择器（测试 v131）`（先问主人是否 push） | `rounds/round-46/review.md` |
+
+## 57. Round 47：时间轴「+缓冲」手柄（D34）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求与边界 | OP-39244 这类只有预计发布 + 人天、无排期明细的默认条不显示缓冲期；原操作要先把条右端拖到发布日、再把工作条拖回原结束日（两次），在详情改预计发布又会拉长整条。主人选择「时间轴增加加缓冲入口」，详情字段保持现状 | `rounds/round-47/plan.md` |
+| 实现 | `ConstantsUiWrite.js` 新增手柄文案；`js_timeline_items.html` 新增 `BUFFER_ADD` 角色/id、`workEndSegment`、`canAddBufferFor`、`bufferAddVisItem`，按人和按需求两种视图生成，缓冲刷新同步显隐；`js_timeline.html` 悬停选中按 `EDIT_ETA` 放行、只允许横拖、点击提示；`js_schedule_edit.html` 新增 `onAddBufferMove` / `saveAddBufferQuiet` / 失败快照恢复，无明细时默认条自动固化并和 ETA 一次保存；`css_main.html` 虚线小框样式 | `rounds/round-47/impl-log.md` |
+| 单测与静态检查 | `test_add_buffer.js` 10 项全部 PASS；脚本语法检查通过；4 个修改文件 ≤800 行，`js_timeline.html` 863 行（修改前 852，历史遗留） | `rounds/round-47/test-report.md` |
+| 真实测试环境 | 备份测试两表（测试副本 `1MWxi4xFarMpjaYHl0xqyt-RifLs2BLiDssYCrfgwOZg`、测试辅助表格 `1OlWMxQwED_UuOLESjl2RxX-kYNVjvrXk9SpNuEvZRVM`）；测试项目 v132 部署 @132；新建 `[TEST] R47缓冲手柄`（0.5 人天、ETA 12/30、无明细），拖「+缓冲」到 1/5：本地即时出现明细与缓冲，最终态 `etaUpdated=2027-01-05`、`buffer=12/31–1/5 4 工作日`，工作段仍 12/30–12/30，toast 正常，0 error；截图逐张查看 | `rounds/round-47/test-report.md` |
+| 清理核对 | 删除 OP List 第 112 行（6653）、排期明细第 7 行；清空变更日志 A449:H453（5 行）；还原 `配置!J8=6652`；OP List 111 行、配置页 20 行、排期明细 6 行与备份逐行 0 差异，Closed OP 第 490 行未变，刷新后测试条目消失 | `rounds/round-47/test-report.md` |
+| 部署与提交 | 测试项目 v132，测试部署 @132；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]feat: 时间轴增加发布缓冲手柄（测试 v132）`（先问主人是否 push） | `rounds/round-47/review.md` |

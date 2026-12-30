@@ -556,6 +556,13 @@
   .vis-timeline .vis-item.bar-buffer .buf-it { font-size: 11px; font-weight: 600; color: #475467; }
   .vis-timeline .vis-item.bar-buffer .vis-drag-left { display: none; }
   .vis-timeline .vis-item.bar-buffer .vis-drag-right { cursor: ew-resize; }
+  /* 加发布缓冲手柄（Round 47）：工作条结束次日的一天宽虚线小框，拖到发布日即生成工作条 + 缓冲期 */
+  .vis-timeline .vis-item.buf-add { border: 1px dashed #98a2b3; background: rgba(245, 247, 250, .72); color: #475467; box-shadow: none; border-radius: 6px; }
+  .vis-timeline .vis-item.buf-add .buf-add-txt { font-size: 11px; font-weight: 600; color: #475467; white-space: nowrap; cursor: ew-resize; }
+  .vis-timeline .vis-item.buf-add .vis-drag-left, .vis-timeline .vis-item.buf-add .vis-drag-right { display: none; }
+  .vis-timeline .vis-item.buf-add .vis-drag-center { cursor: ew-resize; }
+  .vis-timeline .vis-item.buf-add:hover { border-color: var(--blue); background: #eff8ff; }
+  .vis-timeline .vis-item.buf-add:hover .buf-add-txt { color: var(--blue); }
   .vis-item.vis-selected { box-shadow: 0 0 0 2px var(--blue-border); }
   .vis-item.is-hl { box-shadow: 0 0 0 3px rgba(229, 72, 77, .35); z-index: 5; }
   .vis-item.has-risk { box-shadow: inset 3px 0 0 var(--red); }
