@@ -682,4 +682,4 @@
 | 实现 | 新增 `UiSettings.js`（读取/校验/保存、首次追加参数行、变更日志、`apiSaveUiSettings` 需 `EDIT_CONFIG`）；`ConstantsUx3.js` / `ConstantsUiUx3.js` 加参数/默认值/取值/文案与 `TAB_KEYS.UI`；`SettingsPanel.js` 返回 `ui` / `uiDefaults`；`BoardData.js` 下发 `uiDefaults`；`js_settings.html` 新增「界面」页签与 `renderUiTab`；`js_mascot_welcome.html` 增加 `mascotWelcomeEnabled_()` gate | `rounds/round-44/impl-log.md` |
 | 真实测试环境 | 备份测试两表（`1OZN...`、`1ucU...`）；测试项目 v127 部署 @127；设置 → 界面可切换保存，配置页追加参数行 `开机欢迎动画 = 关闭` 并记日志；新打开看板 `uiDefaults.welcomeAnimation=false`、轮询 7.9 秒无 `.top-welcome` / `is-welcome`；切回开启后新打开看板 `welcomeAnimation=true`，欢迎动画正常播放并截图；清理参数行与 2 条日志，OP List 111 行 / Closed OP 490 行与备份一致 | `rounds/round-44/test-report.md` |
 | 单测与静态检查 | Node VM 6 项通过（参数缺失/非法默认开启、关闭/开启识别、保存需管理员权限、首次写参数行与日志、值未变不写、非法输入拒绝、欢迎动画 gate 与旧快照/减弱动效回归、改动脚本语法解析） | `rounds/round-44/test-report.md` |
-| 部署与提交 | 测试项目 v127，测试部署 @127；正式未推仍 @11；正式表未改动；commit 后按规则先问主人是否 push | `rounds/round-44/review.md` |
+| 部署与提交 | 测试项目 v127，测试部署 @127；正式项目 v12，正式部署 @12；正式表未改动；commit `5e25a09` 已 push 到 origin/main；正式页面只读冒烟通过（标题正常、欢迎动画默认播放、设置「界面」显示默认开启，未保存） | `rounds/round-44/review.md` |
