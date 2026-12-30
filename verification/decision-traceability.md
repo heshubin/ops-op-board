@@ -694,3 +694,14 @@
 | 真实测试环境 | 备份测试两表（测试副本 `1qVNV5njfZeML_x99nFpEa4DnPiFCv5bosSDs49e-OSk`、测试辅助表格 `1sFhkyZOC1ANOEoXWchysbIXicaVYtfofCy-06oUZOOY`）；测试项目 v128 部署 @128；`[TEST]` 行 6653/6654 验证管理员 40→85、非法 120 被拒并回退、留空保存为 `—`、业务本人 66 可保存而他人 Priority 禁用、技术组 6654 40→55 可保存；写表/变更日志/自动排序一致；截图已逐张查看 | `rounds/round-45/test-report.md` |
 | 清理核对 | 删除 OP List 测试行 6653/6654（原排序后行 36/42），计数器 `配置!J8` 还原 6652，角色 `配置!D2` 还原管理员，参数「开机欢迎动画=开启」不变；清空本轮变更日志行 449–462，保留基线 447–448；OP List 111 行/6652、Closed OP 490 行、配置页与备份一致，测试两表检索无 `[TEST]`/6653/6654 残留 | `rounds/round-45/test-report.md` |
 | 部署与提交 | 测试项目 v128，测试部署 @128；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]feat: 需求详情支持修改优先级（测试 v128）`（先问主人是否 push） | `rounds/round-45/review.md` |
+
+## 56. Round 46：全站日期输入框整区域点击展开（D33）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求与边界 | 全站所有日期输入框应点击组件任意区域即可展开选择器，不再必须点右侧小图标；覆盖需求详情 / 归档、新增需求表单、排期明细、工作日历弹窗、时间轴跳转日期及动态新增的日期框；禁用态保持不可点击 | `rounds/round-46/plan.md` |
+| 实现 | 初版 `showPicker()` 在 GAS 跨域 iframe 抛 `SecurityError` 已废弃并回退；最终只改 `src/css_main.html`：`input[type="date"]` 相对定位 + `cursor:pointer`，`::-webkit-calendar-picker-indicator` 绝对定位铺满输入框并 `background-position: right center` 保持图标在右侧；无 JS、无外链、不改后端与写表 | `rounds/round-46/impl-log.md` |
+| 单测与静态检查 | `test_date_click_css.js` 5 项全部 PASS（相对定位、热区铺满与图标显示、无 showPicker 残留、禁用态规则、文件行数）；`css_main.html` 在 800 行限制内 | `rounds/round-46/test-report.md` |
+| 真实测试环境 | 备份测试两表（测试副本 `10x53N7ko_RyUbwE7q2iw-josv_3I2oOH6njk92qN4rA`、测试辅助表格 `1F08RfkuK-0fW0sq2dEU5ZZebg4-qmzuJ-JgvNRTfGXo`）；测试项目 v131 部署 @131，clone 线上与本地一致；跨域 iframe 内点临时日期框中心 + ArrowRight + Enter 改值验证原生选择器展开（对照禁用热区值不变）；6 类日期控件逐一验证图标右侧不遮挡，表单均取消未保存；Console 0 error；截图逐张查看 | `rounds/round-46/test-report.md` |
+| 清理核对 | 全程只读未写测试行，无需要清理的测试数据；OP List 111 行（6652）、Closed OP 490 行（849）、配置页与变更日志 448 行均与备份一致 | `rounds/round-46/test-report.md` |
+| 部署与提交 | 测试项目 v131，测试部署 @131；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]style: 日期输入框点击任意位置展开选择器（测试 v131）`（先问主人是否 push） | `rounds/round-46/review.md` |

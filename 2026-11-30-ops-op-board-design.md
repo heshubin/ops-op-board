@@ -67,6 +67,7 @@
 | D30 | 双项目环境隔离（P5，2026-12-17 完成）：同一份 `src/` 部署两个独立 Apps Script 项目——「PD Project Dashboard」= 测试环境（测试副本 `1Twq...` + 测试辅助表格 `1j2w...`），「Ops Board 正式」= 正式环境（正式表 `1Hrfn...` + 新建正式辅助表格 `16L6...`）。环境按 `ScriptApp.getScriptId()` 自动识别，只有正式项目 ID `1KGq...` 进入 prod 环境，其余一律 test 且硬拦截正式表；正式环境也只能访问正式表与正式辅助表。脚本属性可覆盖表格 ID/邮件白名单/看板链接，默认值已内置；正式环境邮件白名单初期只发 william.he@yamibuy.com；正式代码用 `.clasp.prod.json` 推送（`.clasp.json` 仍指测试项目）；两套各自 5 个触发器、各自辅助表与脚本属性完全隔离，发布流程为「测试部署验证 → 正式项目推送+建版本+更新正式部署」。 |
 | D31 | 看板开机欢迎动画支持管理员全局开关（Round 44）：在「设置 → 界面」新增「看板开机欢迎动画」（开启 / 关闭，默认开启），存配置页参数块参数「开机欢迎动画」，管理员设置、全员共用，写变更日志；快照下发 `uiDefaults.welcomeAnimation`，旧快照或参数缺失时按开启处理；关闭后新打开的看板不播放顶部欢迎动画，已打开的页面不受影响，减弱动效等原有跳过条件不变 |
 | D32 | 需求详情支持修改 Priority（Round 45）：未归档需求在信息栏「修改」区新增 Priority 数值输入框，管理员 / 技术组可改任意未归档需求，业务（仅自己的需求，按 Project Owner 匹配）也可改，已归档不可改；允许留空表示不设优先级，有值时校验 1–100 的数字（允许小数，与新增表单一致）；保存时写回 OP List 的 `Priority` 列（按表头名定位）并记变更日志，随后按新 Priority 触发 Developing 排序 |
+| D33 | 全站日期输入框整区域可点击展开选择器（Round 46）：所有原生 `input[type="date"]` 点击输入框任意位置都能展开浏览器原生日期选择器，不再只能点右侧日历小图标。实现为纯 CSS：`input[type="date"]` 相对定位，`::-webkit-calendar-picker-indicator` 绝对定位铺满输入框（`inset:0; width:100%; height:100%`）并 `background-position: right center` 保持日历图标在右侧不压文字；禁用输入框沿用 `pointer-events:none` 不响应。不使用 `showPicker()`，因为 GAS 页面运行在跨域 iframe 里调用会抛 `SecurityError` |
 
 ### 2.1 Round 8 体验规则补注（2026-12-17）
 

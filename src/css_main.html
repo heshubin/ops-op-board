@@ -49,6 +49,13 @@
   html, body { margin: 0; background: var(--canvas); color: var(--text);
     font: 13px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; }
   button, select, input { font: inherit; color: inherit; }
+  /* 日期输入框整块区域都可点击展开选择器（Round 46）：把原生日历图标的热区铺满输入框，图标仍显示在右侧。
+     不用 showPicker()，因为 GAS 页面在跨域 iframe 里调用会抛 SecurityError。 */
+  input[type="date"] { position: relative; cursor: pointer; }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer;
+    background-repeat: no-repeat; background-position: right center;
+  }
   a { color: var(--blue); text-decoration: none; }
   a:hover { text-decoration: underline; }
   [hidden] { display: none !important; }
