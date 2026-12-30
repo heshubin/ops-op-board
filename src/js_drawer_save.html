@@ -133,6 +133,9 @@
     if (request.defs.some(function (def) { return def.key === WR.FIELD_KEYS.NAME; })) {
       refreshDrawerHead(item);
     }
+    if (request.defs.some(function (def) { return def.key === WR.FIELD_KEYS.PRIORITY; })) {
+      refreshDrawerInfo(item);
+    }
     finishItemLocally(item);
   }
 
@@ -150,6 +153,18 @@
   }
 
   /**
+   * 优先级改完后立即刷新信息栏里的只读「需求详情」，不必等下一次后台更新。
+   * @param {Object} item 条目
+   * @return {void}
+   */
+  function refreshDrawerInfo(item) {
+    const drawer = document.getElementById('drawer');
+    if (drawer) {
+      replaceSection(drawer, 'info', function () { return drawerInfo(item); });
+    }
+  }
+
+  /**
    * 把保存后的值写回本地条目，小卡片和下次打开信息栏时看到的就是新值。
    * @param {Object} item 条目
    * @param {string} key 字段
@@ -158,6 +173,13 @@
    */
   function applyFieldToItem(item, key, value) {
     const keys = WR.FIELD_KEYS;
+    if (key === keys.PRIORITY) {
+      const text = String(value === undefined || value === null ? '' : value).trim();
+      const number = Number(text);
+      item.priority = text !== '' && isFinite(number) ? number : null;
+      item.priorityText = item.priority === null ? text : String(item.priority);
+      return;
+    }
     const map = {};
     map[keys.NAME] = 'name';
     map[keys.STATUS] = 'status';

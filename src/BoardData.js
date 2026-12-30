@@ -163,6 +163,9 @@ function personalizeBoard_(base, visitor) {
     // 标题：未归档按角色（业务只能改自己的需求），已归档只有管理员能改
     copy.canEditName = item.closed ? visitor.isAdmin :
       canActOnItem_(visitor, ACTIONS.EDIT_NAME, item.owner, lookup);
+    // 优先级：未归档按角色（业务只能改自己的需求），已归档不可改
+    copy.canEditPriority = !item.closed &&
+      canActOnItem_(visitor, ACTIONS.EDIT_PRIORITY, item.owner, lookup);
     return copy;
   };
   data.items = base.items.map(personalizeItem);

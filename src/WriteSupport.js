@@ -129,6 +129,9 @@ function normalizeOldValue_(spec, oldValue) {
   if (spec.kind === WRITE_KIND.NUMBER) {
     return normalizeNumberText_(oldValue);
   }
+  if (spec.kind === WRITE_KIND.PRIORITY) {
+    return normalizePriorityText_(oldValue);
+  }
   return plainText_(oldValue);
 }
 
@@ -151,6 +154,22 @@ function normalizeNumberText_(value) {
 }
 
 /**
+ * 优先级（Priority）比较用的写法：数字去掉多余 0，空值为空串，不是数字时原样返回。
+ * 与新增表单一致：允许 1–100 的数字，留空表示不设优先级。
+ *
+ * @param {*} value 值
+ * @return {string} 可比较的优先级文字
+ */
+function normalizePriorityText_(value) {
+  const text = plainText_(value);
+  if (!text) {
+    return '';
+  }
+  const number = Number(text);
+  return isFinite(number) ? String(number) : text;
+}
+
+/**
  * 表格里这个字段现在的值，写法和 normalizeOldValue_ 一致。发布日期取有效 ETA（更新发布时间优先）。
  *
  * @param {Object} record 行记录
@@ -166,6 +185,10 @@ function currentFieldValue_(record, spec) {
   }
   if (spec.kind === WRITE_KIND.NUMBER) {
     return normalizeNumberText_(record.manDays);
+  }
+  if (spec.kind === WRITE_KIND.PRIORITY) {
+    const latest = record.priority === null || record.priority === undefined ? record.priorityText : record.priority;
+    return normalizePriorityText_(latest);
   }
   if (spec.kind === WRITE_KIND.NAME) {
     return plainText_(record.name);
@@ -206,6 +229,12 @@ function parseNewValue_(spec, newValue, lookup) {
       throw invalidError_(WRITE_MESSAGES.MAN_DAYS_INVALID);
     }
     return String(Math.round(number * DAYS_DECIMAL_FACTOR) / DAYS_DECIMAL_FACTOR);
+  }
+  if (spec.kind === WRITE_KIND.PRIORITY) {
+    const number = parseBoundedNumber_(
+      newValue, WRITE_LIMITS.MAX_PRIORITY, WRITE_MESSAGES.PRIORITY_INVALID, WRITE_LIMITS.MIN_PRIORITY
+    );
+    return number === null ? '' : normalizePriorityText_(number);
   }
   return parseDateInput_(newValue);
 }
@@ -280,7 +309,8 @@ function writeFieldValue_(model, record, spec, next) {
   const column = requireColumn_(model, key);
   const isDate = spec.kind === WRITE_KIND.DATE || spec.kind === WRITE_KIND.RELEASE;
   const oldText = String(model.grid.display[record.rowNumber - 1][column]).trim();
-  const writeValue = spec.kind === WRITE_KIND.NUMBER ? Number(next) : next;
+  const isNumber = spec.kind === WRITE_KIND.NUMBER || spec.kind === WRITE_KIND.PRIORITY;
+  const writeValue = isNumber && next !== '' ? Number(next) : next;
   writeCell_(model, record.rowNumber, key, writeValue, isDate);
   return { key: key, oldText: oldText, newText: isDate ? sheetTextOfIso_(next) : next };
 }
@@ -295,6 +325,8 @@ function latestItemFields_(record) {
   return {
     number: record.number,
     name: record.name,
+    priority: record.priority,
+    priorityText: record.priorityText,
     status: record.status,
     techOwner: record.techOwner,
     manDays: record.manDays,
@@ -350,7 +382,9 @@ function normalizeNewItem_(form, lookup) {
   if (!name) {
     throw invalidError_(WRITE_MESSAGES.NAME_REQUIRED);
   }
-  const priority = parseBoundedNumber_(form.priority, WRITE_LIMITS.MAX_PRIORITY, WRITE_MESSAGES.PRIORITY_INVALID, 1);
+  const priority = parseBoundedNumber_(
+    form.priority, WRITE_LIMITS.MAX_PRIORITY, WRITE_MESSAGES.PRIORITY_INVALID, WRITE_LIMITS.MIN_PRIORITY
+  );
   const manDays = parseBoundedNumber_(form.manDays, WRITE_LIMITS.MAX_MAN_DAYS, WRITE_MESSAGES.MAN_DAYS_INVALID, 0);
   const status = plainText_(form.status) || NEW_ITEM_DEFAULT_STATUS;
   if (NEW_ITEM_STATUS_OPTIONS.indexOf(status) < 0) {

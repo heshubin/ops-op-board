@@ -682,4 +682,15 @@
 | 实现 | 新增 `UiSettings.js`（读取/校验/保存、首次追加参数行、变更日志、`apiSaveUiSettings` 需 `EDIT_CONFIG`）；`ConstantsUx3.js` / `ConstantsUiUx3.js` 加参数/默认值/取值/文案与 `TAB_KEYS.UI`；`SettingsPanel.js` 返回 `ui` / `uiDefaults`；`BoardData.js` 下发 `uiDefaults`；`js_settings.html` 新增「界面」页签与 `renderUiTab`；`js_mascot_welcome.html` 增加 `mascotWelcomeEnabled_()` gate | `rounds/round-44/impl-log.md` |
 | 真实测试环境 | 备份测试两表（`1OZN...`、`1ucU...`）；测试项目 v127 部署 @127；设置 → 界面可切换保存，配置页追加参数行 `开机欢迎动画 = 关闭` 并记日志；新打开看板 `uiDefaults.welcomeAnimation=false`、轮询 7.9 秒无 `.top-welcome` / `is-welcome`；切回开启后新打开看板 `welcomeAnimation=true`，欢迎动画正常播放并截图；清理参数行与 2 条日志，OP List 111 行 / Closed OP 490 行与备份一致 | `rounds/round-44/test-report.md` |
 | 单测与静态检查 | Node VM 6 项通过（参数缺失/非法默认开启、关闭/开启识别、保存需管理员权限、首次写参数行与日志、值未变不写、非法输入拒绝、欢迎动画 gate 与旧快照/减弱动效回归、改动脚本语法解析） | `rounds/round-44/test-report.md` |
-| 部署与提交 | 测试项目 v127，测试部署 @127；正式项目 v12，正式部署 @12；正式表未改动；commit `5e25a09` 已 push 到 origin/main；正式页面只读冒烟通过（标题正常、欢迎动画默认播放、设置「界面」显示默认开启，未保存） | `rounds/round-44/review.md` |
+| 部署与提交 | 测试项目 v127，测试部署 @127；正式项目 v12，正式部署 @12；正式表未改动；commit `5e25a09` 已 push 到 origin/main；正式页面只读冒烟通过（标题正常、欢迎动画默认播放，设置「界面」显示默认开启，未保存） | `rounds/round-44/review.md` |
+
+## 55. Round 45：需求详情支持修改 Priority（D32）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求与边界 | 详情抽屉「修改」区缺 Priority 输入框，无法改优先级。主人确认：管理员 / 技术组可改任意未归档需求，业务仅自己的需求（Project Owner 匹配），已归档不可改；Priority 允许留空，有值时 1–100 数字（允许小数） | `rounds/round-45/plan.md` |
+| 实现 | `ConstantsWrite.js` 新增 `EDIT_PRIORITY`、`WRITE_KIND.PRIORITY`、`WRITABLE_FIELDS.PRIORITY`、`WRITE_LIMITS.MIN_PRIORITY`，技术/业务动作与业务仅本人动作加入优先级；`WriteSupport.js` 新增 `normalizePriorityText_`，支持数值归一化、1–100 校验、留空清空、数字写单元格与 `latestItemFields_` 返回优先级；`BoardData.js` 计算每条 `canEditPriority`；`js_dialogs.html` 增加 Priority 字段与输入控件；`js_drawer_save.html` 保存后刷新只读信息栏与本地条目；`ConstantsUiWrite.js` 更新提示文案 | `rounds/round-45/impl-log.md` |
+| 单测与静态检查 | Node VM 6 组测试全部通过（权限矩阵、归一化与校验、写表按表头定位/留空、`checkFieldChanges_` 冲突与越权、前端表单与字段映射、改动文件语法解析）；源码全量语法解析通过，唯一超 800 行的既有 `js_timeline.html` 本轮未动；本轮修改文件与函数均符合约束 | `rounds/round-45/test-report.md` |
+| 真实测试环境 | 备份测试两表（测试副本 `1qVNV5njfZeML_x99nFpEa4DnPiFCv5bosSDs49e-OSk`、测试辅助表格 `1sFhkyZOC1ANOEoXWchysbIXicaVYtfofCy-06oUZOOY`）；测试项目 v128 部署 @128；`[TEST]` 行 6653/6654 验证管理员 40→85、非法 120 被拒并回退、留空保存为 `—`、业务本人 66 可保存而他人 Priority 禁用、技术组 6654 40→55 可保存；写表/变更日志/自动排序一致；截图已逐张查看 | `rounds/round-45/test-report.md` |
+| 清理核对 | 删除 OP List 测试行 6653/6654（原排序后行 36/42），计数器 `配置!J8` 还原 6652，角色 `配置!D2` 还原管理员，参数「开机欢迎动画=开启」不变；清空本轮变更日志行 449–462，保留基线 447–448；OP List 111 行/6652、Closed OP 490 行、配置页与备份一致，测试两表检索无 `[TEST]`/6653/6654 残留 | `rounds/round-45/test-report.md` |
+| 部署与提交 | 测试项目 v128，测试部署 @128；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]feat: 需求详情支持修改优先级（测试 v128）`（先问主人是否 push） | `rounds/round-45/review.md` |
