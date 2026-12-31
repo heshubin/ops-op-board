@@ -725,3 +725,12 @@
 | 实现 | `src/css_main.html` 的 `::-webkit-calendar-picker-indicator` 增加 `background-size: 16px 16px; background-position: right 8px center;`，其余铺满热区规则不变；无 JS/后端改动 | `rounds/round-48/impl-log.md` |
 | 验证 | 推送前克隆对比仅 `css_main.html` 差异；测试项目 v133 部署 @133；测试页页头日期框与新增需求弹层日期框图标均为 16px（截图逐张查看），左右两端 `elementFromPoint` 均命中输入框，控制台 0 error；只读无写入 | `rounds/round-48/test-report.md` |
 | 部署与提交 | 测试项目 v133，测试部署 @133；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]fix: 修正日期框日历图标过大（测试 v133）`（先问主人是否 push） | `rounds/round-48/review.md` |
+
+## 59. Round 49：统一弹窗蒙版点击与 Esc 关闭（D35，测试 @134）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 需求 | 所有弹窗交互更友好灵活：点周围灰色蒙版可关闭，类似常见轻量弹窗交互；补充 Esc、防误关、焦点与动效 | `rounds/round-49/plan.md` |
+| 实现 | `js_api.html` 统一蒙版轻量关闭（按下/松开都在蒙版 + `elementFromPoint` 校验）、`dismissDialog()` Esc 栈、确认框取消与焦点归还、表单容器聚焦；`js_card.html` Esc 接入；`js_header_mark.html` 铃铛支持 Esc；`css_main.html` 蒙版轻模糊/淡入 + 卡片进场 + 减弱动效关闭 | `rounds/round-49/impl-log.md` |
+| 验证 | v134 浏览器 20 项全 PASS：设置蒙版关闭/内部点击/双向拖选不误关、确认框 Esc 与蒙版取消+确定仍 true、三层叠加 Esc 只关最上层、新增需求蒙版/Esc 关闭并归还焦点、日历/延期蒙版关闭、铃铛 Esc、减弱动效、Console 0 error；2 张截图逐张查看；只读打开/取消未写表 | `rounds/round-49/test-report.md` |
+| 部署与提交 | 测试项目 v134，测试部署 @134；正式未推仍 v12 @12，正式表未读写；commit `[OP-41550]feat: 统一弹窗蒙版点击与 Esc 友好交互（测试 v134）`（先问主人是否 push） | `rounds/round-49/review.md` |

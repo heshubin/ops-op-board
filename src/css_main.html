@@ -459,9 +459,17 @@
   .toast-act { flex: 0 0 auto; border: 1px solid rgba(255, 255, 255, .6); background: transparent; color: #fff; border-radius: 6px;
     padding: 2px 12px; cursor: pointer; font-weight: 700; }
   .toast-act:hover { background: rgba(255, 255, 255, .16); }
-  .modal-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: flex; align-items: center;
-    justify-content: center; z-index: 60; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, .38); backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; z-index: 60;
+    overscroll-behavior: contain; animation: ob-modal-mask-in .16s ease-out; }
   .modal-box { background: var(--surface); border-radius: 12px; padding: 20px 22px; width: min(460px, 92vw); box-shadow: var(--shadow-md); }
+  /* 弹窗进场：蒙版淡入 + 卡片轻微上移放大，减弱动效偏好下关闭（Round 49） */
+  .modal-box, .form-box { animation: ob-modal-box-in .16s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes ob-modal-mask-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ob-modal-box-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .modal-mask, .modal-box, .form-box { animation: none; }
+  }
   .modal-text { margin: 0 0 16px; line-height: 1.6; }
   .modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--btn-gap); margin-top: var(--btn-gap); }
   .loading-mask { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -604,7 +612,7 @@
   .tnum, .num { font-variant-numeric: tabular-nums; }
   /* Focus-visible：仅键盘导航显示统一蓝色焦点环，鼠标点击不闪框 */
   :focus-visible { outline: none; box-shadow: var(--focus-ring); }
-  .item-card:focus-visible, .drawer:focus-visible { box-shadow: none; }
+  .item-card:focus-visible, .drawer:focus-visible, .form-box:focus-visible, .modal-box:focus-visible { box-shadow: none; }
   /* Selected：浅蓝底 + 蓝字 + 浅蓝边框 */
   .is-selected { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
   /* Disabled：统一透明度、禁用光标、不可点击 */

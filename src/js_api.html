@@ -57,12 +57,43 @@
     });
   }
 
-  /** 表单弹层（#form-modal）的打开序号：每次打开、关闭加 1，后台回来的结果用它判断弹层还是不是那一次 */
-  const FORM_MODAL = { token: 0 };
+  /** 表单弹层（#form-modal）状态：打开序号、关闭后要归还焦点的元素、按下时是否落在蒙版上 */
+  const FORM_MODAL = { token: 0, returnFocus: null, downOnMask: false };
+
+  /** 确认框状态：取消回调（Esc / 点蒙版用）和关闭后要归还焦点的元素 */
+  const CONFIRM_MODAL = { cancel: null, returnFocus: null, downOnMask: false };
+
+  /**
+   * 元素现在能不能接收焦点（已挂到页面、没禁用、没隐藏）。
+   * @param {?HTMLElement} node 元素
+   * @return {boolean} 能聚焦为 true
+   */
+  function modalFocusable_(node) {
+    return !!(node && node.isConnected && !node.disabled && node.getClientRects().length);
+  }
+
+  /**
+   * 弹窗关闭后把焦点还给打开它的元素；还有弹层开着时不抢焦点（Round 49）。
+   * @param {?HTMLElement} target 原来的焦点元素
+   * @return {void}
+   */
+  function restoreModalFocus_(target) {
+    if (!modalFocusable_(target)) {
+      return;
+    }
+    setTimeout(function () {
+      const formOpen = !document.getElementById('form-modal').hidden;
+      const confirmOpen = !document.getElementById('modal').hidden;
+      if (!formOpen && !confirmOpen && modalFocusable_(target)) {
+        target.focus({ preventScroll: true });
+      }
+    }, 0);
+  }
 
   /**
    * 打开表单弹层（U8）：已经开着就返回 null（防止连点出现多个窗口）；否则清空、立即显示，返回弹层和这次的序号。
    * 设置、日历、修改延期、新增需求、负载明细、重新打开都走这里。
+   * 打开后如果弹窗里的输入框没有主动接走焦点，就把焦点放到表单容器上，键盘操作和 Esc 都能立刻生效（Round 49）。
    * @return {?{mask: HTMLElement, token: number}} 弹层和序号
    */
   function openFormModal() {
@@ -70,9 +101,21 @@
     if (!mask.hidden) {
       return null;
     }
+    FORM_MODAL.returnFocus = document.activeElement;
+    FORM_MODAL.downOnMask = false;
     FORM_MODAL.token += 1;
     mask.innerHTML = '';
     mask.hidden = false;
+    setTimeout(function () {
+      if (mask.hidden) {
+        return;
+      }
+      const box = mask.querySelector('.form-box');
+      if (box && !box.contains(document.activeElement)) {
+        box.setAttribute('tabindex', '-1');
+        box.focus({ preventScroll: true });
+      }
+    }, 0);
     return { mask: mask, token: FORM_MODAL.token };
   }
 
@@ -80,8 +123,32 @@
   function closeFormModal() {
     const mask = document.getElementById('form-modal');
     FORM_MODAL.token += 1;
+    FORM_MODAL.downOnMask = false;
     mask.hidden = true;
     mask.innerHTML = '';
+    const target = FORM_MODAL.returnFocus;
+    FORM_MODAL.returnFocus = null;
+    restoreModalFocus_(target);
+  }
+
+  /**
+   * Esc 关闭最上面的弹层：确认框优先，其次表单弹层（Round 49）。一次 Esc 只消费一层，不连带关抽屉或小卡片。
+   * @return {boolean} 有没有关掉一个弹层
+   */
+  function dismissDialog() {
+    const confirmMask = document.getElementById('modal');
+    if (!confirmMask.hidden) {
+      if (CONFIRM_MODAL.cancel) {
+        CONFIRM_MODAL.cancel();
+      }
+      return true;
+    }
+    const formMask = document.getElementById('form-modal');
+    if (!formMask.hidden) {
+      closeFormModal();
+      return true;
+    }
+    return false;
   }
 
   /** @param {number} token openFormModal 给的序号 @return {boolean} 弹层是否还开着、还是那一次打开的 */
@@ -190,7 +257,7 @@
   }
 
   /**
-   * 自定义确认框（不用浏览器的 alert / confirm）。
+   * 自定义确认框（不用浏览器的 alert / confirm）。点取消、按 Esc 或点周围灰色蒙版都返回 false（Round 49）。
    * @param {string} text 提示文字
    * @return {Promise<boolean>} 点「确定」为 true
    */
@@ -198,21 +265,73 @@
     const mask = document.getElementById('modal');
     const ok = document.getElementById('modal-ok');
     const cancel = document.getElementById('modal-cancel');
+    const opener = document.activeElement;
+    if (CONFIRM_MODAL.cancel) {
+      CONFIRM_MODAL.cancel();
+    }
+    CONFIRM_MODAL.returnFocus = opener;
+    CONFIRM_MODAL.downOnMask = false;
     document.getElementById('modal-text').textContent = text;
     ok.textContent = OB.T.CONFIRM_OK;
     cancel.textContent = OB.T.CONFIRM_CANCEL;
     mask.hidden = false;
+    cancel.focus({ preventScroll: true });
     return new Promise(function (resolve) {
+      let settled = false;
       const close = function (answer) {
+        if (settled) {
+          return;
+        }
+        settled = true;
         mask.hidden = true;
         ok.onclick = null;
         cancel.onclick = null;
+        CONFIRM_MODAL.cancel = null;
+        CONFIRM_MODAL.downOnMask = false;
+        const target = CONFIRM_MODAL.returnFocus;
+        CONFIRM_MODAL.returnFocus = null;
+        restoreModalFocus_(target);
         resolve(answer);
       };
+      CONFIRM_MODAL.cancel = function () { close(false); };
       ok.onclick = function () { close(true); };
       cancel.onclick = function () { close(false); };
     });
   }
+
+  /**
+   * 灰色蒙版轻量关闭（Round 49）：按下和松开都落在蒙版空白处才关闭；在弹窗内拖选文字到蒙版上松手不误关。
+   * @return {void}
+   */
+  function bindModalDismiss_() {
+    const formMask = document.getElementById('form-modal');
+    const confirmMask = document.getElementById('modal');
+    document.addEventListener('mousedown', function (event) {
+      if (!formMask.hidden) {
+        FORM_MODAL.downOnMask = event.target === formMask;
+      }
+      if (!confirmMask.hidden) {
+        CONFIRM_MODAL.downOnMask = event.target === confirmMask;
+      }
+    });
+    document.addEventListener('click', function (event) {
+      const atMask = function (mask) {
+        return event.target === mask && document.elementFromPoint(event.clientX, event.clientY) === mask;
+      };
+      if (!formMask.hidden && FORM_MODAL.downOnMask && atMask(formMask)) {
+        FORM_MODAL.downOnMask = false;
+        closeFormModal();
+        return;
+      }
+      if (!confirmMask.hidden && CONFIRM_MODAL.downOnMask && atMask(confirmMask)) {
+        CONFIRM_MODAL.downOnMask = false;
+        if (CONFIRM_MODAL.cancel) {
+          CONFIRM_MODAL.cancel();
+        }
+      }
+    });
+  }
+  bindModalDismiss_();
 
   /**
    * 显示或隐藏加载遮罩。

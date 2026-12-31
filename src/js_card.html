@@ -149,16 +149,19 @@
     node.focus({ preventScroll: true });
   }
 
-  /** @return {boolean} 确认框或表单是否开着（开着时 Esc 不处理，交给它们自己的按钮） */
+  /** @return {boolean} 确认框或表单弹层是否开着 */
   function dialogOpen() {
     return !document.getElementById('modal').hidden || !document.getElementById('form-modal').hidden;
   }
 
   /**
-   * 关掉最上面的一层：小卡片 → 信息栏（有未保存改动时先确认）。
-   * @return {boolean} 有没有可关的一层（确认框开着也算，不往下处理）
+   * 关掉最上面的一层：弹窗（确认框/表单弹层）→ 表头浮层 → 小卡片 → 信息栏（有未保存改动时先确认）。
+   * @return {boolean} 有没有可关的一层（弹窗开着时由 dismissDialog 关掉也算）
    */
   function closeTopLayer() {
+    if (typeof dismissDialog === 'function' && dismissDialog()) {
+      return true;
+    }
     if (dialogOpen()) {
       return true;
     }
@@ -180,12 +183,9 @@
   /** 上一次 Esc 关掉一层的时间（原生全屏时浏览器也会用这次 Esc 退出全屏，见 js_maximize） */
   const ESC_STATE = { layerClosedAt: 0 };
 
-  /** Esc：按顺序关掉最上面的一层，都没有时退出最大化 */
+  /** Esc：按顺序关掉最上面的一层，都没有时退出最大化。弹窗开着时只消费弹窗这一层（Round 49） */
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') {
-      return;
-    }
-    if (dialogOpen()) {
       return;
     }
     if (closeTopLayer()) {
